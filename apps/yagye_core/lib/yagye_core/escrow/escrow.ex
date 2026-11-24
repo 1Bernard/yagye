@@ -283,6 +283,22 @@ defmodule YagyeCore.Escrow do
   end
 
   @doc """
+  Finds the active (held) escrow hold for a payment.
+  Returns `{:ok, hold}` or `{:error, :not_found}`.
+  Used by the webhook processor to route simulator escrow events.
+  """
+  def find_held_for_payment(payment_id) do
+    case Repo.one(
+           from h in EscrowHold,
+             where: h.payment_id == ^payment_id and h.state == "held",
+             limit: 1
+         ) do
+      nil -> {:error, :not_found}
+      hold -> {:ok, hold}
+    end
+  end
+
+  @doc """
   Fetches an escrow hold by public_id.
   """
   def get_hold(public_id) do

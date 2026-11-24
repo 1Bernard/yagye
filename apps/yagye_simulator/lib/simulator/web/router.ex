@@ -42,6 +42,9 @@ defmodule Simulator.Web.Router do
     post("/charges/:ref/dispute", DisputeController, :create)
     post("/charges/:ref/dispute/retract", DisputeController, :retract)
 
+    post("/charges/:ref/escrow/confirm", EscrowController, :confirm)
+    post("/charges/:ref/escrow/dispute", EscrowController, :dispute)
+
     post("/name-enquiry", NameEnquiryController, :create)
 
     post("/transfers", TransferController, :create)

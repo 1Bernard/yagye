@@ -4,6 +4,7 @@ defmodule YagyeCore.Webhooks.Workers.WebhookProcessorWorker do
   use Oban.Worker, queue: :webhooks, max_attempts: 5
 
   alias YagyeCore.Disputes
+  alias YagyeCore.Escrow
   alias YagyeCore.Payments
   alias YagyeCore.Payouts
   alias YagyeCore.Payouts.Schemas.Payout
@@ -81,6 +82,39 @@ defmodule YagyeCore.Webhooks.Workers.WebhookProcessorWorker do
 
   defp route("simulator", "charge.dispute.retracted", %{"charge_ref" => charge_ref}) do
     retract_dispute_by_provider_ref(charge_ref)
+  end
+
+  defp route("simulator", "escrow.buyer_confirmed", %{"charge_ref" => charge_ref}) do
+    with {:ok, attempt} <- Payments.get_attempt_by_provider_ref(charge_ref),
+         {:ok, payment} <- Payments.get_payment_by_id(attempt.payment_id),
+         {:ok, hold} <- Escrow.find_held_for_payment(payment.id) do
+      case Escrow.confirm_release(hold.public_id, attempt) do
+        {:ok, _} -> :ok
+        # Already released — idempotent
+        {:error, :invalid_state} -> :ok
+        {:error, reason} -> {:error, reason}
+      end
+    else
+      # Payment has no escrow hold — not an escrow payment; ignore silently
+      {:error, :not_found} -> :ok
+    end
+  end
+
+  defp route("simulator", "escrow.buyer_disputed", %{"charge_ref" => charge_ref} = payload) do
+    with {:ok, attempt} <- Payments.get_attempt_by_provider_ref(charge_ref),
+         {:ok, payment} <- Payments.get_payment_by_id(attempt.payment_id),
+         {:ok, hold} <- Escrow.find_held_for_payment(payment.id) do
+      note = Map.get(payload, "note", "buyer_dispute")
+
+      case Escrow.open_dispute(hold.public_id, "buyer", note) do
+        {:ok, _} -> :ok
+        # Already disputed or released — idempotent
+        {:error, :invalid_state} -> :ok
+        {:error, reason} -> {:error, reason}
+      end
+    else
+      {:error, :not_found} -> :ok
+    end
   end
 
   # ── Flutterwave ──────────────────────────────────────────────────────────────

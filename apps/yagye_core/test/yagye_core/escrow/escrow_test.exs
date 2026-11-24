@@ -223,7 +223,7 @@ defmodule YagyeCore.EscrowTest do
       refreshed = Repo.get!(Payment, payment.id)
       assert refreshed.state == "escrow_disputed"
 
-      events = Repo.all(from e in EscrowDisputeEvent, where: e.escrow_hold_id == ^hold.id)
+      events = Repo.all(from(e in EscrowDisputeEvent, where: e.escrow_hold_id == ^hold.id))
       assert length(events) == 1
       assert hd(events).event_type == "dispute_opened"
       assert hd(events).note == "Item not received"
@@ -329,7 +329,7 @@ defmodule YagyeCore.EscrowTest do
 
       assert resolved.state == "refunded"
 
-      events = Repo.all(from e in EscrowDisputeEvent, where: e.escrow_hold_id == ^hold.id)
+      events = Repo.all(from(e in EscrowDisputeEvent, where: e.escrow_hold_id == ^hold.id))
       assert Enum.any?(events, &(&1.event_type == "resolved_for_buyer"))
     end
 
@@ -498,6 +498,51 @@ defmodule YagyeCore.EscrowTest do
 
       assert length(held) == 1
       assert length(released) == 1
+    end
+  end
+
+  # ── find_held_for_payment/1 ──────────────────────────────────────────────────
+
+  describe "find_held_for_payment/1" do
+    test "returns {:ok, hold} when a held escrow hold exists for the payment" do
+      merchant = Fixtures.merchant_fixture()
+      payment = Fixtures.payment_fixture(merchant)
+
+      link =
+        insert_payment_link(merchant, %{
+          escrow_enabled: true,
+          escrow_auto_release_days: 7,
+          escrow_dispute_window_hours: 48
+        })
+
+      hold = Repo.insert!(EscrowHold.changeset(%EscrowHold{}, escrow_hold_attrs(payment, link)))
+
+      assert {:ok, found} = Escrow.find_held_for_payment(payment.id)
+      assert found.id == hold.id
+    end
+
+    test "returns {:error, :not_found} when no held hold exists" do
+      merchant = Fixtures.merchant_fixture()
+      payment = Fixtures.payment_fixture(merchant)
+
+      assert {:error, :not_found} = Escrow.find_held_for_payment(payment.id)
+    end
+
+    test "returns {:error, :not_found} when hold exists but is not in held state" do
+      merchant = Fixtures.merchant_fixture()
+      payment = Fixtures.payment_fixture(merchant)
+
+      link =
+        insert_payment_link(merchant, %{
+          escrow_enabled: true,
+          escrow_auto_release_days: 7,
+          escrow_dispute_window_hours: 48
+        })
+
+      hold = Repo.insert!(EscrowHold.changeset(%EscrowHold{}, escrow_hold_attrs(payment, link)))
+      Repo.update!(EscrowHold.transition_changeset(hold, "released"))
+
+      assert {:error, :not_found} = Escrow.find_held_for_payment(payment.id)
     end
   end
 
