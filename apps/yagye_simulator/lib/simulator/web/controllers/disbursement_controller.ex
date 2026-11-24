@@ -34,6 +34,8 @@ defmodule Simulator.Web.Controllers.DisbursementController do
           currency: disbursement.currency,
           destination_type: disbursement.destination_type,
           destination_ref: disbursement.destination_ref,
+          failure_code: disbursement.failure_code,
+          return_reason: disbursement.return_reason,
           paid_at: disbursement.paid_at && DateTime.to_iso8601(disbursement.paid_at)
         })
 

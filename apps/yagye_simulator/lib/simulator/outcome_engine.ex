@@ -130,6 +130,25 @@ defmodule Simulator.OutcomeEngine do
     end
   end
 
+  # Fixed destination_refs (MSISDNs) for deterministic disbursement outcomes.
+  # These simulate mobile money payout failures and returns.
+  # 0241000008 → recipient not registered on the network
+  # 0241000009 → transient network error (retryable in real life)
+  # 0241000000 → account closed / returned by the network
+  @fixed_disbursement_outcomes %{
+    "0241000008" => {:failed, "RECIPIENT_NOT_REGISTERED"},
+    "0241000009" => {:failed, "NETWORK_ERROR"},
+    "0241000000" => {:returned, "ACCOUNT_CLOSED"}
+  }
+
+  @spec disbursement_outcome(binary()) :: :paid | {:failed, binary()} | {:returned, binary()}
+  def disbursement_outcome(destination_ref) do
+    Map.get(@fixed_disbursement_outcomes, destination_ref, :paid)
+  end
+
+  @spec fixed_disbursement_outcomes() :: map()
+  def fixed_disbursement_outcomes, do: @fixed_disbursement_outcomes
+
   @spec name_enquiry_outcome(binary()) :: :found | :not_found
   def name_enquiry_outcome(msisdn) do
     cond do

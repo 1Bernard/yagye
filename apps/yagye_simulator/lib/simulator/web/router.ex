@@ -22,6 +22,12 @@ defmodule Simulator.Web.Router do
     })
   end
 
+  # ── Health check (unauthenticated — used by blackbox probe and Docker healthcheck) ──
+
+  scope "/", Simulator.Web.Controllers do
+    get("/health", HealthController, :check)
+  end
+
   # ── Provider API (authenticated with x-api-key) ───────────────────────────────
 
   scope "/", Simulator.Web.Controllers do
@@ -32,6 +38,9 @@ defmodule Simulator.Web.Router do
 
     post("/charges/:ref/refunds", RefundController, :create)
     get("/refunds/:ref", RefundController, :show)
+
+    post("/charges/:ref/dispute", DisputeController, :create)
+    post("/charges/:ref/dispute/retract", DisputeController, :retract)
 
     post("/name-enquiry", NameEnquiryController, :create)
 

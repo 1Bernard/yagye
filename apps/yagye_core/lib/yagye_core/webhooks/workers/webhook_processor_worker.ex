@@ -62,6 +62,27 @@ defmodule YagyeCore.Webhooks.Workers.WebhookProcessorWorker do
     end
   end
 
+  defp route("simulator", "charge.disputed", %{"charge_ref" => charge_ref} = payload) do
+    with {:ok, attempt} <- Payments.get_attempt_by_provider_ref(charge_ref),
+         {:ok, payment} <- Payments.get_payment_by_id(attempt.payment_id) do
+      attrs = %{
+        reason: payload["reason"] || "chargeback",
+        network: payload["network"] || "unknown",
+        amount: payload["amount_minor"] || payment.amount
+      }
+
+      case Disputes.create_dispute(payment, attrs) do
+        {:ok, _} -> :ok
+        {:error, {:not_disputable, _}} -> :ok
+        {:error, reason} -> {:error, reason}
+      end
+    end
+  end
+
+  defp route("simulator", "charge.dispute.retracted", %{"charge_ref" => charge_ref}) do
+    retract_dispute_by_provider_ref(charge_ref)
+  end
+
   # ── Flutterwave ──────────────────────────────────────────────────────────────
   # Flutterwave uses the numeric transaction id (data.id) as the canonical
   # identifier. The provider_reference stored on the attempt is to_string(data.id).
