@@ -54,7 +54,8 @@ module Notifications
 
     def deliver
       # Simulation/sandbox events must not land in live user inboxes.
-      return unless @mode == "live"
+      # NOTIFICATIONS_SIMULATION_MODE=true lifts this gate for local dev/E2E runs.
+      return unless @mode == "live" || ENV["NOTIFICATIONS_SIMULATION_MODE"] == "true"
 
       users_wanting_event.each do |user|
         notif = create_notification(user)

@@ -125,6 +125,7 @@ services:
       # Floci KMS: alias ARN is deterministic once floci_init creates alias/yagye-kyb-dev.
       # Unset in staging/prod — real KMS key ARN comes from Terraform via Secrets Manager.
       KYB_KMS_KEY_ARN: arn:aws:kms:us-east-1:000000000000:alias/yagye-kyb-dev
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       # Checkout service — public URL as seen by browsers (host-side port mapping)
       CHECKOUT_BASE_URL: "http://localhost:4010"
       # P20 — Scoring service (shadow mode; rollout percent stays 0 until post-P22)
@@ -183,6 +184,12 @@ services:
       "
     ports:
       - "4001:4001"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4001/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     depends_on:
       db:
         condition: service_healthy
@@ -245,7 +252,7 @@ services:
       PORTAL_ORIGIN: http://localhost:3000
       PORTAL_HOST: localhost
       PORTAL_DISABLE_SSL: "true"
-      SKIP_MFA: "true"
+      # SKIP_MFA: "true"  # Uncomment to bypass MFA in local dev
       # Thruster (the Go HTTP/2 proxy that normally wraps Puma) caches responses in
       # an in-memory store that is not fully controlled by CACHE_SIZE/MAX_CACHE_ITEM_SIZE
       # in Thruster 0.1.26.  In practice it caches the first sign-in-page response and
@@ -267,10 +274,19 @@ services:
       OTEL_TRACES_EXPORTER: otlp
       OTEL_RESOURCE_ATTRIBUTES: service.name=yagye_portal,deployment.environment=local
       OTEL_PROPAGATORS: tracecontext,baggage
+      # Suppress Rails framework INFO lines (Started GET / Processing by / Completed).
+      # Must be set as an env var so Rails' own early-boot log-level check picks it up
+      # before production.rb's config.log_level assignment runs.
+      RAILS_LOG_LEVEL: "warn"
       # Mailer — Mailpit in dev (no auth, no TLS); production: SES SMTP credentials
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       SMTP_TLS: "false"
+      # Run SolidQueue in-process with Puma (puma.rb: plugin :solid_queue if ENV["SOLID_QUEUE_IN_PUMA"])
+      SOLID_QUEUE_IN_PUMA: "true"
+      # Allow notifications to fire in simulation mode for local E2E testing.
+      # Remove (or set to "false") before pointing at a live merchant audience.
+      NOTIFICATIONS_SIMULATION_MODE: "true"
     # Bypass Thruster: run Puma directly on port 80 so every request hits the Rack
     # middleware chain and Puma's stdout is the Docker log pipe (no intermediary pipe).
     # PORT=80 (above) makes puma.rb bind to :80.  Production uses the Dockerfile CMD
@@ -448,7 +464,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
-      APP_ENV: development
+      APP_ENV: production
       # S3 / Floci
       S3_ENDPOINT_URL: http://floci:4566
       S3_ACCESS_KEY_ID: test
@@ -585,7 +601,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
-      APP_ENV: development
+      APP_ENV: production
       # S3 / Floci — model loading at startup
       S3_ENDPOINT_URL: http://floci:4566
       S3_ACCESS_KEY_ID: test
@@ -639,6 +655,7 @@ services:
       OTEL_TRACES_EXPORTER: otlp
       OTEL_RESOURCE_ATTRIBUTES: service.name=yagye_portal_karafka,deployment.environment=local
       OTEL_PROPAGATORS: tracecontext,baggage
+      NOTIFICATIONS_SIMULATION_MODE: "true"
     command: ["bundle", "exec", "karafka", "server"]
     depends_on:
       db:
