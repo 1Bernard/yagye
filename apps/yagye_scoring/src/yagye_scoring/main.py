@@ -8,12 +8,16 @@ from typing import AsyncGenerator
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-import openlit
-
 from yagye_scoring.config import settings
-from yagye_scoring.registry import ModelRegistry
-from yagye_scoring.routers import churn, recon, reserve, risk, routing, velocity
 from yagye_scoring.shared.logging import configure_logging, get_logger
+
+# Configure logging before any other import that might log (openlit, routers, etc.)
+configure_logging(use_json=settings.use_json_logging)
+
+import openlit  # noqa: E402 — must come after configure_logging
+
+from yagye_scoring.registry import ModelRegistry  # noqa: E402
+from yagye_scoring.routers import churn, recon, reserve, risk, routing, velocity  # noqa: E402
 
 openlit.init()
 
@@ -22,7 +26,6 @@ logger = get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    configure_logging(use_json=settings.use_json_logging)
     logger.info("scoring_service_starting", env=settings.app_env)
 
     registry = await ModelRegistry.load()

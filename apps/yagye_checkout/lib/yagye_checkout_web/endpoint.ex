@@ -23,8 +23,10 @@ defmodule YagyeCheckoutWeb.Endpoint do
   end
 
   plug Plug.RequestId
+  plug Plug.Telemetry,
+    event_prefix: [:phoenix, :endpoint],
+    log: {__MODULE__, :telemetry_log_level, []}
   plug YagyeCheckoutWeb.Plugs.CorrelationId
-  plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
@@ -35,4 +37,8 @@ defmodule YagyeCheckoutWeb.Endpoint do
   plug Plug.Head
   plug Plug.Session, @session_options
   plug YagyeCheckoutWeb.Router
+
+  @doc false
+  def telemetry_log_level(%{request_path: "/health"}), do: false
+  def telemetry_log_level(_conn), do: :info
 end

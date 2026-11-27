@@ -16,21 +16,24 @@ def configure_logging(use_json: bool = False) -> None:
         structlog.processors.StackInfoRenderer(),
     ]
 
-    if use_json:
-        processors: list[structlog.types.Processor] = [
-            *shared_processors,
-            structlog.processors.format_exc_info,
-            structlog.processors.JSONRenderer(),
-        ]
-    else:
-        processors = [
-            *shared_processors,
-            structlog.dev.ConsoleRenderer(colors=True),
-        ]
+    # foreign_pre_chain: applied to stdlib/uvicorn/openlit log records before the
+    # final renderer. Must NOT include the final renderer itself.
+    foreign_pre_chain: list[structlog.types.Processor] = [
+        *shared_processors,
+        structlog.processors.format_exc_info,
+    ]
 
+    if use_json:
+        final_renderer: structlog.types.Processor = structlog.processors.JSONRenderer()
+    else:
+        final_renderer = structlog.dev.ConsoleRenderer(colors=True)
+
+    # ProcessorFormatter.wrap_for_formatter must be the last step in structlog's
+    # own chain so that the final rendering happens exactly once inside
+    # ProcessorFormatter — not once in structlog and again in the formatter.
     formatter = structlog.stdlib.ProcessorFormatter(
-        processors=processors,
-        foreign_pre_chain=shared_processors,
+        processor=final_renderer,
+        foreign_pre_chain=foreign_pre_chain,
     )
     handler = logging.StreamHandler()
     handler.setFormatter(formatter)
@@ -40,7 +43,10 @@ def configure_logging(use_json: bool = False) -> None:
     root_logger.setLevel(logging.INFO)
 
     structlog.configure(
-        processors=processors,
+        processors=[
+            *shared_processors,
+            structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
+        ],
         wrapper_class=structlog.make_filtering_bound_logger(logging.INFO),
         context_class=dict,
         logger_factory=structlog.stdlib.LoggerFactory(),

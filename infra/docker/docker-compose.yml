@@ -128,8 +128,11 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       # Checkout service — public URL as seen by browsers (host-side port mapping)
       CHECKOUT_BASE_URL: "http://localhost:4010"
+      RECEIPT_BASE_URL: "http://localhost:4000"
       # P20 — Scoring service (shadow mode; rollout percent stays 0 until post-P22)
       SCORING_SERVICE_URL: http://yagye_scoring:8000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # Run migrations then start server. YagyeCore.Release.migrate/0 is idempotent.
     command: >
       /bin/sh -c "
@@ -268,6 +271,8 @@ services:
       ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: "dev_primary_key_32bytes_yagye_ok"
       ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY: "dev_determ_key_32bytes_yagye_ok!"
       ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: "dev_salt_20bytes_yagye"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
       # Observability — send OTLP traces/metrics to Alloy
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer ${OTLP_BEARER_TOKEN:-yagye_dev_otlp_token}"
@@ -287,6 +292,10 @@ services:
       # Allow notifications to fire in simulation mode for local E2E testing.
       # Remove (or set to "false") before pointing at a live merchant audience.
       NOTIFICATIONS_SIMULATION_MODE: "true"
+      # AI chat — Groq (free, fast Llama 3.3 70B). Get a key at console.groq.com.
+      LLM_PROVIDER: "groq"
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      RECEIPT_BASE_URL: http://localhost:4000
     # Bypass Thruster: run Puma directly on port 80 so every request hits the Rack
     # middleware chain and Puma's stdout is the Docker log pipe (no intermediary pipe).
     # PORT=80 (above) makes puma.rb bind to :80.  Production uses the Dockerfile CMD
@@ -308,6 +317,49 @@ services:
       - edge          # Portal → Core HTTP via CoreApiClient
       - observability # Sends OTLP to Alloy
     # NOT on core_mesh — Portal must go through Core's API, never Simulator directly
+
+  # ---------------------------------------------------------------------------
+  # Marketing site — static Astro build served by Nginx
+  #
+  #   http://localhost:3001
+  #
+  #   Pure static output: no DB, no Core API calls, no backend dependencies.
+  #   Only on the edge network so it can sit behind the same ingress as Portal.
+  # ---------------------------------------------------------------------------
+  yagye_web:
+    profiles: ["full"]
+    build:
+      context: ../../apps/yagye_web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3001:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:80/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - edge       # Public-facing; sits alongside Portal and Checkout
+
+  # Dev-mode marketing site — Astro HMR on :4321.
+  # Source is live-mounted; node_modules stay inside the container image.
+  # Usage: docker compose --profile dev up yagye_web_dev
+  yagye_web_dev:
+    profiles: ["dev"]
+    build:
+      context: ../../apps/yagye_web
+      dockerfile: Dockerfile
+      target: development
+    volumes:
+      - ../../apps/yagye_web:/app
+      - /app/node_modules        # shadows host node_modules with the image copy
+    environment:
+      PUBLIC_PORTAL_URL: http://localhost:3000
+    ports:
+      - "4321:4321"
+    networks:
+      - edge
 
   redis:
     image: redis:7-alpine

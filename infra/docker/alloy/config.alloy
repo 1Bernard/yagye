@@ -168,19 +168,15 @@ prometheus.remote_write "default" {
 
 // ── Prometheus scrape: Blackbox HTTP probes ──────────────────────────────────
 // Multi-target pattern: Alloy calls blackbox:9115/probe?target=<url>&module=http_2xx
-// for each service. prometheus.relabel copies __param_target → instance so that
-// probe_success{instance="http://yagye_portal:80/up", service="yagye_portal"} etc.
-// are queryable in Prometheus alert rules.
+// for each service. Set instance = target URL directly in the target labels
+// (non-__ labels survive scraping and are included in the written metrics).
 // Core is excluded — it has native /metrics with up{job="yagye_core"}.
-// Set instance = target URL directly in the target labels (non-__ labels survive
-// scraping and are included in the written metrics). No separate relabel needed.
-// Probed services: Portal only in the basic stack (Core has native /metrics with
-// up{job="yagye_core"}; Simulator/Checkout are full-profile only and not probed
-// here to avoid false alerts when they're not running in local dev).
-// When running the full profile in staging/production, add their targets back.
+// Portal, Simulator, and Checkout are probed here (all run under the full profile).
 prometheus.scrape "blackbox" {
   targets = [
-    {"__address__" = "blackbox:9115", "__param_target" = "http://yagye_portal:80/up", "__param_module" = "http_2xx", "job" = "blackbox", "service" = "yagye_portal", "instance" = "yagye_portal"},
+    {"__address__" = "blackbox:9115", "__param_target" = "http://yagye_portal:80/up",      "__param_module" = "http_2xx", "job" = "blackbox", "service" = "yagye_portal",    "instance" = "yagye_portal"},
+    {"__address__" = "blackbox:9115", "__param_target" = "http://yagye_simulator:4001/health", "__param_module" = "http_2xx", "job" = "blackbox", "service" = "yagye_simulator", "instance" = "yagye_simulator"},
+    {"__address__" = "blackbox:9115", "__param_target" = "http://yagye_checkout:4010/health", "__param_module" = "http_2xx", "job" = "blackbox", "service" = "yagye_checkout",  "instance" = "yagye_checkout"},
   ]
   metrics_path    = "/probe"
   forward_to      = [prometheus.remote_write.default.receiver]

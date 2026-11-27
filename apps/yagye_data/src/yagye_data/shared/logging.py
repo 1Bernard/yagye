@@ -20,25 +20,20 @@ def configure_logging(use_json: bool = False) -> None:
         structlog.processors.StackInfoRenderer(),
     ]
 
+    foreign_pre_chain: list[structlog.types.Processor] = [
+        *shared_processors,
+        structlog.processors.format_exc_info,
+    ]
+
     if use_json:
-        processors: list[structlog.types.Processor] = [
-            *shared_processors,
-            structlog.processors.format_exc_info,
-            structlog.processors.JSONRenderer(),
-        ]
-        formatter = structlog.stdlib.ProcessorFormatter(
-            processors=processors,
-            foreign_pre_chain=shared_processors,
-        )
+        final_renderer: structlog.types.Processor = structlog.processors.JSONRenderer()
     else:
-        processors = [
-            *shared_processors,
-            structlog.dev.ConsoleRenderer(colors=True),
-        ]
-        formatter = structlog.stdlib.ProcessorFormatter(
-            processors=processors,
-            foreign_pre_chain=shared_processors,
-        )
+        final_renderer = structlog.dev.ConsoleRenderer(colors=True)
+
+    formatter = structlog.stdlib.ProcessorFormatter(
+        processor=final_renderer,
+        foreign_pre_chain=foreign_pre_chain,
+    )
 
     handler = logging.StreamHandler()
     handler.setFormatter(formatter)
@@ -48,7 +43,10 @@ def configure_logging(use_json: bool = False) -> None:
     root_logger.setLevel(logging.INFO)
 
     structlog.configure(
-        processors=processors,
+        processors=[
+            *shared_processors,
+            structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
+        ],
         wrapper_class=structlog.make_filtering_bound_logger(logging.INFO),
         context_class=dict,
         logger_factory=structlog.stdlib.LoggerFactory(),
