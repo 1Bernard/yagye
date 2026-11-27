@@ -1,0 +1,83 @@
+---
+import Layout from '../layouts/Layout.astro';
+import YagyeNavbar from '../components/YagyeNavbar';
+import YagyeColorCurtain from '../components/YagyeColorCurtain.astro';
+import YagyeHero from '../components/YagyeHero.astro';
+import YagyeLogos from '../components/YagyeLogos.astro';
+import YagyeModularSolutions from '../components/YagyeModularSolutions.astro';
+import YagyeSessionsVideo from '../components/YagyeSessionsVideo.astro';
+import YagyeEnterprise from '../components/YagyeEnterprise';
+import YagyeStartups from '../components/YagyeStartups';
+import YagyePlatforms from '../components/YagyePlatforms';
+import YagyeDeveloper from '../components/YagyeDeveloper.astro';
+import YagyeNews from '../components/YagyeNews';
+import YagyeFooter from '../components/YagyeFooter.astro';
+
+const portalUrl = import.meta.env.PUBLIC_PORTAL_URL || 'http://localhost:3000';
+---
+
+<Layout title="Yagye | Financial Infrastructure to Grow Your Revenue">
+  <div class="min-h-screen bg-white text-[#0a2540] font-sans relative overflow-x-clip selection:bg-[#635bff] selection:text-white">
+    <!-- Navbar with centered container and subtle bottom border -->
+    <div class="w-full bg-white relative z-50">
+      <div class="w-full max-w-[1340px] mx-auto border-l border-r border-[#e6e8eb]">
+        <YagyeNavbar client:load portalUrl={portalUrl} />
+      </div>
+    </div>
+
+    <main class="relative w-full">
+      <!-- Unified Hero & Brands Section: Curtain flows unobstructed without white border lines cutting through -->
+      <section class="relative w-full bg-white overflow-x-clip border-b border-[#e6e8eb]">
+        <!-- Animated Color Curtain: extends full bleed to extreme right and bottom-0 -->
+        <YagyeColorCurtain />
+
+        <!-- Hero Content: Left border only - NO right border cutting through the curtain! -->
+        <div class="relative z-10 w-full max-w-[1340px] mx-auto border-l border-[#e6e8eb]">
+          <YagyeHero />
+        </div>
+
+        <!-- Brand Logos Row: Left border only. Top border only spans left 62% so it never cuts into the curtain! -->
+        <div class="relative z-10 w-full max-w-[1340px] mx-auto border-l border-[#e6e8eb]">
+          <div class="w-[62%] border-t border-[#e6e8eb]"></div>
+          <YagyeLogos />
+        </div>
+      </section>
+
+      <!-- Modular Solutions & Sessions Video (White bounded container) -->
+      <div class="w-full bg-white">
+        <div class="w-full max-w-[1340px] mx-auto border-l border-r border-[#e6e8eb]">
+          <YagyeModularSolutions />
+          <YagyeSessionsVideo />
+        </div>
+      </div>
+
+      <!-- Full-bleed Time-of-Day Stats & Enterprise Section -->
+      <YagyeEnterprise client:visible />
+
+      <!-- Startups & Platforms (White bounded container) -->
+      <div class="w-full bg-white">
+        <div class="w-full max-w-[1340px] mx-auto border-l border-r border-[#e6e8eb]">
+          <YagyeStartups client:visible />
+          <YagyePlatforms client:visible />
+        </div>
+      </div>
+
+      <!-- Developer Infrastructure Section (Full-bleed Dark Midnight Navy) -->
+      <YagyeDeveloper />
+
+      <!-- Global Engine / News & Impact (White bounded container) -->
+      <div class="w-full bg-white">
+        <div class="w-full max-w-[1340px] mx-auto border-l border-r border-[#e6e8eb]">
+          <YagyeNews client:visible />
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <div class="w-full bg-white">
+      <div class="w-full max-w-[1340px] mx-auto border-l border-r border-[#e6e8eb]">
+        <YagyeFooter />
+      </div>
+    </div>
+  </div>
+</Layout>

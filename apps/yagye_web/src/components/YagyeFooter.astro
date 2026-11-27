@@ -1,0 +1,353 @@
+---
+import { YagyeLogo } from './BrandLogos';
+
+const portalUrl = import.meta.env.PUBLIC_PORTAL_URL || 'http://localhost:3000';
+
+const productsAndPricing = [
+  'Pricing',
+  'Mobile Money Collections',
+  'Card Processing',
+  'Smart Routing',
+  'Multi-PSP Orchestration',
+  'Hosted Checkout',
+  'Checkout Layout Builder',
+  'Payment Links',
+  'Invoicing',
+  'Escrow Checkout',
+  'Split Payouts',
+  'Automated Settlements',
+  'Automated Reconciliation',
+  'Double-Entry Ledger',
+  'Instant Payouts',
+  'Refunds & Disputes',
+  'Fraud & Velocity Protection',
+  'Business Verification',
+  'Team Approval Workflows',
+  'Enterprise SSO & Passkeys',
+  'Data Pipeline & Analytics',
+  'Webhooks & Events',
+  'Sandbox Simulator',
+  'Payment Methods',
+];
+
+const solutions = [
+  'Enterprises',
+  'Startups',
+  'Direct PSP Acceptance',
+  'Payment Orchestration',
+  'Marketplaces',
+  'Escrow Commerce',
+  'Platforms',
+  'SaaS & Subscriptions',
+  'E-commerce',
+  'Retail',
+  'Creator Economy',
+  'Logistics & Delivery',
+  'Fintech',
+  'Finance Automation',
+  'Global Businesses',
+  'Hospitality & Travel',
+  'Insurance',
+  'Media & Entertainment',
+  'Non-profits',
+  'Professional Services',
+  'Education',
+  'Healthcare',
+  'Real Estate',
+  'Public Sector',
+];
+
+const integrations = [
+  'Yagye App Marketplace',
+  'Partner Ecosystem',
+  'Implementation Services',
+];
+
+const resources = [
+  'Documentation',
+  'Integration Guides',
+  'API Reference',
+  'Customer Stories',
+  'Blog',
+  'Sessions Annual Conference',
+  'Privacy and Terms',
+  'Prohibited and Restricted Businesses',
+  'Compliance & Security',
+  'Sitemap',
+  'Cookie Settings',
+  'More Resources',
+];
+
+const company = [
+  'About',
+  'Careers',
+  'Newsroom',
+  'Yagye Press',
+  'Contact sales',
+];
+
+const support = [
+  'Get support',
+  'Managed support plans',
+];
+---
+
+<footer class="w-full bg-white text-[#0a2540] selection:bg-[#635bff] selection:text-white pt-12 sm:pt-16 pb-16 px-6 sm:px-10 lg:px-14">
+  <!-- ========================================================= -->
+  <!-- 4-COLUMN UNIFIED CONTINUOUS GRID                          -->
+  <!-- Continuous vertical dashed lines separating all 4 columns -->
+  <!-- ========================================================= -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-dashed divide-[#d8e2ec]">
+    
+    <!-- ---------------- COLUMN 1 ---------------- -->
+    <div class="flex flex-col lg:pr-8 xl:pr-10">
+      <!-- Top Row: Ready to get started? CTA -->
+      <div class="pb-12 sm:pb-14 min-h-[220px] flex flex-col justify-start">
+        <h2 class="font-stripe-heading text-[26px] sm:text-[30px] font-semibold text-[#0a2540] tracking-tight leading-tight mb-3">
+          Ready to get started?
+        </h2>
+        <p class="text-[14px] text-[#425466] leading-relaxed mb-6 max-w-[280px]">
+          Create a sandbox account instantly, or contact us to design a custom package for your business.
+        </p>
+        <div>
+          <a
+            href="/contact/sales"
+            class="inline-flex items-center justify-center gap-1.5 h-[34px] px-4 rounded-[6px] bg-[#635bff] hover:bg-[#7a73ff] text-white font-medium text-[13.5px] tracking-tight shadow-sm transition-colors select-none active:scale-95"
+          >
+            <span>Contact sales</span>
+            <span class="text-xs">›</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Horizontal Divider -->
+      <div class="w-full border-t border-dashed border-[#d8e2ec]"></div>
+
+      <!-- Bottom Row: Products and pricing -->
+      <div class="pt-8 sm:pt-10">
+        <h3 class="font-semibold text-[#0a2540] text-[13.5px] mb-4">
+          Products and pricing
+        </h3>
+        <ul class="space-y-[5px]">
+          {productsAndPricing.map((item) => (
+            <li>
+              <a
+                href={`#${item.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                class="text-[#425466] hover:text-[#0a2540] text-[13px] leading-relaxed transition-colors block"
+              >
+                {item}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+
+    <!-- ---------------- COLUMN 2 ---------------- -->
+    <div class="flex flex-col lg:px-8 xl:px-10">
+      <!-- Top Row: Empty cell (preserves continuous grid spacing) -->
+      <div class="hidden lg:block min-h-[220px] pb-12 sm:pb-14"></div>
+
+      <!-- Horizontal Divider -->
+      <div class="w-full border-t border-dashed border-[#d8e2ec]"></div>
+
+      <!-- Bottom Row: Solutions -->
+      <div class="pt-8 sm:pt-10">
+        <h3 class="font-semibold text-[#0a2540] text-[13.5px] mb-4">
+          Solutions
+        </h3>
+        <ul class="space-y-[5px]">
+          {solutions.map((item) => (
+            <li>
+              <a
+                href={`#${item.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                class="text-[#425466] hover:text-[#0a2540] text-[13px] leading-relaxed transition-colors block"
+              >
+                {item}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+
+    <!-- ---------------- COLUMN 3 ---------------- -->
+    <div class="flex flex-col lg:px-8 xl:px-10">
+      <!-- Top Row: See what you'll pay -->
+      <div class="pb-12 sm:pb-14 min-h-[220px] flex flex-col justify-start pt-1 lg:pt-0">
+        <div class="w-8 h-8 rounded-[8px] bg-[#f5f3ff] border border-[#e4daf7] text-[#635bff] flex items-center justify-center mb-3.5 shadow-2xs">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+            <line x1="7" y1="7" x2="7.01" y2="7" />
+          </svg>
+        </div>
+        <h4 class="font-semibold text-[#0a2540] text-[14.5px] mb-1.5">
+          See what you'll pay
+        </h4>
+        <p class="text-[13px] text-[#425466] leading-relaxed mb-4 max-w-[260px]">
+          Integrated per-transaction pricing with no hidden fees.
+        </p>
+        <a
+          href="/contact/sales"
+          class="inline-flex items-center gap-1 text-[13px] font-medium text-[#635bff] hover:text-[#7a73ff] transition-colors mt-auto"
+        >
+          <span>Pricing details</span>
+          <span class="text-xs">›</span>
+        </a>
+      </div>
+
+      <!-- Horizontal Divider -->
+      <div class="w-full border-t border-dashed border-[#d8e2ec]"></div>
+
+      <!-- Bottom Row: Integrations & Resources -->
+      <div class="pt-8 sm:pt-10">
+        <!-- Integrations and custom solutions -->
+        <div>
+          <h3 class="font-semibold text-[#0a2540] text-[13.5px] mb-4">
+            Integrations and custom solutions
+          </h3>
+          <ul class="space-y-[5px]">
+            {integrations.map((item) => (
+              <li>
+                <a
+                  href={`#${item.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                  class="text-[#425466] hover:text-[#0a2540] text-[13px] leading-relaxed transition-colors block"
+                >
+                  {item}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <!-- Resources -->
+        <div class="mt-10 sm:mt-12">
+          <h3 class="font-semibold text-[#0a2540] text-[13.5px] mb-4">
+            Resources
+          </h3>
+          <ul class="space-y-[5px]">
+            {resources.map((item) => (
+              <li>
+                <a
+                  href={`#${item.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                  class="text-[#425466] hover:text-[#0a2540] text-[13px] leading-relaxed transition-colors block"
+                >
+                  {item}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------------- COLUMN 4 ---------------- -->
+    <div class="flex flex-col lg:pl-8 xl:pl-10">
+      <!-- Top Row: Start building -->
+      <div class="pb-12 sm:pb-14 min-h-[220px] flex flex-col justify-start pt-1 lg:pt-0">
+        <div class="w-8 h-8 rounded-[8px] bg-[#f5f3ff] border border-[#e4daf7] text-[#635bff] flex items-center justify-center mb-3.5 shadow-2xs">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="m8 10-2 2 2 2" />
+            <path d="m16 10 2 2-2 2" />
+            <line x1="12" y1="9" x2="12" y2="15" />
+          </svg>
+        </div>
+        <h4 class="font-semibold text-[#0a2540] text-[14.5px] mb-1.5">
+          Start building
+        </h4>
+        <p class="text-[13px] text-[#425466] leading-relaxed mb-4 max-w-[260px]">
+          Get up and running with Yagye in as little as 10 minutes.
+        </p>
+        <a
+          href="#developers"
+          class="inline-flex items-center gap-1 text-[13px] font-medium text-[#635bff] hover:text-[#7a73ff] transition-colors mt-auto"
+        >
+          <span>Integration options</span>
+          <span class="text-xs">›</span>
+        </a>
+      </div>
+
+      <!-- Horizontal Divider -->
+      <div class="w-full border-t border-dashed border-[#d8e2ec]"></div>
+
+      <!-- Bottom Row: Company, Support & Sign in -->
+      <div class="pt-8 sm:pt-10 flex flex-col justify-between flex-1">
+        <div>
+          <!-- Company -->
+          <div>
+            <h3 class="font-semibold text-[#0a2540] text-[13.5px] mb-4">
+              Company
+            </h3>
+            <ul class="space-y-[5px]">
+              {company.map((item) => (
+                <li>
+                  <a
+                    href={item === 'Contact sales' ? '/contact/sales' : `#${item.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                    class="text-[#425466] hover:text-[#0a2540] text-[13px] leading-relaxed transition-colors block"
+                  >
+                    {item}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <!-- Support -->
+          <div class="mt-10 sm:mt-12">
+            <h3 class="font-semibold text-[#0a2540] text-[13.5px] mb-4">
+              Support
+            </h3>
+            <ul class="space-y-[5px]">
+              {support.map((item) => (
+                <li>
+                  <a
+                    href="/contact/sales"
+                    class="text-[#425466] hover:text-[#0a2540] text-[13px] leading-relaxed transition-colors block"
+                  >
+                    {item}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <!-- Sign in link -->
+        <div class="pt-10 sm:pt-12 pb-4">
+          <a
+            href={`${portalUrl}/users/sign_in`}
+            class="inline-flex items-center gap-1 text-[13.5px] font-medium text-[#635bff] hover:text-[#7a73ff] transition-colors"
+          >
+            <span>Sign in</span>
+            <span class="text-xs">›</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- BOTTOM COPYRIGHT & LOCALIZATION BAR                       -->
+  <!-- ========================================================= -->
+  <div class="mt-16 pt-8 border-t border-[#e6e8eb] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+    <div class="flex items-center gap-4">
+      <YagyeLogo className="h-5 w-auto" fill="#0a2540" />
+      <span class="text-[#425466] font-medium">
+        © {new Date().getFullYear()} Yagye, Inc. All rights reserved.
+      </span>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-white border border-[#d8e0ea] font-medium text-[#425466] shadow-xs">
+        <svg class="w-3.5 h-3.5 text-[#6b7c93]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="2" y1="12" x2="22" y2="12" />
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+        </svg>
+        <span>Ghana (English)</span>
+      </div>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,53 @@
+---
+---
+<div
+  class="absolute top-[-70px] lg:top-[-90px] right-0 bottom-0 w-[60vw] min-w-[680px] max-w-[1300px] pointer-events-none select-none z-0 overflow-hidden flex flex-col justify-end"
+  style="transform-origin: bottom right;"
+>
+  <div
+    id="curtain-wave"
+    class="relative w-full h-full flex flex-col justify-end transition-transform duration-1000 ease-out"
+    style="transform: translate3d(0px, 0px, 0); transform-origin: bottom right;"
+  >
+    <!-- Layer 1: Radiant Ambient Silk Glow firmly grounded -->
+    <div
+      class="absolute inset-0 opacity-70 animate-curtain-glow pointer-events-none"
+      style="background: radial-gradient(circle at 82% 42%, rgba(255, 120, 0, 0.45) 0%, rgba(244, 63, 94, 0.38) 32%, rgba(124, 58, 237, 0.32) 62%, rgba(96, 165, 250, 0.12) 85%, transparent 100%); transform-origin: bottom right;"
+    ></div>
+
+    <!-- Layer 2: Official High-Res Retina 2x Wave Texture with crisp rendering -->
+    <div
+      class="relative h-full w-full flex items-end justify-end animate-curtain-glide"
+      style="transform-origin: bottom right;"
+    >
+      <img
+        src="/wave.webp"
+        alt="Yagye Color Curtain"
+        class="w-full h-full object-cover object-right-bottom"
+        style="object-position: 100% 100%; transform-origin: bottom right; filter: contrast(1.06) saturate(1.15) drop-shadow(0 15px 35px rgba(99, 91, 255, 0.2)); image-rendering: -webkit-optimize-contrast;"
+      />
+
+      <!-- Layer 3: Dynamic Iridescent Sheen that glides across the silk curves -->
+      <div
+        class="absolute inset-0 mix-blend-overlay opacity-40 animate-light-sweep pointer-events-none"
+        style="background: linear-gradient(118deg, transparent 25%, rgba(255, 255, 255, 0.8) 48%, rgba(255, 210, 120, 0.45) 54%, transparent 72%);"
+      ></div>
+
+      <!-- Layer 4: Deep saturated Violet/Purple baseline grounded on the second border -->
+      <div
+        class="absolute bottom-0 right-0 w-[520px] h-64 rounded-tl-full opacity-45 mix-blend-screen pointer-events-none blur-xl"
+        style="background: radial-gradient(ellipse at bottom right, rgba(147, 51, 234, 0.6) 0%, rgba(99, 91, 255, 0.35) 45%, transparent 75%);"
+      ></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const wave = document.getElementById('curtain-wave');
+  if (wave) {
+    window.addEventListener('mousemove', (e: MouseEvent) => {
+      const x = (e.clientX / window.innerWidth - 0.5) * 8;
+      wave.style.transform = `translate3d(${x}px, 0px, 0)`;
+    });
+  }
+</script>

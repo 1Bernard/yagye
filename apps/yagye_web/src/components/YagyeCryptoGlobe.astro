@@ -1,0 +1,118 @@
+<div class="relative w-full h-full flex items-center justify-center overflow-hidden select-none">
+  <canvas
+    id="yagye-crypto-globe"
+    width="360"
+    height="340"
+    class="w-[360px] h-[340px] max-w-full pointer-events-none"
+  ></canvas>
+
+  <!-- Floating Settlement Batch Badge matching Yagye Settlement Saga -->
+  <div class="absolute top-12 right-6 sm:right-10 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-full shadow-lg border border-zinc-200/90 flex items-center gap-1.5 z-20 hover:scale-105 transition-transform">
+    <span class="w-4 h-4 rounded-full bg-[#635bff]/15 flex items-center justify-center">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#635bff" stroke-width="2.5">
+        <path d="M20 6L9 17l-5-5" />
+      </svg>
+    </span>
+    <span class="text-[12px] font-bold text-[#0a2540]">GH₵ 48.5k</span>
+    <span class="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">SETTLED</span>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('yagye-crypto-globe') as HTMLCanvasElement | null;
+  if (canvas) {
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      let rotation = 0;
+      const POINT_COUNT = 650;
+      const RADIUS = 125;
+      const points: { x: number; y: number; z: number }[] = [];
+
+      for (let i = 0; i < POINT_COUNT; i++) {
+        const phi = Math.acos(-1 + (2 * i) / POINT_COUNT);
+        const theta = Math.sqrt(POINT_COUNT * Math.PI) * phi;
+        points.push({
+          x: RADIUS * Math.cos(theta) * Math.sin(phi),
+          y: RADIUS * Math.sin(theta) * Math.sin(phi),
+          z: RADIUS * Math.cos(phi),
+        });
+      }
+
+      const render = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2 + 15;
+        rotation += 0.0035;
+
+        const cosRot = Math.cos(rotation);
+        const sinRot = Math.sin(rotation);
+
+        for (let i = 0; i < points.length; i++) {
+          const p = points[i];
+          const rotX = p.x * cosRot - p.z * sinRot;
+          const rotZ = p.x * sinRot + p.z * cosRot;
+          const rotY = p.y;
+
+          const alpha = (rotZ + RADIUS) / (2 * RADIUS);
+          if (alpha > 0.12) {
+            const scale = 280 / (280 - rotZ * 0.45);
+            const screenX = centerX + rotX * scale;
+            const screenY = centerY + rotY * scale;
+
+            // Color gradient from warm coral/orange at top to purple/violet at bottom
+            const verticalRatio = (rotY + RADIUS) / (2 * RADIUS);
+            const r = Math.floor(255 * (1 - verticalRatio) + 99 * verticalRatio);
+            const g = Math.floor(115 * (1 - verticalRatio) + 91 * verticalRatio);
+            const b = Math.floor(130 * (1 - verticalRatio) + 255 * verticalRatio);
+
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.8})`;
+            ctx.beginPath();
+            ctx.arc(screenX, screenY, Math.max(0.65, 1.35 * scale), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Draw flight arc from right to left
+        const p1 = { x: 35, y: -50, z: 85 };
+        const p2 = { x: -65, y: 15, z: 95 };
+
+        const r1x = p1.x * cosRot - p1.z * sinRot;
+        const r1y = p1.y;
+        const r2x = p2.x * cosRot - p2.z * sinRot;
+        const r2y = p2.y;
+
+        const sx1 = centerX + r1x;
+        const sy1 = centerY + r1y;
+        const sx2 = centerX + r2x;
+        const sy2 = centerY + r2y;
+
+        ctx.beginPath();
+        ctx.moveTo(sx1, sy1);
+        const ctrlX = (sx1 + sx2) / 2 + 15;
+        const ctrlY = Math.min(sy1, sy2) - 55;
+        ctx.quadraticCurveTo(ctrlX, ctrlY, sx2, sy2);
+        ctx.strokeStyle = 'rgba(236, 72, 153, 0.75)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([3, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Pulse at origin
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(sx1, sy1, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pulse at destination
+        ctx.fillStyle = '#635bff';
+        ctx.beginPath();
+        ctx.arc(sx2, sy2, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        requestAnimationFrame(render);
+      };
+
+      render();
+    }
+  }
+</script>

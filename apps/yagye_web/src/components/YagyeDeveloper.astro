@@ -1,0 +1,691 @@
+---
+const topSystems = [
+  { id: 'erp', label: 'ERP' },
+  { id: 'crm', label: 'CRM' },
+  { id: 'subscriptions', label: 'Subscriptions' },
+  { id: 'marketplace', label: 'Marketplace' },
+  { id: 'booking-system', label: 'Booking system' },
+];
+
+// Mathematically computed high-density multi-line 3D sine wave ribbon
+const frontRibbon: { d: string; opacity: number; width: number }[] = [];
+for (let i = 0; i < 54; i++) {
+  const t = i / 53;
+  const x0 = 15 + t * 45;
+  const y0 = 215 - t * 24;
+  const cp1x = 280 + t * 70;
+  const cp1y = 190 - t * 58;
+  const cp2x = 540 + t * 65;
+  const cp2y = 235 - t * 60;
+  const x1 = 880 + t * 160 + Math.sin(t * Math.PI) * 35;
+  const y1 = 235 - t * 75;
+  const opacity = 0.08 + 0.82 * Math.sin(t * Math.PI);
+  const width = 0.8 + 0.35 * Math.sin(t * Math.PI);
+  frontRibbon.push({
+    d: `M ${x0.toFixed(1)} ${y0.toFixed(1)} C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`,
+    opacity,
+    width,
+  });
+}
+
+const plume: { d: string; opacity: number; width: number }[] = [];
+for (let i = 0; i < 58; i++) {
+  const t = i / 57;
+  const x0 = 120 + t * 150;
+  const y0 = 200 - t * 28;
+  const cp1x = 420 + t * 50;
+  const cp1y = 140 - t * 65;
+  const cp2x = 710 + t * 80;
+  const cp2y = 75 + t * 50;
+  const x1 = 920 + t * 140 + (1 - t) * 40;
+  const y1 = 95 + t * 145 + Math.sin(t * Math.PI * 0.7) * 20;
+  const opacity = 0.06 + 0.86 * Math.sin(t * Math.PI);
+  const width = 0.75 + 0.35 * Math.sin(t * Math.PI);
+  plume.push({
+    d: `M ${x0.toFixed(1)} ${y0.toFixed(1)} C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`,
+    opacity,
+    width,
+  });
+}
+
+const lattice: { d: string; opacity: number; width: number }[] = [];
+for (let i = 0; i < 42; i++) {
+  const t = i / 41;
+  const x0 = 35 + t * 80;
+  const y0 = 222 - t * 18;
+  const cp1x = 340 + t * 45;
+  const cp1y = 175 - t * 40;
+  const cp2x = 640 + t * 70;
+  const cp2y = 205 - t * 80;
+  const x1 = 980 + t * 90 - (1 - t) * 30;
+  const y1 = 155 + t * 95;
+  const opacity = 0.05 + 0.65 * Math.sin(t * Math.PI);
+  const width = 0.7;
+  lattice.push({
+    d: `M ${x0.toFixed(1)} ${y0.toFixed(1)} C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`,
+    opacity,
+    width,
+  });
+}
+---
+
+<section id="developers" class="w-full bg-[#081326] text-white selection:bg-[#635bff] selection:text-white relative overflow-hidden">
+  <!-- Background radial gradient glow for subtle depth -->
+  <div 
+    class="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[1200px] h-[450px] pointer-events-none opacity-30 blur-[150px]"
+    style="background: radial-gradient(circle at 50% 15%, rgba(99, 91, 255, 0.28) 0%, rgba(0, 212, 255, 0.06) 45%, transparent 70%);"
+  ></div>
+
+  <!-- Main 1340px grid-bounded container matching site layout -->
+  <div class="w-full max-w-[1340px] mx-auto border-l border-r border-[#ffffff15] relative z-10">
+    
+    <!-- ========================================================= -->
+    <!-- 1. TOP HEADER & ACTION BUTTONS                           -->
+    <!-- ========================================================= -->
+    <div class="pt-16 sm:pt-24 pb-8 px-6 sm:px-12 lg:px-16">
+      <div class="max-w-[880px] space-y-6">
+        <h2 class="font-stripe-heading text-[32px] sm:text-[42px] lg:text-[48px] font-[500] tracking-[-0.035em] leading-[1.14]">
+          <span class="text-white">Reliable, extensible infrastructure for every stack. </span>
+          <span class="text-[#7d8fa9]">Adapt Yagye to your business needs with flexible integration options.</span>
+        </h2>
+
+        <!-- Action Buttons Row -->
+        <div class="flex flex-wrap items-center gap-3.5 pt-2">
+          <a
+            href="/contact/sales"
+            class="inline-flex items-center justify-center gap-1.5 h-[38px] px-4.5 rounded-[8px] bg-[#635bff] text-white font-medium text-[14px] tracking-tight shadow-sm hover:bg-[#7a73ff] transition-colors select-none active:scale-95"
+          >
+            <span>View developer docs</span>
+            <span class="inline-block translate-x-0.5">
+              <svg width="6" height="9" fill="none" viewBox="0 0 6 9">
+                <path d="M5.84766 4.13379L6.45898 4.75L5.84766 5.36621L1.24219 8.99902L0 7.7666L3.99316 4.74902L0 1.73242L1.24219 0.5L5.84766 4.13379Z" fill="currentColor"/>
+              </svg>
+            </span>
+          </a>
+
+          <a
+            href="/contact/sales"
+            class="inline-flex items-center justify-center h-[38px] px-4.5 rounded-[8px] bg-[#0c1a30] hover:bg-[#122340] text-white font-medium text-[14px] tracking-tight border border-white/20 transition-colors select-none active:scale-95"
+          >
+            <span>Explore Sandbox Simulator</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 2. SUB-SECTION: CONNECT TO EXISTING SYSTEMS              -->
+    <!-- ========================================================= -->
+    <div class="pt-16 sm:pt-20 pb-10 px-6 sm:px-12 lg:px-16">
+      <div class="max-w-[780px]">
+        <h3 class="font-stripe-heading text-[22px] sm:text-[26px] lg:text-[28px] font-[500] tracking-[-0.03em] leading-[1.3]">
+          <span class="text-white">Connect to existing systems. </span>
+          <span class="text-[#7d8fa9]">
+            Orchestrate payments across direct Mobile Money rails and multiple processors, stream real-time webhook events, and sync settlement data to your finance stack.
+          </span>
+        </h3>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 3. INTERACTIVE ARCHITECTURE CANVAS                       -->
+    <!-- ========================================================= -->
+    <div class="relative w-full py-10 px-4 sm:px-8 lg:px-12 flex flex-col items-center min-h-[540px] justify-center overflow-hidden">
+      <!-- Subtle dotted matrix grid pattern -->
+      <div 
+        class="absolute inset-0 opacity-25 pointer-events-none"
+        style="background-image: radial-gradient(circle, #4f6b95 1.2px, transparent 1.2px); background-size: 24px 24px;"
+      ></div>
+
+      <div class="relative z-10 w-full max-w-[980px] flex flex-col items-center">
+        <!-- ----------------------------------------------------- -->
+        <!-- Top Bar: Container with 5 System Pills                -->
+        <!-- ----------------------------------------------------- -->
+        <div id="yagye-dev-systems" class="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 p-1.5 rounded-[10px] bg-[#0c1933]/90 border border-white/15 shadow-xl backdrop-blur-md">
+          {topSystems.map((sys) => {
+            const isHighlighted = sys.id === 'subscriptions';
+            return (
+              <button
+                type="button"
+                data-sys-id={sys.id}
+                class={`yagye-sys-pill px-3 sm:px-4 py-1.5 rounded-[6px] text-[11px] sm:text-[12px] font-medium transition-all cursor-pointer ${
+                  isHighlighted
+                    ? 'bg-[#635bff] text-white shadow-[0_0_15px_rgba(99,91,255,0.45)]'
+                    : 'bg-[#152342] text-[#8e9eb5] hover:text-white hover:bg-[#1c2e56]'
+                }`}
+              >
+                {sys.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <!-- ----------------------------------------------------- -->
+        <!-- Vertical Dotted Drops to SDK & Event Destinations    -->
+        <!-- ----------------------------------------------------- -->
+        <div class="w-full max-w-[580px] h-[48px] relative">
+          <svg class="w-full h-full" viewBox="0 0 580 48" fill="none">
+            <path d="M175 0V48" stroke="#4a5f82" stroke-width="1.6" stroke-dasharray="3 3" />
+            <path d="M405 0V48" stroke="#4a5f82" stroke-width="1.6" stroke-dasharray="3 3" />
+          </svg>
+        </div>
+
+        <!-- ----------------------------------------------------- -->
+        <!-- Tier 2: SDK & Event Destinations Pills               -->
+        <!-- ----------------------------------------------------- -->
+        <div class="w-full max-w-[580px] flex items-center justify-between px-12 sm:px-20">
+          <div class="px-3.5 py-1.5 rounded-[6px] bg-[#635bff] text-white text-[11px] font-semibold shadow-[0_0_18px_rgba(99,91,255,0.4)]">
+            REST API &amp; SDKs
+          </div>
+          <div class="px-3.5 py-1.5 rounded-[6px] bg-[#635bff] text-white text-[11px] font-semibold shadow-[0_0_18px_rgba(99,91,255,0.4)]">
+            Webhooks &amp; Event Stream
+          </div>
+        </div>
+
+        <!-- ----------------------------------------------------- -->
+        <!-- Dotted Connections into Central Hub Layer            -->
+        <!-- ----------------------------------------------------- -->
+        <div class="w-full max-w-[580px] h-[44px] relative">
+          <svg class="w-full h-full" viewBox="0 0 580 44" fill="none">
+            <path d="M175 0V22H290V44" stroke="#4a5f82" stroke-width="1.6" stroke-dasharray="3 3" />
+            <path d="M405 0V22H290V44" stroke="#4a5f82" stroke-width="1.6" stroke-dasharray="3 3" />
+          </svg>
+        </div>
+
+        <!-- ----------------------------------------------------- -->
+        <!-- Middle Row: Left Grid + Integrations + Yagye +        -->
+        <!-- Data Pipeline + Analytics Node                       -->
+        <!-- ----------------------------------------------------- -->
+        <div class="w-full flex items-center justify-center gap-2 sm:gap-4 overflow-x-auto py-1">
+          <!-- Left: 2x3 Partner Ecosystem Grid -->
+          <div class="grid grid-cols-3 gap-1.5 p-2 rounded-[10px] border border-dashed border-[#3a4e75] bg-[#0b152a]/70 shrink-0 shadow-lg">
+            <!-- Row 1: Empty slot, Salesforce, NetSuite -->
+            <div class="w-8 h-8 rounded-[6px] border border-dashed border-[#3a4e75] flex items-center justify-center"></div>
+            
+            <!-- Salesforce Logo -->
+            <div class="w-8 h-8 rounded-[6px] bg-white flex items-center justify-center p-1 shadow-sm">
+              <svg viewBox="0 0 24 24" class="w-6 h-6 fill-[#00a1e0]">
+                <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/>
+              </svg>
+            </div>
+
+            <!-- NetSuite Logo -->
+            <div class="w-8 h-8 rounded-[6px] bg-white flex items-center justify-center p-1 shadow-sm">
+              <svg viewBox="0 0 24 24" class="w-5 h-5 fill-[#0f3460]">
+                <path d="M4 4h4.5l7 10.5V4H20v16h-4.5L8.5 9.5V20H4V4z"/>
+              </svg>
+            </div>
+
+            <!-- Row 2: Empty slot, SAP, Adobe -->
+            <div class="w-8 h-8 rounded-[6px] border border-dashed border-[#3a4e75] flex items-center justify-center"></div>
+            
+            <!-- SAP Logo -->
+            <div class="w-8 h-8 rounded-[6px] bg-[#003366] flex items-center justify-center p-0.5 shadow-sm">
+              <span class="text-white font-extrabold text-[9.5px] tracking-tight font-sans">SAP</span>
+            </div>
+
+            <!-- Adobe Logo -->
+            <div class="w-8 h-8 rounded-[6px] bg-[#fa0f00] flex items-center justify-center p-1 shadow-sm">
+              <svg viewBox="0 0 24 24" class="w-5 h-5 fill-white">
+                <path d="M14.5 4H21v16h-3.8l-2.7-7.2H11l3.5-8.8zm-5 0L3 20h3.8l2.7-7.2h3.5L9.5 4z"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Dotted horizontal bridge to Partner Integrations -->
+          <div class="w-4 sm:w-7 h-[2px] border-t border-dashed border-[#4a5f82] shrink-0"></div>
+
+          <!-- App Marketplace ↗ Pill -->
+          <div class="px-3.5 py-1.5 rounded-[6px] bg-[#635bff] text-white text-[11px] font-semibold shadow-[0_0_18px_rgba(99,91,255,0.4)] flex items-center gap-1 shrink-0">
+            <span>App Marketplace</span>
+            <span class="text-[10px]">↗</span>
+          </div>
+
+          <!-- Dotted horizontal bridge to Yagye -->
+          <div class="w-4 sm:w-7 h-[2px] border-t border-dashed border-[#4a5f82] shrink-0"></div>
+
+          <!-- CENTRAL YAGYE CORE NODE -->
+          <div class="w-16 h-16 sm:w-18 sm:h-18 rounded-[14px] bg-gradient-to-b from-[#635bff] to-[#1a214d] border border-white/20 shadow-[0_0_35px_rgba(99,91,255,0.55)] flex items-center justify-center shrink-0">
+            <span class="font-extrabold text-[15px] sm:text-[16px] tracking-tight text-white font-sans">
+              yagye
+            </span>
+          </div>
+
+          <!-- Dotted horizontal bridge to Data Pipeline -->
+          <div class="w-4 sm:w-7 h-[2px] border-t border-dashed border-[#4a5f82] shrink-0"></div>
+
+          <!-- Data Pipeline Pill -->
+          <div class="px-3.5 py-1.5 rounded-[6px] bg-[#635bff] text-white text-[11px] font-semibold shadow-[0_0_18px_rgba(99,91,255,0.4)] shrink-0">
+            Data Pipeline
+          </div>
+
+          <!-- Dotted horizontal bridge to Analytics Warehouse Icon -->
+          <div class="w-6 sm:w-14 h-[2px] border-t border-dashed border-[#4a5f82] shrink-0"></div>
+
+          <!-- Analytics Node (Cyan box with Snowflake Asterisk) -->
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-[8px] bg-[#29b5e8] p-1.5 shadow-lg flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" class="w-6 h-6 fill-none stroke-white" stroke-width="2.4" stroke-linecap="round">
+              <line x1="12" y1="2" x2="12" y2="22" />
+              <line x1="3.34" y1="7" x2="20.66" y2="17" />
+              <line x1="3.34" y1="17" x2="20.66" y2="7" />
+              <line x1="12" y1="4" x2="10" y2="6" />
+              <line x1="12" y1="4" x2="14" y2="6" />
+              <line x1="12" y1="20" x2="10" y2="18" />
+              <line x1="12" y1="20" x2="14" y2="18" />
+              <circle cx="12" cy="12" r="2" fill="white" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- ----------------------------------------------------- -->
+        <!-- Dotted Drop from Yagye to Smart Orchestration        -->
+        <!-- ----------------------------------------------------- -->
+        <div class="w-[2px] h-[34px] border-l border-dashed border-[#4a5f82]"></div>
+
+        <!-- Orchestration Pill -->
+        <div class="px-4 py-1.5 rounded-[6px] bg-[#635bff] text-white text-[11px] font-semibold shadow-[0_0_18px_rgba(99,91,255,0.4)]">
+          Smart Orchestration
+        </div>
+
+        <!-- Dotted Branch to 4 Rails / PSPs -->
+        <div class="w-full max-w-[320px] h-[32px] relative">
+          <svg class="w-full h-full" viewBox="0 0 320 32" fill="none">
+            <path d="M160 0V16H30V32" stroke="#4a5f82" stroke-width="1.6" stroke-dasharray="3 3" />
+            <path d="M160 0V16H115V32" stroke="#4a5f82" stroke-width="1.6" stroke-dasharray="3 3" />
+            <path d="M160 0V16H205V32" stroke="#4a5f82" stroke-width="1.6" stroke-dasharray="3 3" />
+            <path d="M160 0V16H290V32" stroke="#4a5f82" stroke-width="1.6" stroke-dasharray="3 3" />
+          </svg>
+        </div>
+
+        <!-- Bottom Row: 4 Rail & PSP Pills -->
+        <div class="inline-flex flex-wrap items-center justify-center gap-2.5">
+          <div class="px-3.5 py-1.5 rounded-[6px] bg-[#1a2342] text-[#a5b4fc] text-[11px] font-semibold border border-white/10 shadow-xs">
+            Mobile Money
+          </div>
+          <div class="px-3.5 py-1.5 rounded-[6px] bg-[#1a2342] text-[#a5b4fc] text-[11px] font-semibold border border-white/10 shadow-xs">
+            Card Networks
+          </div>
+          <div class="px-3.5 py-1.5 rounded-[6px] bg-[#1a2342] text-[#a5b4fc] text-[11px] font-semibold border border-white/10 shadow-xs">
+            Bank Rails
+          </div>
+          <div class="px-3.5 py-1.5 rounded-[6px] bg-[#1a2342] text-[#a5b4fc] text-[11px] font-semibold border border-white/10 shadow-xs">
+            Connected PSPs
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 4. SCALE WITH CONFIDENCE SUB-SECTION WITH SINE WAVE       -->
+    <!-- ========================================================= -->
+    <div class="border-t border-[#ffffff15] pt-14 pb-20 sm:pb-24 px-6 sm:px-12 lg:px-16 relative">
+      
+      <!-- Header -->
+      <div class="max-w-[560px] mb-6 sm:mb-8 relative z-10">
+        <h3 class="font-stripe-heading text-[22px] sm:text-[26px] lg:text-[28px] font-normal leading-[1.3] tracking-[-0.025em]">
+          <span class="text-white font-medium">Scale with confidence. </span>
+          <span class="text-[#8899a6]">
+            Handle thousands of transactions per second with consistent speed, automatic failover, and real-time ledger accuracy.
+          </span>
+        </h3>
+      </div>
+
+      <!-- Full-Width 3D Undulating Multi-Line Sine Wave Ribbon -->
+      <div class="relative w-full h-[220px] sm:h-[280px] lg:h-[320px] overflow-visible my-2 pointer-events-none">
+        <!-- Luminous purple background glow behind wave plume -->
+        <div 
+          class="absolute right-[5%] top-[10%] w-[55%] h-[75%] rounded-full blur-[90px] pointer-events-none opacity-25"
+          style="background: radial-gradient(circle, rgba(168, 85, 247, 0.45) 0%, rgba(99, 91, 255, 0.15) 55%, transparent 75%);"
+        ></div>
+
+        <svg 
+          class="w-full h-full overflow-visible" 
+          viewBox="0 0 1100 320" 
+          fill="none" 
+          preserveAspectRatio="none"
+        >
+          <defs>
+            <!-- 1. Warm Front Ribbon Gradient (Peach to Pink to Violet) -->
+            <linearGradient id="warmRibbonGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#fca5a5" stop-opacity="0.4" />
+              <stop offset="25%" stop-color="#f472b6" stop-opacity="0.85" />
+              <stop offset="55%" stop-color="#e879f9" stop-opacity="0.9" />
+              <stop offset="80%" stop-color="#c084fc" stop-opacity="0.85" />
+              <stop offset="100%" stop-color="#818cf8" stop-opacity="0.3" />
+            </linearGradient>
+
+            <!-- 2. Billowing Plume Gradient (Magenta to Radiant Violet to Electric Indigo) -->
+            <linearGradient id="violetPlumeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#ec4899" stop-opacity="0.3" />
+              <stop offset="30%" stop-color="#d946ef" stop-opacity="0.75" />
+              <stop offset="60%" stop-color="#a855f7" stop-opacity="0.95" />
+              <stop offset="85%" stop-color="#7c3aed" stop-opacity="0.85" />
+              <stop offset="100%" stop-color="#6366f1" stop-opacity="0.4" />
+            </linearGradient>
+
+            <!-- 3. Lower Lattice Moire Gradient -->
+            <linearGradient id="latticeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#fb7185" stop-opacity="0.25" />
+              <stop offset="40%" stop-color="#c084fc" stop-opacity="0.6" />
+              <stop offset="75%" stop-color="#818cf8" stop-opacity="0.7" />
+              <stop offset="100%" stop-color="#4f46e5" stop-opacity="0.2" />
+            </linearGradient>
+          </defs>
+
+          <!-- Layer 1: Underside Moire Lattice Lines -->
+          {lattice.map((p) => (
+            <path
+              d={p.d}
+              stroke="url(#latticeGrad)"
+              stroke-width={p.width}
+              stroke-opacity={p.opacity}
+              fill="none"
+            />
+          ))}
+
+          <!-- Layer 2: Billowing Violet Plume Lines -->
+          {plume.map((p) => (
+            <path
+              d={p.d}
+              stroke="url(#violetPlumeGrad)"
+              stroke-width={p.width}
+              stroke-opacity={p.opacity}
+              fill="none"
+            />
+          ))}
+
+          <!-- Layer 3: Warm Front Ribbon Lines -->
+          {frontRibbon.map((p) => (
+            <path
+              d={p.d}
+              stroke="url(#warmRibbonGrad)"
+              stroke-width={p.width}
+              stroke-opacity={p.opacity}
+              fill="none"
+            />
+          ))}
+        </svg>
+      </div>
+
+      <!-- 3 Metric Columns -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 sm:gap-12 pt-6">
+        <!-- Metric 1: 500m+ -->
+        <div>
+          <div class="font-stripe-heading text-[50px] sm:text-[60px] lg:text-[66px] font-[300] tracking-[-0.04em] text-[#ff8fa3] leading-none mb-3">
+            500m+
+          </div>
+          <div class="text-[13.5px] sm:text-[14px] text-[#8899a6] font-normal">
+            API requests per day
+          </div>
+        </div>
+
+        <!-- Metric 2: 10k+ -->
+        <div>
+          <div class="font-stripe-heading text-[50px] sm:text-[60px] lg:text-[66px] font-[300] tracking-[-0.04em] text-[#c084fc] leading-none mb-3">
+            10k+
+          </div>
+          <div class="text-[13.5px] sm:text-[14px] text-[#8899a6] font-normal">
+            API requests per second
+          </div>
+        </div>
+
+        <!-- Metric 3: 150k+ -->
+        <div>
+          <div class="font-stripe-heading text-[50px] sm:text-[60px] lg:text-[66px] font-[300] tracking-[-0.04em] text-[#818cf8] leading-none mb-3">
+            150k+
+          </div>
+          <div class="text-[13.5px] sm:text-[14px] text-[#8899a6] font-normal">
+            transactions per minute
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 5. CHOOSE AN INTEGRATION PATH SUB-SECTION                -->
+    <!-- ========================================================= -->
+    <div class="border-t border-[#ffffff15] pt-14 pb-20 sm:pb-28 px-6 sm:px-12 lg:px-16">
+      <!-- Header -->
+      <div class="max-w-[620px] mb-10 sm:mb-12">
+        <h3 class="font-stripe-heading text-[22px] sm:text-[26px] lg:text-[28px] font-normal leading-[1.3] tracking-[-0.025em]">
+          <span class="text-white font-medium">Choose an integration path. </span>
+          <span class="text-[#8899a6]">
+            With rich documentation, an interactive sandbox simulator, and built-in debugging tools, you can quickly get started with the best option for your business.
+          </span>
+        </h3>
+      </div>
+
+      <!-- 3-Card Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-7">
+        <!-- Card 1: Don't code? -->
+        <div class="flex flex-col justify-between">
+          <div>
+            <div class="rounded-[14px] bg-[#0c162d] border border-white/10 h-[240px] p-4 relative overflow-hidden flex items-center justify-between gap-3 shadow-md mb-4">
+              <!-- Left: Chat Window -->
+              <div class="flex-1 flex flex-col justify-between h-full py-1">
+                <div class="space-y-2">
+                  <!-- User Bubble -->
+                  <div class="bg-white text-[#0a2540] text-[10.5px] font-medium leading-snug p-2.5 rounded-[12px] rounded-tl-xs max-w-[170px] shadow-sm">
+                    Can I pay via Mobile Money with Escrow buyer protection?
+                  </div>
+                  <!-- Assistant Bubble -->
+                  <div class="bg-[#172445] text-[#cbd5e1] text-[10px] leading-snug p-2.5 rounded-[12px] rounded-bl-xs max-w-[185px] border border-white/5 space-y-1.5 shadow-sm">
+                    <div>Yes! Your payment is protected until delivery is confirmed:</div>
+                    <div class="bg-[#0b1329] px-2 py-1 rounded-[5px] text-[9px] text-[#635bff] border border-[#635bff]/30 truncate block font-mono">
+                      https://pay.yagye.com/test_eVa3ds41L...
+                    </div>
+                  </div>
+                </div>
+                <!-- Floating Chat Icon -->
+                <div class="self-end w-7 h-7 rounded-[8px] bg-white flex items-center justify-center shadow-md">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="#0a2540">
+                    <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Right: Product Sticker / QR Scan -->
+              <div class="w-[108px] bg-[#152344] border border-white/10 rounded-[12px] p-2.5 flex flex-col items-center text-center shadow-lg shrink-0">
+                <span class="text-[8.5px] text-[#8e9eb5] font-normal leading-tight">Pure glow cream</span>
+                <span class="text-[13px] font-bold text-white tracking-tight my-0.5">GH₵ 189.99</span>
+                <!-- Clean QR Code SVG -->
+                <div class="w-[68px] h-[68px] bg-white rounded-[6px] p-1.5 flex items-center justify-center my-1 shadow-xs">
+                  <svg viewBox="0 0 29 29" class="w-full h-full fill-[#0a2540]">
+                    <path d="M0 0h9v9H0zm2 2v5h5V2zm9 0h2v2h-2zm4 0h2v2h-2zm4 0h2v2h-2zm-6 2h2v4h-2zm4 0h2v2h-2zm-15 9h9v9H0zm2 2v5h5v-5zm9-2h2v2h-2zm6 0h2v2h-2zm-4 2h2v2h-2zm4 2h2v2h-2zm-6 2h4v2h-4zm6 0h2v4h-2zm-2 2h2v2h-2zm-17-9h9v9H0zm2 2v5h5v-5zM20 0h9v9h-9zm2 2v5h5V2zm-4 7h2v2h-2zm-7 4h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zm-4 2h2v2h-2zm6 2h2v2h-2zm2-4h2v2h-2zm2-2h2v2h-2zm-2-2h2v2h-2z"/>
+                  </svg>
+                </div>
+                <span class="text-[8px] text-[#8e9eb5] font-medium">Scan to pay</span>
+              </div>
+            </div>
+
+            <p class="text-[13.5px] sm:text-[14px] leading-relaxed">
+              <strong class="text-white font-medium">Don't code? </strong>
+              <span class="text-[#8899a6]">
+                Send invoices, customize your hosted checkout layout, or share a payment link with optional escrow protection – right from the Yagye Dashboard.
+              </span>
+            </p>
+          </div>
+
+          <a
+            href="/contact/sales"
+            class="inline-flex items-center gap-1 text-[13.5px] sm:text-[14px] font-medium text-[#635bff] hover:text-[#7a73ff] mt-3 transition-colors"
+          >
+            <span>Explore no-code</span>
+            <span class="text-xs">›</span>
+          </a>
+        </div>
+
+        <!-- Card 2: Use a pre-integrated platform -->
+        <div class="flex flex-col justify-between">
+          <div>
+            <div class="rounded-[14px] bg-[#0c162d] border border-white/10 h-[240px] p-4 flex items-center justify-center shadow-md mb-4">
+              <!-- 3x5 Grid of Platform Logos -->
+              <div class="grid grid-cols-5 gap-2 w-full max-w-[280px]">
+                <!-- Row 1 -->
+                <div class="w-10 h-10 rounded-[8px] bg-[#6a1b9a] flex items-center justify-center shadow-xs">
+                  <span class="text-white font-bold text-[16px] italic">R</span>
+                </div>
+                <div class="w-10 h-10 rounded-[8px] bg-white flex items-center justify-center shadow-xs">
+                  <span class="text-black font-extrabold text-[15px] tracking-tighter">//</span>
+                </div>
+                <div class="w-10 h-10 rounded-[8px] bg-[#7f54b3] flex items-center justify-center shadow-xs">
+                  <span class="text-white font-bold text-[10px] tracking-tight">woo</span>
+                </div>
+                <div class="w-10 h-10 rounded-[8px] bg-[#95bf47] flex items-center justify-center shadow-xs">
+                  <svg viewBox="0 0 24 24" class="w-6 h-6 fill-white">
+                    <path d="M19.7 7.7l-4.4-1.3c-.4-.1-.7.1-.8.4L13 11l-2.2-3.8c-.2-.4-.7-.5-1-.3L4.3 9.4c-.4.2-.6.7-.4 1.1l3.5 9.3c.2.4.6.7 1.1.7h10.3c.5 0 1-.3 1.2-.8l2.2-10.4c.1-.5-.2-1.1-.7-1.3l-1.8-.3z"/>
+                  </svg>
+                </div>
+                <div class="w-10 h-10 rounded-[8px] bg-gradient-to-br from-[#ea4335] to-[#fbbc05] flex items-center justify-center shadow-xs">
+                  <svg viewBox="0 0 24 24" class="w-5 h-5 fill-white">
+                    <path d="M12 2C6.5 2 2 6.5 2 12c0 4.2 2.6 7.8 6.3 9.2.5.1.7-.2.7-.5v-1.8c-2.5.5-3-1.1-3-1.1-.4-1-.9-1.3-.9-1.3-.8-.5.1-.5.1-.5.9.1 1.4.9 1.4.9.8 1.4 2.1 1 2.6.8.1-.6.3-1 .6-1.2-2-.2-4.1-1-4.1-4.5 0-1 .4-1.8 1-2.4-.1-.2-.4-1.1.1-2.4 0 0 .8-.2 2.5 1 .7-.2 1.5-.3 2.3-.3.8 0 1.6.1 2.3.3 1.7-1.2 2.5-1 2.5-1 .5 1.3.2 2.2.1 2.4.6.6 1 1.4 1 2.4 0 3.5-2.1 4.3-4.1 4.5.3.3.6.9.6 1.8v2.7c0 .3.2.6.7.5C19.4 19.8 22 16.2 22 12c0-5.5-4.5-10-10-10z"/>
+                  </svg>
+                </div>
+
+                <!-- Row 2 -->
+                <div class="w-10 h-10 rounded-[8px] bg-white flex items-center justify-center shadow-xs">
+                  <span class="text-black font-extrabold text-[10px] tracking-tight">WIX</span>
+                </div>
+                <div class="w-10 h-10 rounded-[8px] bg-[#ff7a59] flex items-center justify-center shadow-xs">
+                  <svg viewBox="0 0 24 24" class="w-5 h-5 fill-white">
+                    <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 14.93V18a1 1 0 0 1-2 0v-1.07A6 6 0 0 1 6.07 12H5a1 1 0 0 1 0-2h1.07A6 6 0 0 1 11 4.07V3a1 1 0 0 1 2 0v1.07A6 6 0 0 1 17.93 10H19a1 1 0 0 1 0 2h-1.07A6 6 0 0 1 13 16.93z"/>
+                  </svg>
+                </div>
+                <div class="w-10 h-10 rounded-[8px] bg-[#146ef5] flex items-center justify-center shadow-xs">
+                  <span class="text-white font-black text-[13px] tracking-tighter">W</span>
+                </div>
+                <div class="w-10 h-10 rounded-[8px] bg-white flex items-center justify-center p-1.5 shadow-xs">
+                  <div class="w-full h-full rounded-[4px] bg-gradient-to-tr from-[#ff3366] to-[#ff9933] flex items-center justify-center">
+                    <div class="w-3 h-3 rounded-full bg-white/90"></div>
+                  </div>
+                </div>
+                <div class="w-10 h-10 rounded-[8px] bg-[#0052cc] flex items-center justify-center shadow-xs">
+                  <span class="text-white font-bold text-[13px]">●</span>
+                </div>
+
+                <!-- Row 3 -->
+                <div class="w-10 h-10 rounded-[8px] bg-gradient-to-br from-[#805ad5] to-[#4299e1] flex items-center justify-center shadow-xs">
+                  <svg viewBox="0 0 24 24" class="w-5 h-5 fill-white">
+                    <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                  </svg>
+                </div>
+                <div class="w-10 h-10 rounded-[8px] bg-[#00a651] flex items-center justify-center shadow-xs">
+                  <span class="text-white font-extrabold text-[12px]">F</span>
+                </div>
+                <div class="w-10 h-10 rounded-[8px] bg-[#4a5568] flex items-center justify-center shadow-xs">
+                  <span class="text-[#a0aec0] font-mono font-bold text-[13px]">m</span>
+                </div>
+                <div class="w-10 h-10 rounded-[8px] bg-[#44337a] flex items-center justify-center shadow-xs">
+                  <div class="w-4 h-4 rounded-full border-2 border-white/80"></div>
+                </div>
+                <div class="w-10 h-10 rounded-[8px] bg-[#2b6cb0] flex items-center justify-center shadow-xs">
+                  <span class="text-white font-bold text-[11px] tracking-tight">XC</span>
+                </div>
+              </div>
+            </div>
+
+            <p class="text-[13.5px] sm:text-[14px] leading-relaxed">
+              <strong class="text-white font-medium">Use a pre-integrated platform. </strong>
+              <span class="text-[#8899a6]">
+                Connect your existing e-commerce store, CRM, or payment processors through our library of pre-built integrations.
+              </span>
+            </p>
+          </div>
+
+          <a
+            href="/contact/sales"
+            class="inline-flex items-center gap-1 text-[13.5px] sm:text-[14px] font-medium text-[#635bff] hover:text-[#7a73ff] mt-3 transition-colors"
+          >
+            <span>See directory</span>
+            <span class="text-xs">›</span>
+          </a>
+        </div>
+
+        <!-- Card 3: Build your own integration -->
+        <div class="flex flex-col justify-between">
+          <div>
+            <div class="rounded-[14px] bg-[#080d1d] border border-white/10 h-[240px] p-3.5 flex flex-col justify-between font-mono text-[11px] leading-[1.4] overflow-hidden relative shadow-md mb-4">
+              <!-- Editor Lines -->
+              <div class="space-y-0.5 relative">
+                <div class="text-[#8899a6]">
+                  <span class="text-[#41516e] select-none mr-2">1</span>
+                  <span class="text-[#c084fc]">const</span> <span class="text-[#e2e8f0]">yagye</span> = <span class="text-[#60a5fa]">require</span>(<span class="text-[#fca5a5]">'yagye'</span>)(
+                </div>
+                <div class="text-[#8899a6]">
+                  <span class="text-[#41516e] select-none mr-2">2</span>
+                  <span class="text-[#fca5a5]">  'sk_test_abc123'</span>
+                </div>
+                <div class="text-[#8899a6]">
+                  <span class="text-[#41516e] select-none mr-2">3</span>
+                  <span class="text-[#e2e8f0]">);</span>
+                </div>
+                <div class="text-[#8899a6]">
+                  <span class="text-[#41516e] select-none mr-2">4</span>
+                  <span class="text-[#c084fc]">await</span> <span class="text-[#e2e8f0]">yagye.</span>
+                </div>
+
+                <!-- Dropdown Overlay -->
+                <div class="absolute top-[68px] left-[78px] z-20 w-[150px] bg-[#111a36] border border-white/15 rounded-[6px] shadow-2xl py-1 text-[10px]">
+                  <div class="px-2.5 py-0.5 text-[#8e9eb5]">checkoutSessions</div>
+                  <div class="px-2.5 py-0.5 text-[#8e9eb5]">escrowHolds</div>
+                  <div class="px-2.5 py-0.5 bg-[#2563eb] text-white font-medium flex items-center justify-between">
+                    <span>payments</span>
+                  </div>
+                  <div class="px-2.5 py-0.5 text-[#8e9eb5]">splitRules</div>
+                  <div class="px-2.5 py-0.5 text-[#8e9eb5]">settlements</div>
+                </div>
+              </div>
+
+              <!-- Status Line & Terminal -->
+              <div class="pt-2 border-t border-white/10 space-y-1">
+                <div class="flex items-center justify-between text-[9px] text-[#6b7c96] px-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="bg-[#635bff] text-white font-bold px-1 rounded-[2px] text-[8px]">NORMAL</span>
+                    <span>server.js</span>
+                  </div>
+                  <span>100% 6/6 ln : 4</span>
+                </div>
+                <div class="text-[9.5px] bg-[#050914] p-1.5 rounded-[4px] border border-white/5 text-[#8e9eb5]">
+                  <div><span class="text-[#38bdf8]">$</span> node server.js &amp;&amp; yagye listen</div>
+                  <div class="text-[#4ade80]">&gt; Ready! Forwarding webhooks...</div>
+                </div>
+              </div>
+            </div>
+
+            <p class="text-[13.5px] sm:text-[14px] leading-relaxed">
+              <strong class="text-white font-medium">Build your own integration. </strong>
+              <span class="text-[#8899a6]">
+                Use our clean REST APIs, signed webhooks, and interactive sandbox simulator to build a custom payment experience.
+              </span>
+            </p>
+          </div>
+
+          <a
+            href="/contact/sales"
+            class="inline-flex items-center gap-1 text-[13.5px] sm:text-[14px] font-medium text-[#635bff] hover:text-[#7a73ff] mt-3 transition-colors"
+          >
+            <span>Get started</span>
+            <span class="text-xs">›</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom dividing line bounding the section inside the container -->
+    <div class="w-full border-b border-[#ffffff15]"></div>
+  </div>
+</section>
+
+<script>
+  const pills = document.querySelectorAll('.yagye-sys-pill');
+  pills.forEach((pill) => {
+    pill.addEventListener('click', () => {
+      pills.forEach((p) => {
+        p.classList.remove('bg-[#635bff]', 'text-white', 'shadow-[0_0_15px_rgba(99,91,255,0.45)]');
+        p.classList.add('bg-[#152342]', 'text-[#8e9eb5]');
+      });
+      pill.classList.remove('bg-[#152342]', 'text-[#8e9eb5]');
+      pill.classList.add('bg-[#635bff]', 'text-white', 'shadow-[0_0_15px_rgba(99,91,255,0.45)]');
+    });
+  });
+</script>

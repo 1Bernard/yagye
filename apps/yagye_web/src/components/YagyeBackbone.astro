@@ -1,0 +1,53 @@
+---
+const metrics = [
+  {
+    stat: '135+',
+    lines: ['currencies and payment', 'methods supported'],
+  },
+  {
+    stat: 'US$1.9tn',
+    lines: ['in payments volume', 'processed in 2025'],
+  },
+  {
+    stat: '99.999%',
+    lines: ['historical uptime', 'for Yagye services'],
+  },
+  {
+    stat: '200m+',
+    lines: ['active subscriptions', 'managed on Yagye Billing'],
+  },
+];
+---
+
+<section class="relative w-full bg-white select-none">
+  <!-- Title block -->
+  <div class="pt-20 sm:pt-28 pb-16 sm:pb-22 px-6 sm:px-12 lg:px-16 text-center">
+    <h2 class="font-stripe-heading text-[38px] sm:text-[48px] lg:text-[54px] font-[500] text-[#0a2540] tracking-[-0.035em] leading-[1.12]">
+      The backbone <br />
+      of global commerce
+    </h2>
+  </div>
+
+  <!-- Metrics Row with Glowing Purple Accent Line -->
+  <div class="relative w-full border-t border-[#e6e8eb]">
+    <!-- Luminous purple glow spanning across -->
+    <div class="absolute -top-[1px] left-1/2 -translate-x-1/2 w-full max-w-[850px] h-[2px] bg-gradient-to-r from-transparent via-[#635bff] to-transparent shadow-[0_0_14px_rgba(99,91,255,0.45)]"></div>
+
+    <div class="max-w-[1340px] mx-auto px-6 sm:px-12 lg:px-16 py-12 sm:py-16">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10 text-center">
+        {metrics.map((m) => (
+          <div class="flex flex-col items-center">
+            <div class="text-[36px] sm:text-[44px] lg:text-[48px] font-semibold text-[#0a2540] tracking-tight tabular-nums leading-none">
+              {m.stat}
+            </div>
+            <div class="text-[13.5px] sm:text-[14px] text-[#425466] leading-[1.35] mt-3.5 max-w-[210px] text-center font-normal">
+              {m.lines.map((line) => (
+                <div>{line}</div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+</section>

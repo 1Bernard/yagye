@@ -1,0 +1,570 @@
+---
+import YagyeCryptoGlobe from './YagyeCryptoGlobe.astro';
+
+const barHeights = [
+  78, 82, 85, 80, 88, 91, 86, 89, 92, 94,
+  87, 90, 95, 91, 93, 99, 96, 89, 94, 97,
+  93, 91, 88, 92, 95, 97, 98, 94, 96, 97
+];
+---
+
+<section id="solutions" class="relative w-full bg-white selection:bg-[#635bff] selection:text-white">
+  <!-- Section Header -->
+  <div class="max-w-[780px] pt-16 sm:pt-24 pb-12 sm:pb-16 px-6 sm:px-12 lg:px-16">
+    <h2 class="font-stripe-heading text-[30px] sm:text-[36px] lg:text-[42px] font-[300] text-[#0a2540] tracking-[-0.03em] leading-[1.18]">
+      Direct payment rails and multi-provider orchestration in one platform.{' '}
+      <span class="font-[300] text-[#425466]">
+        Grow your business with Mobile Money and card collections, intelligent failover, escrow protection, and automated reconciliation – designed to work individually or together.
+      </span>
+    </h2>
+  </div>
+
+  <!-- Bento Grid Layout - Row 1, Row 2, Row 3 -->
+  <div class="px-6 sm:px-12 lg:px-16 pb-20 sm:pb-28 space-y-4 sm:space-y-5">
+    <!-- ========================================================= -->
+    <!-- ROW 1: 2 Cards (65% / 35%) -->
+    <!-- ========================================================= -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+      <!-- Card 1: Payments & Hosted Checkout (~65%) -->
+      <div class="lg:col-span-8 rounded-[24px] border border-[#e6e8eb] bg-white overflow-hidden p-6 sm:p-8 flex flex-col justify-between h-[520px] sm:h-[560px] relative group hover:border-zinc-300 transition-colors">
+        <!-- Top Bar -->
+        <div class="flex items-start justify-between gap-4 relative z-20">
+          <h3 class="text-[20px] sm:text-[22px] font-medium text-[#0a2540] tracking-[-0.02em] leading-snug max-w-[440px]">
+            Accept Mobile Money, cards, and bank transfers with high-conversion checkout
+          </h3>
+          <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-all duration-200 select-none bg-[#f4f3ff] text-[#635bff] hover:bg-[#ebe8ff]">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M1 4.5V1H4.5M11 4.5V1H7.5M1 7.5V11H4.5M11 7.5V11H7.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        </div>
+
+        <!-- Bottom-right warm amber/orange and purple ambient gradient -->
+        <img
+          src="/assets/stripe/payment-bento-background.jpg"
+          alt=""
+          class="absolute -bottom-10 right-0 w-[85%] h-[85%] object-cover object-right-bottom pointer-events-none opacity-90 select-none"
+        />
+
+        <!-- Visual Content: MoMo Prompt Device (left) + Hosted Checkout Window (right) -->
+        <div class="relative w-full h-[380px] overflow-hidden select-none z-10">
+          <!-- Handheld Device showing Mobile Money Prompt -->
+          <div class="absolute left-2 sm:left-6 bottom-[-20px] w-[215px] sm:w-[235px] rounded-[34px] bg-[#f4f5f7] p-2 shadow-2xl border-2 border-zinc-200/90 z-20">
+            <div class="bg-[#111827] rounded-[26px] p-1.5 shadow-md">
+              <div class="bg-white rounded-[20px] p-3 text-[#0a2540] flex flex-col justify-between h-[330px] text-center shadow-inner">
+                <!-- Contactless / Push waves icon -->
+                <div class="flex justify-center pt-2">
+                  <svg width="24" height="20" viewBox="0 0 24 20" fill="none">
+                    <path d="M4 16C5.5 14 8.5 12.5 12 12.5C15.5 12.5 18.5 14 20 16" stroke="#425466" stroke-width="2" stroke-linecap="round" />
+                    <path d="M1 12C3.5 9 7.5 7 12 7C16.5 7 20.5 9 23 12" stroke="#425466" stroke-width="2" stroke-linecap="round" />
+                    <path d="M7 19.5C8.5 18.5 10.2 18 12 18C13.8 18 15.5 18.5 17 19.5" stroke="#425466" stroke-width="2" stroke-linecap="round" />
+                  </svg>
+                </div>
+
+                <div>
+                  <div class="text-[11px] text-zinc-500 font-medium">Mobile Money Prompt</div>
+                  <div class="text-[24px] font-bold text-[#0a2540] tracking-tight mt-0.5">GH₵ 496.20</div>
+                  <div class="text-[9px] text-zinc-400 leading-tight px-2 mt-1">
+                    Authorize payment to CARTSY STORE (+233 24 ••• 8910)
+                  </div>
+                </div>
+
+                <div class="border-t border-zinc-100 pt-2 text-[10px] space-y-1 text-left px-1">
+                  <div class="flex justify-between text-zinc-500">
+                    <span>Essential Hoodie</span>
+                    <span>GH₵ 417.00</span>
+                  </div>
+                  <div class="flex justify-between text-zinc-500">
+                    <span>VAT</span>
+                    <span>GH₵ 79.20</span>
+                  </div>
+                  <div class="border-t border-zinc-100 pt-1 flex justify-between font-bold text-[#0a2540]">
+                    <span>Total</span>
+                    <span>GH₵ 496.20</span>
+                  </div>
+                </div>
+
+                <button class="w-full py-1.5 rounded-lg bg-[#635bff] text-white text-[11px] font-medium shadow-xs">
+                  Confirm Payment
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Browser Hosted Checkout Window -->
+          <div class="absolute left-[190px] sm:left-[220px] right-[-40px] bottom-[-20px] bg-white rounded-t-xl border border-zinc-200/90 shadow-2xl overflow-hidden z-10">
+            <!-- Browser URL Bar -->
+            <div class="bg-zinc-50/90 border-b border-zinc-200/80 px-3 py-2 flex items-center gap-2">
+              <div class="flex gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-zinc-300"></span>
+                <span class="w-2 h-2 rounded-full bg-zinc-300"></span>
+                <span class="w-2 h-2 rounded-full bg-zinc-300"></span>
+              </div>
+              <div class="mx-auto flex items-center gap-1.5 px-4 py-0.5 rounded-full bg-white border border-zinc-200 text-[10px] text-zinc-600 shadow-xs">
+                <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <span>checkout.yagye.com/cartsy</span>
+              </div>
+            </div>
+
+            <!-- Checkout Content -->
+            <div class="p-4 sm:p-5 grid grid-cols-12 gap-4 text-[#0a2540]">
+              <!-- Left Column: Form -->
+              <div class="col-span-7 space-y-3">
+                <div class="flex items-center justify-between">
+                  <div class="text-[12px] font-black tracking-wider text-[#ff5c35]">CARTSY</div>
+                  <span class="text-[8.5px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70">Escrow Available</span>
+                </div>
+
+                <div>
+                  <label class="text-[9px] text-zinc-500 font-medium block mb-1">Phone or email</label>
+                  <input
+                    readonly
+                    value="+233 24 412 8910 · kofi.mensah@example.com"
+                    class="w-full text-[10px] px-2.5 py-1.5 rounded-md border border-zinc-200 bg-zinc-50/50 text-zinc-700"
+                  />
+                </div>
+
+                <!-- Quick Rail Buttons -->
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="bg-[#ffcc00] text-black font-bold text-[10px] py-1.5 rounded-md flex items-center justify-center gap-1">
+                    <span>⚡ MTN MoMo</span>
+                  </div>
+                  <div class="bg-[#0a2540] text-white font-medium text-[10px] py-1.5 rounded-md flex items-center justify-center gap-1">
+                    <span>Telecel / AirtelTigo</span>
+                  </div>
+                </div>
+
+                <div class="text-center text-[9px] text-zinc-400 font-medium">— or pay with —</div>
+
+                <!-- Payment Method Radio Options -->
+                <div class="space-y-1.5 text-[10px]">
+                  <div class="p-2 rounded-md border border-zinc-200 flex items-center justify-between">
+                    <span class="font-medium text-zinc-700">Card</span>
+                    <div class="flex gap-1 text-[8px] font-bold text-zinc-400">VISA · MC</div>
+                  </div>
+
+                  <div class="p-2 rounded-md border border-[#635bff] bg-indigo-50/20 flex flex-col gap-0.5">
+                    <div class="flex items-center justify-between">
+                      <span class="font-bold text-[#635bff]">Mobile Money Express</span>
+                      <span class="w-2.5 h-2.5 rounded-full border-2 border-[#635bff] bg-[#635bff]"></span>
+                    </div>
+                    <span class="text-[8px] text-zinc-500 leading-tight">
+                      Instant phone prompt with automatic status recovery
+                    </span>
+                  </div>
+
+                  <div class="p-2 rounded-md border border-zinc-200 flex items-center justify-between text-zinc-700">
+                    <span class="font-medium">Instant Bank Transfer</span>
+                  </div>
+                </div>
+
+                <button class="w-full py-2 rounded-md bg-zinc-200/80 text-zinc-700 text-[11px] font-semibold">
+                  Pay GH₵ 496.20
+                </button>
+              </div>
+
+              <!-- Right Column: Order Summary -->
+              <div class="col-span-5 bg-zinc-50/80 p-3 rounded-lg border border-zinc-200/70 space-y-2">
+                <div class="text-[10px] font-bold text-zinc-700">Order summary</div>
+
+                <div class="flex items-center gap-2 pt-1">
+                  <img src="/assets/stripe/hoodie-navy.png" alt="" class="w-9 h-9 object-contain bg-white rounded p-0.5 border border-zinc-200" />
+                  <div class="text-[8.5px] leading-tight text-zinc-600">
+                    <span class="font-medium text-[#0a2540] block">Essential Hoodie</span>
+                    Navy · Medium · GH₵ 417.00
+                  </div>
+                </div>
+
+                <div class="border-t border-zinc-200 pt-2 text-[9px] space-y-1 text-zinc-500">
+                  <div class="flex justify-between">
+                    <span>Subtotal</span>
+                    <span>GH₵ 417.00</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span>VAT</span>
+                    <span>GH₵ 79.20</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span>Buyer protection</span>
+                    <span class="text-emerald-600 font-medium">Escrow included</span>
+                  </div>
+                  <div class="border-t border-zinc-200 pt-1 flex justify-between font-bold text-[#0a2540]">
+                    <span>Total</span>
+                    <span>GH₵ 496.20</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Smart Routing & Conversion Optimization (~35%) -->
+      <div class="lg:col-span-4 rounded-[24px] border border-[#e6e8eb] bg-white overflow-hidden p-6 sm:p-8 flex flex-col justify-between h-[520px] sm:h-[560px] relative group hover:border-zinc-300 transition-colors">
+        <!-- Top Bar -->
+        <div class="flex items-start justify-between gap-4 relative z-20">
+          <h3 class="text-[20px] sm:text-[22px] font-medium text-[#0a2540] tracking-[-0.02em] leading-snug">
+            Maximize authorization rates with Smart Routing
+          </h3>
+          <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-all duration-200 select-none bg-[#635bff] text-white shadow-sm hover:bg-[#534be0]">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M1 4.5V1H4.5M11 4.5V1H7.5M1 7.5V11H4.5M11 7.5V11H7.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        </div>
+
+        <!-- Bottom Lavender Gradient Glow -->
+        <div class="absolute inset-x-0 bottom-0 h-[65%] bg-gradient-to-t from-[#8b5cf6]/20 via-[#c084fc]/10 to-transparent pointer-events-none"></div>
+
+        <!-- Visual Content: Smart Routing Health + Uptime Bar Chart -->
+        <div class="relative w-full h-[380px] flex flex-col justify-end gap-3.5 z-10 pb-2 select-none">
+          <!-- Card A: Smart Routing Status -->
+          <div class="rounded-2xl bg-white p-4 sm:p-5 shadow-lg border border-zinc-100/90 mx-auto w-full">
+            <div class="flex items-center justify-between mb-2.5">
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-lg bg-[#635bff]/10 flex items-center justify-center text-[#635bff]">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7z" />
+                    <circle cx="12" cy="9" r="2.5" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="text-[13px] font-bold text-[#0a2540] leading-tight">Intelligent Failover</div>
+                  <div class="text-[10px] text-zinc-400">Real-time rail selection</div>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[9px] font-semibold border border-emerald-200/60">OPTIMAL</span>
+            </div>
+
+            <div class="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">Active Primary Rail</div>
+            <div class="text-[12px] font-bold text-[#0a2540] mb-2.5">Direct Mobile Money · 98.8% approval</div>
+
+            <!-- Conversion meter -->
+            <div class="pt-1.5 border-t border-zinc-100">
+              <div class="flex items-center justify-between text-[10px] text-zinc-500 font-medium mb-1.5">
+                <span class="flex items-center gap-1.5">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4" />
+                  </svg>
+                  <span>Route health score</span>
+                </span>
+                <span class="text-[#0a2540] font-bold">High confidence</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-zinc-100 overflow-hidden">
+                <div class="h-full w-[94%] rounded-full bg-gradient-to-r from-[#635bff] via-[#ec4899] to-[#f97316]"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card B: 30-day Authorization Rate -->
+          <div class="rounded-2xl bg-white p-4 sm:p-5 shadow-lg border border-zinc-100/90 mx-auto w-full">
+            <div class="text-[10px] text-zinc-400 font-medium">Authorization success rate (last 30 days)</div>
+            <div class="text-[18px] font-black text-[#0a2540] tabular-nums tracking-tight mt-0.5 mb-3">
+              99.4% · +4.2% uplift
+            </div>
+
+            <!-- 30-day vertical bars -->
+            <div class="flex items-end justify-between h-14 gap-[2px]">
+              {barHeights.map((height) => (
+                <div
+                  style={`height: ${height}%;`}
+                  class="w-full rounded-t-[1.5px] bg-[#635bff]/75 hover:bg-[#635bff] transition-colors"
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- ROW 2: 3 Equal Cards (33% / 33% / 33%) -->
+    <!-- ========================================================= -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+      <!-- Card 3: Escrow Trust Checkout -->
+      <div class="rounded-[24px] border border-[#e6e8eb] bg-white overflow-hidden p-6 sm:p-8 flex flex-col justify-between h-[480px] sm:h-[510px] relative group hover:border-zinc-300 transition-colors">
+        <!-- Top Bar -->
+        <div class="flex items-start justify-between gap-4 relative z-20">
+          <h3 class="text-[19px] sm:text-[21px] font-medium text-[#0a2540] tracking-[-0.02em] leading-snug">
+            Build buyer confidence with Escrow Checkout
+          </h3>
+          <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-all duration-200 select-none bg-[#f4f3ff] text-[#635bff] hover:bg-[#ebe8ff]">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M1 4.5V1H4.5M11 4.5V1H7.5M1 7.5V11H4.5M11 7.5V11H7.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        </div>
+
+        <!-- Background Particles Aura -->
+        <img
+          src="/assets/stripe/particles.png"
+          alt=""
+          class="absolute inset-0 w-full h-full object-contain pointer-events-none opacity-85 select-none"
+        />
+
+        <!-- Escrow Buyer Hold & Confirm Receipt Interaction UI -->
+        <div class="relative w-full z-10 space-y-3 select-none">
+          <!-- Buyer Notification Bubble -->
+          <div class="bg-[#f8fafc] border border-zinc-200/90 rounded-2xl rounded-tr-xs p-3 text-[11px] text-[#0a2540] leading-relaxed max-w-[92%] ml-auto shadow-xs">
+            <span class="text-[9.5px] text-[#635bff] font-semibold block mb-0.5">ESCROW PROTECTED · FUNDS HELD</span>
+            Your payment is safely held in escrow and releases automatically once you confirm delivery.
+          </div>
+
+          <!-- Escrow Hold Card -->
+          <div class="bg-white/90 backdrop-blur-xs border border-zinc-200/80 rounded-2xl p-3.5 shadow-sm space-y-2.5">
+            <div class="text-[11px] text-[#0a2540] leading-relaxed">
+              Your order has been delivered. Confirm receipt below to release funds to the seller:
+            </div>
+
+            <!-- 2 Item Cards -->
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-zinc-50/80 rounded-xl p-2 border border-zinc-200/80 text-center flex flex-col items-center">
+                <img src="/assets/stripe/shirt-blue.png" alt="" class="w-14 h-14 object-contain mb-1" />
+                <div class="text-[10px] font-bold text-[#0a2540] leading-tight">Deluxe Shirt</div>
+                <div class="text-[8px] text-zinc-400">Blue · Medium</div>
+                <div class="text-[10px] font-bold text-[#0a2540] mt-1">GH₵ 247.00</div>
+                <div class="text-[8px] text-emerald-600 font-semibold">Delivered</div>
+              </div>
+
+              <div class="bg-zinc-50/80 rounded-xl p-2 border border-zinc-200/80 text-center flex flex-col items-center">
+                <img src="/assets/stripe/hoodie-navy.png" alt="" class="w-14 h-14 object-contain mb-1" />
+                <div class="text-[10px] font-bold text-[#0a2540] leading-tight">Essential Hoodie</div>
+                <div class="text-[8px] text-zinc-400">Navy · Medium</div>
+                <div class="text-[10px] font-bold text-[#0a2540] mt-1">GH₵ 459.00</div>
+                <div class="text-[8px] text-emerald-600 font-semibold">Delivered</div>
+              </div>
+            </div>
+
+            <!-- Confirm Receipt Button -->
+            <button class="w-full py-2 bg-[#f0f4ff] hover:bg-[#e0e9fe] text-[#4f46e5] text-[11px] font-semibold rounded-lg text-center transition-colors">
+              Confirm receipt &amp; release funds
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 4: Cards & Mobile Money Acceptance -->
+      <div class="rounded-[24px] border border-[#e6e8eb] bg-white overflow-hidden p-6 sm:p-8 flex flex-col justify-between h-[480px] sm:h-[510px] relative group hover:border-zinc-300 transition-colors">
+        <!-- Top Bar -->
+        <div class="flex items-start justify-between gap-4 relative z-20">
+          <h3 class="text-[19px] sm:text-[21px] font-medium text-[#0a2540] tracking-[-0.02em] leading-snug">
+            Accept 3D Secure cards and local payment methods
+          </h3>
+          <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-all duration-200 select-none bg-[#f4f3ff] text-[#635bff] hover:bg-[#ebe8ff]">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M1 4.5V1H4.5M11 4.5V1H7.5M1 7.5V11H4.5M11 7.5V11H7.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        </div>
+
+        <!-- Soft Ambient Radial Sheen -->
+        <div class="absolute inset-0 bg-radial from-violet-200/40 via-pink-100/20 to-transparent pointer-events-none"></div>
+
+        <!-- 3D Floating Physical Card -->
+        <div class="relative w-full h-full flex items-center justify-center z-10 select-none pb-4">
+          <div class="relative w-[190px] sm:w-[210px] aspect-[1/1.55] rounded-[18px] shadow-[0_20px_40px_rgba(168,85,247,0.22),0_10px_20px_rgba(0,0,0,0.08)] overflow-hidden border border-white/60 bg-gradient-to-br from-[#ff8da9] via-[#d094fc] to-[#60a5fa] transform hover:scale-105 transition-transform duration-300">
+            <!-- Iridescent Gradient Waves Texture -->
+            <img
+              src="/assets/stripe/issuing_card_fg.png"
+              alt="Yagye Card Acceptance"
+              class="w-full h-full object-cover mix-blend-overlay opacity-90"
+            />
+
+            <!-- EMV Chip & Contactless Waves -->
+            <div class="absolute top-10 left-8 flex items-center gap-2.5">
+              <div class="w-8 h-6 rounded-md bg-gradient-to-tr from-amber-200 to-amber-100 border border-amber-300/80 p-0.5 shadow-xs flex items-center justify-center">
+                <div class="w-full h-full border border-amber-400/40 rounded-xs grid grid-cols-2 gap-0.5 opacity-60"></div>
+              </div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" class="rotate-90 text-white/90">
+                <path d="M5 12.5C7 10 11 8.5 15 8.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+                <path d="M2 9C5 5.5 11 3.5 17 3.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+              </svg>
+            </div>
+
+            <!-- VISA Brand Logo at bottom right -->
+            <div class="absolute bottom-6 right-6 text-[#0a2540] font-black text-[20px] italic tracking-wider drop-shadow-xs">
+              VISA
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 5: Automated Settlements & Reconciliation -->
+      <div class="rounded-[24px] border border-[#e6e8eb] bg-white overflow-hidden p-6 sm:p-8 flex flex-col justify-between h-[480px] sm:h-[510px] relative group hover:border-zinc-300 transition-colors">
+        <!-- Top Bar -->
+        <div class="flex items-start justify-between gap-4 relative z-20">
+          <h3 class="text-[19px] sm:text-[21px] font-medium text-[#0a2540] tracking-[-0.02em] leading-snug">
+            Automate daily settlements and bank reconciliation
+          </h3>
+          <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-all duration-200 select-none bg-[#f4f3ff] text-[#635bff] hover:bg-[#ebe8ff]">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M1 4.5V1H4.5M11 4.5V1H7.5M1 7.5V11H4.5M11 7.5V11H7.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        </div>
+
+        <!-- 3D Canvas Dot-Matrix Globe -->
+        <div class="relative w-full h-[340px] z-10">
+          <YagyeCryptoGlobe />
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- ROW 3: Full Width Card (Multi-Party Split Payouts) -->
+    <!-- ========================================================= -->
+    <div class="rounded-[24px] border border-[#e6e8eb] bg-white overflow-hidden p-6 sm:p-8 relative group hover:border-zinc-300 transition-colors">
+      <!-- Top Bar -->
+      <div class="flex items-start justify-between gap-4 relative z-20 mb-6">
+        <h3 class="text-[20px] sm:text-[22px] font-medium text-[#0a2540] tracking-[-0.02em] leading-snug max-w-[380px]">
+          Split payments and automate multi-party marketplace payouts
+        </h3>
+        <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-all duration-200 select-none bg-[#635bff] text-white shadow-sm hover:bg-[#534be0]">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+            <path d="M1 4.5V1H4.5M11 4.5V1H7.5M1 7.5V11H4.5M11 7.5V11H7.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+      </div>
+
+      <!-- Background Image: Connect Gradient Mesh -->
+      <img
+        src="/assets/stripe/connect-bento-card-background-image.jpg"
+        alt=""
+        class="absolute bottom-0 right-0 w-[55%] h-full object-cover object-right-bottom pointer-events-none opacity-85 select-none"
+      />
+
+      <!-- Dual UI Mockup: Floating Split Confirmation + Connected Merchant Accounts Table -->
+      <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-end select-none">
+        <!-- Left: Floating Split Distribution Card -->
+        <div class="lg:col-span-4 bg-white rounded-2xl p-5 shadow-xl border border-zinc-100 max-w-[300px]">
+          <div class="flex items-center gap-2 mb-2">
+            <div class="w-6 h-6 rounded-full bg-[#635bff]/15 flex items-center justify-center text-[#635bff]">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M12 2a5 5 0 0 1 5 5c0 3-5 7-5 7s-5-4-5-7a5 5 0 0 1 5-5z" />
+              </svg>
+            </div>
+            <span class="font-bold text-[13px] text-[#0a2540]">Daybreak Yoga</span>
+          </div>
+
+          <div class="text-[12px] font-bold text-[#0a2540] mt-2">Split payout completed</div>
+          <div class="text-[10px] text-zinc-500 leading-snug mt-0.5 mb-3">
+            Proceeds were automatically distributed across 3 recipient accounts.
+          </div>
+
+          <div class="border-t border-zinc-100 pt-2 text-[10px] space-y-1 text-zinc-600">
+            <div class="flex justify-between">
+              <span>Order reference</span>
+              <span class="font-mono text-zinc-800">#9803890</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Settlement</span>
+              <span class="text-emerald-600 font-semibold">Instant split</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Connected Merchant Accounts Window -->
+        <div class="lg:col-span-8 bg-white rounded-t-xl border border-zinc-200/90 shadow-2xl overflow-hidden">
+          <!-- Browser Bar -->
+          <div class="bg-zinc-50/90 border-b border-zinc-200/80 px-3 py-2 flex items-center gap-2">
+            <div class="flex gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-zinc-300"></span>
+              <span class="w-2 h-2 rounded-full bg-zinc-300"></span>
+              <span class="w-2 h-2 rounded-full bg-zinc-300"></span>
+            </div>
+            <div class="mx-auto flex items-center gap-1.5 px-4 py-0.5 rounded-full bg-white border border-zinc-200 text-[10px] text-zinc-600 shadow-xs">
+              <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              <span>dashboard.yagye.com/split-payouts</span>
+            </div>
+          </div>
+
+          <!-- Dashboard Content -->
+          <div class="p-4 sm:p-5 space-y-3">
+            <!-- Brand -->
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-rose-400/20 flex items-center justify-center text-rose-500 font-bold text-[10px]">
+                ✿
+              </span>
+              <span class="text-[12px] font-bold text-[#0a2540]">Zenflow Marketplace</span>
+            </div>
+
+            <div class="text-[13px] font-bold text-[#0a2540]">Connected Merchant Recipients</div>
+
+            <!-- Table -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-[10px]">
+                <thead>
+                  <tr class="text-zinc-400 font-semibold border-b border-zinc-100 uppercase tracking-wider text-[8.5px]">
+                    <th class="pb-2">Merchant Account</th>
+                    <th class="pb-2">Split Rule &amp; Payout Rail</th>
+                    <th class="pb-2">Available Balance (GHS)</th>
+                    <th class="pb-2 text-right">Volume (GHS)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-50 text-zinc-700">
+                  <tr>
+                    <td class="py-2 flex items-center gap-1.5 font-medium">
+                      <span class="w-3.5 h-3.5 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-[7px] font-bold">V</span>
+                      Vital Flow Studio
+                    </td>
+                    <td class="py-2 text-zinc-500">70% share · MTN MoMo</td>
+                    <td class="py-2 font-mono">GH₵ 79,308.00</td>
+                    <td class="py-2 text-right font-mono font-medium">GH₵ 679,848.10</td>
+                  </tr>
+
+                  <!-- Highlighted Selected Row -->
+                  <tr class="bg-indigo-50/50 rounded-md">
+                    <td class="py-2 pl-1.5 flex items-center gap-1.5 font-bold text-[#635bff]">
+                      <span class="w-3.5 h-3.5 rounded-full bg-[#635bff]/20 text-[#635bff] flex items-center justify-center text-[7px]">☯</span>
+                      Daybreak Yoga
+                    </td>
+                    <td class="py-2 text-zinc-500">20% share · Telecel Cash</td>
+                    <td class="py-2 font-mono font-medium">GH₵ 14,283.00</td>
+                    <td class="py-2 pr-1.5 text-right font-mono font-bold text-[#0a2540]">GH₵ 84,350.50</td>
+                  </tr>
+
+                  <tr>
+                    <td class="py-2 flex items-center gap-1.5 font-medium">
+                      <span class="w-3.5 h-3.5 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center text-[7px] font-bold">S</span>
+                      Sacred Space
+                    </td>
+                    <td class="py-2 text-zinc-500">10% share · Instant Bank</td>
+                    <td class="py-2 font-mono">GH₵ 11,848.50</td>
+                    <td class="py-2 text-right font-mono font-medium">GH₵ 233,406.55</td>
+                  </tr>
+
+                  <tr>
+                    <td class="py-2 flex items-center gap-1.5 font-medium">
+                      <span class="w-3.5 h-3.5 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center text-[7px] font-bold">J</span>
+                      Jackson Courier
+                    </td>
+                    <td class="py-2 text-zinc-500">Flat GH₵ 25.00 · AirtelTigo</td>
+                    <td class="py-2 font-mono">GH₵ 34,770.00</td>
+                    <td class="py-2 text-right font-mono font-medium">GH₵ 120,111.50</td>
+                  </tr>
+
+                  <tr>
+                    <td class="py-2 flex items-center gap-1.5 font-medium">
+                      <span class="w-3.5 h-3.5 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-[7px] font-bold">H</span>
+                      Harmony Wellness
+                    </td>
+                    <td class="py-2 text-zinc-500">85% share · Instant Bank</td>
+                    <td class="py-2 font-mono">GH₵ 293,835.00</td>
+                    <td class="py-2 text-right font-mono font-medium">GH₵ 2,789,361.75</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

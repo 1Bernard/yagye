@@ -1,0 +1,228 @@
+@import "tailwindcss";
+
+/* Official Stripe Fonts */
+@font-face {
+  font-family: 'Sohne';
+  src: url('/fonts/sohne.woff2') format('woff2-variations'), url('/fonts/sohne.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'sohne-var';
+  src: url('/fonts/sohne.woff2') format('woff2-variations'), url('/fonts/sohne.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'SourceCodePro';
+  src: url('/fonts/source-code-pro.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'sohne-var', 'Sohne', sans-serif;
+    --font-heading: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
+    --font-mono: 'SourceCodePro', 'JetBrains Mono', monospace;
+    --color-accent: #635bff;
+    --color-navy: #0a2540;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+}
+
+/* Light / Slender Typographic Utility for Luxury Fintech Aesthetics */
+.font-stripe-hero {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
+  font-weight: 300 !important;
+  letter-spacing: -0.03em !important;
+  line-height: 1.15 !important;
+  -webkit-font-smoothing: antialiased !important;
+  -moz-osx-font-smoothing: grayscale !important;
+}
+
+.font-stripe-heading {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
+  font-weight: 300 !important;
+  letter-spacing: -0.025em !important;
+  -webkit-font-smoothing: antialiased !important;
+  -moz-osx-font-smoothing: grayscale !important;
+}
+
+.font-stripe-light {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
+  font-weight: 300 !important;
+  -webkit-font-smoothing: antialiased !important;
+  -moz-osx-font-smoothing: grayscale !important;
+}
+
+.font-stripe-book {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
+  font-weight: 350 !important;
+  -webkit-font-smoothing: antialiased !important;
+}
+
+/* Stripe Premium Button Styles */
+.stripe-btn-primary,
+.yagye-btn-primary {
+  background-color: #635bff;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.12s ease, box-shadow 0.18s ease;
+}
+
+.stripe-btn-primary:hover,
+.yagye-btn-primary:hover {
+  background-color: #0a2540;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.stripe-btn-primary:active,
+.yagye-btn-primary:active {
+  transform: scale(0.985);
+}
+
+.stripe-btn-outline,
+.yagye-btn-outline {
+  background-color: #ffffff;
+  color: #0a2540;
+  border: 1px solid #d8dde6;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+.stripe-btn-outline:hover,
+.yagye-btn-outline:hover {
+  border-color: #a1a8b3;
+  background-color: #f8fafc;
+}
+
+.stripe-btn-outline:active,
+.yagye-btn-outline:active {
+  transform: scale(0.985);
+}
+
+/* Arrow micro-animation on button hover */
+.stripe-arrow {
+  display: inline-block;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group:hover .stripe-arrow {
+  transform: translateX(3px);
+}
+
+/* Fluid Color Curtain Animations - Firmly anchored to bottom border and right screen */
+@keyframes curtain-glide {
+  0% {
+    transform: translate3d(0px, 0px, 0px) scale(1);
+  }
+  25% {
+    transform: translate3d(-8px, 0px, 0px) scale(1.015);
+  }
+  50% {
+    transform: translate3d(6px, 0px, 0px) scale(1.025);
+  }
+  75% {
+    transform: translate3d(-4px, 0px, 0px) scale(1.01);
+  }
+  100% {
+    transform: translate3d(0px, 0px, 0px) scale(1);
+  }
+}
+
+.animate-curtain-glide {
+  animation: curtain-glide 14s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  transform-origin: bottom right;
+  will-change: transform;
+}
+
+@keyframes curtain-glow {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.99);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.03);
+  }
+}
+
+.animate-curtain-glow {
+  animation: curtain-glow 10s ease-in-out infinite;
+  transform-origin: bottom right;
+  will-change: opacity, transform;
+}
+
+@keyframes light-sweep {
+  0% {
+    transform: translateX(-120%) translateY(-20%) rotate(-18deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.5;
+  }
+  45% {
+    opacity: 0.5;
+  }
+  65% {
+    transform: translateX(120%) translateY(20%) rotate(-18deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(120%) translateY(20%) rotate(-18deg);
+    opacity: 0;
+  }
+}
+
+.animate-light-sweep {
+  animation: light-sweep 12s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  animation-delay: 2s;
+  will-change: transform, opacity;
+}
+
+/* Marquee track */
+@keyframes marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 35s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Premium Native Scrollbar Suppression: hides static track, allows auto-hiding overlay */
+html {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}

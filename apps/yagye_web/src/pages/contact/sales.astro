@@ -1,0 +1,125 @@
+---
+import { YagyeNavbar } from '../../components/YagyeNavbar';
+import YagyeFooter from '../../components/YagyeFooter.astro';
+import { YagyeSignupForm } from '../../components/YagyeSignupForm';
+import '../../styles/global.css';
+
+const PORTAL_BASE = import.meta.env.PUBLIC_PORTAL_URL || 'http://localhost:3000';
+---
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact sales — Yagye Payments</title>
+  <meta name="description" content="Talk to the Yagye team about accepting payments across Africa. We'll get you to the right place." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+</head>
+<script define:vars={{ portalBase: PORTAL_BASE }}>
+  window.__PORTAL_URL = portalBase;
+</script>
+<body class="bg-white min-h-screen flex flex-col" style="font-family:'Plus Jakarta Sans',sans-serif">
+
+  <YagyeNavbar client:load hideGetStarted={true} minimal={true} />
+
+  <main class="flex-1 flex items-center justify-center px-4 py-16 md:py-24">
+    <div class="w-full max-w-6xl mx-auto grid md:grid-cols-2 gap-12 lg:gap-20 items-center">
+
+      <!-- ── Left: value proposition ───────────────────────────────────────── -->
+      <div class="flex flex-col gap-8">
+
+        <!-- eyebrow -->
+        <span class="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.22em] text-[#635bff]">
+          <span class="w-5 h-[2px] bg-[#635bff] rounded-full"></span>
+          Let's get you started
+        </span>
+
+        <!-- headline -->
+        <div class="flex flex-col gap-4">
+          <h1 class="text-[42px] md:text-[52px] font-extrabold leading-[1.08] tracking-[-0.03em] text-[#0a2540]"
+              style="text-wrap:balance">
+            Let's get you to the right place.
+          </h1>
+          <p class="text-[17px] text-[#425466] leading-relaxed max-w-md">
+            We just need a few quick details. Tell us about your business and we'll
+            match you with the right plan and team.
+          </p>
+        </div>
+
+        <!-- benefit tiles -->
+        <div class="flex flex-col gap-4">
+          {[
+            {
+              icon: '⚡',
+              title: 'Instant sandbox access',
+              desc: 'Your test API keys are provisioned the moment you sign up. Start integrating before your coffee cools.',
+            },
+            {
+              icon: '🛡️',
+              title: 'KYB-gated live mode',
+              desc: 'Test freely with no limits. When you\'re ready, submit your business documents and go live within 48 hours.',
+            },
+            {
+              icon: '🌍',
+              title: 'Built for global & African commerce',
+              desc: 'Native support for MTN MoMo, Airtel Money, Vodafone Cash, and all major card networks.',
+            },
+          ].map(({ icon, title, desc }) => (
+            <div class="flex items-start gap-4 p-4 rounded-2xl bg-[#f6f9fc] border border-[#e6e8eb]">
+              <span class="text-2xl mt-0.5 shrink-0">{icon}</span>
+              <div>
+                <p class="text-[14px] font-bold text-[#0a2540] mb-0.5">{title}</p>
+                <p class="text-[13px] text-[#425466] leading-relaxed">{desc}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <!-- social proof -->
+        <div class="flex items-center gap-6 pt-2">
+          <div class="text-center">
+            <p class="text-[26px] font-extrabold text-[#0a1f3c] leading-none">₵ 2.4B+</p>
+            <p class="text-[11px] text-gray-400 mt-1 font-medium">processed</p>
+          </div>
+          <div class="w-px h-10 bg-gray-200"></div>
+          <div class="text-center">
+            <p class="text-[26px] font-extrabold text-[#0a1f3c] leading-none">99.2%</p>
+            <p class="text-[11px] text-gray-400 mt-1 font-medium">uptime SLA</p>
+          </div>
+          <div class="w-px h-10 bg-gray-200"></div>
+          <div class="text-center">
+            <p class="text-[26px] font-extrabold text-[#0a1f3c] leading-none">48 hr</p>
+            <p class="text-[11px] text-gray-400 mt-1 font-medium">KYB approval</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Right: contact form ───────────────────────────────────────────── -->
+      <div class="flex flex-col items-center gap-5">
+        <YagyeSignupForm client:load />
+
+        <!-- trust badges -->
+        <div class="flex items-center justify-center gap-5 text-[11px] text-gray-400">
+          <span class="flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.955 11.955 0 003 10c0 5.592 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" /></svg>
+            256-bit TLS
+          </span>
+          <span class="flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5zm6-10.125a1.875 1.875 0 11-3.75 0 1.875 1.875 0 013.75 0zm1.294 6.336a6.721 6.721 0 01-3.17.789 6.721 6.721 0 01-3.168-.789 3.376 3.376 0 016.338 0z" /></svg>
+            KYC compliant
+          </span>
+          <span class="flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            48hr KYB approval
+          </span>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <YagyeFooter />
+</body>
+</html>

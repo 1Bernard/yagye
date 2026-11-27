@@ -1,0 +1,56 @@
+---
+---
+<div class="relative z-10 w-full px-6 sm:px-12 lg:px-16 pt-16 sm:pt-20 pb-12 sm:pb-16 flex flex-col justify-center">
+  <div class="max-w-[920px]">
+    <!-- Eyebrow: Crisp, refined typography -->
+    <div class="mb-6 sm:mb-8 flex items-center gap-1.5 text-[13.5px] leading-tight select-none">
+      <span class="font-normal text-[#0a2540] tracking-[-0.01em]">
+        Platform settlement accuracy on Yagye:
+      </span>
+      <span id="gdp-ticker" class="font-mono text-[#68778d] tabular-nums font-normal tracking-tight">
+        99.99942810%
+      </span>
+    </div>
+
+    <!-- H1 Main Headline - Slender, elegant 300 weight single flow -->
+    <h1 class="font-stripe-hero text-[34px] sm:text-[42px] lg:text-[46px] font-[300] leading-[1.15] tracking-[-0.03em] max-w-[880px]">
+      <span class="text-[#0a2540]">Financial infrastructure to grow </span>
+      <span class="text-[#635bff]">your revenue.</span>
+      <br class="hidden sm:inline" />
+      <span class="text-[#425466]">Accept Mobile Money and cards, orchestrate across </span>
+      <span class="text-[#635bff]">providers and</span>
+      <br class="hidden sm:inline" />
+      <span class="text-[#425466]">automate escrow, split payouts, and reconciliation – </span>
+      <span class="text-[#635bff]">from</span>
+      <br class="hidden sm:inline" />
+      <span class="text-[#425466]">your first transaction to your billionth.</span>
+    </h1>
+
+    <!-- Action Button: Refined weight and height -->
+    <div class="mt-8 sm:mt-10">
+      <a
+        href="/contact/sales"
+        class="group stripe-btn-primary inline-flex items-center justify-center gap-2 h-[40px] px-5 rounded-full font-medium text-[14.5px] tracking-[-0.01em] select-none"
+      >
+        <span>Start now</span>
+        <span class="stripe-arrow">
+          <svg width="6" height="9" fill="none" viewBox="0 0 6 9">
+            <path d="M5.84766 4.13379L6.45898 4.75L5.84766 5.36621L1.24219 8.99902L0 7.7666L3.99316 4.74902L0 1.73242L1.24219 0.5L5.84766 4.13379Z" fill="currentColor"/>
+          </svg>
+        </span>
+      </a>
+    </div>
+  </div>
+</div>
+
+<script>
+  let gdpPercent = 99.99942810;
+  const ticker = document.getElementById('gdp-ticker');
+  if (ticker) {
+    setInterval(() => {
+      gdpPercent += 0.00000001 + Math.random() * 0.00000001;
+      if (gdpPercent >= 99.99999990) gdpPercent = 99.99942810;
+      ticker.textContent = `${gdpPercent.toFixed(8)}%`;
+    }, 70);
+  }
+</script>
