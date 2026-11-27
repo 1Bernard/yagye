@@ -3,6 +3,7 @@ defmodule Simulator.Charges.ChargesTest do
 
   alias Simulator.Charges
   alias Simulator.Fixtures
+  alias Simulator.Web.Controllers.ChargeController
 
   describe "create_charge/2 — CARD" do
     test "returns AUTHORISED when scenario has 100% success rate" do
@@ -244,14 +245,14 @@ defmodule Simulator.Charges.ChargesTest do
       conn_b =
         Phoenix.ConnTest.build_conn()
         |> Plug.Conn.assign(:current_account, account_b)
-        |> Simulator.Web.Controllers.ChargeController.show(%{"ref" => charge.charge_ref})
+        |> ChargeController.show(%{"ref" => charge.charge_ref})
 
       assert conn_b.status == 404
 
       conn_a =
         Phoenix.ConnTest.build_conn()
         |> Plug.Conn.assign(:current_account, account_a)
-        |> Simulator.Web.Controllers.ChargeController.show(%{"ref" => charge.charge_ref})
+        |> ChargeController.show(%{"ref" => charge.charge_ref})
 
       assert conn_a.status == 200
     end

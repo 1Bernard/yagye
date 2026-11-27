@@ -3,6 +3,7 @@ defmodule Simulator.Webhooks.WebhookDeliveryWorker do
 
   use Oban.Worker, queue: :webhooks, max_attempts: 5
 
+  require Logger
   import Ecto.Query
 
   alias Simulator.Accounts.Schemas.Account
@@ -27,7 +28,9 @@ defmodule Simulator.Webhooks.WebhookDeliveryWorker do
     payload = Jason.encode!(notification)
     signature = sign(payload, account.webhook_secret)
 
-    case Req.post(account.webhook_url,
+    case Req.new(url: account.webhook_url)
+         |> OpentelemetryReq.attach()
+         |> Req.post(
            body: payload,
            headers: [
              {"content-type", "application/json"},
@@ -37,12 +40,24 @@ defmodule Simulator.Webhooks.WebhookDeliveryWorker do
            receive_timeout: 10_000
          ) do
       {:ok, %Req.Response{status: status}} when status in 200..299 ->
+        Logger.info(
+          "Delivered simulator webhook #{notification.event_type} for #{charge_ref} -> #{status}"
+        )
+
         :ok
 
       {:ok, %Req.Response{status: status}} ->
+        Logger.warning(
+          "Simulator webhook #{notification.event_type} for #{charge_ref} failed with status #{status}"
+        )
+
         {:error, "unexpected status #{status}"}
 
       {:error, exception} ->
+        Logger.error(
+          "Simulator webhook #{notification.event_type} for #{charge_ref} transport error: #{Exception.message(exception)}"
+        )
+
         {:error, Exception.message(exception)}
     end
   end

@@ -4,6 +4,7 @@ defmodule Simulator.Refunds.RefundsTest do
   alias Simulator.Charges
   alias Simulator.Fixtures
   alias Simulator.Refunds
+  alias Simulator.Web.Controllers.RefundController
 
   defp authorised_charge(account) do
     scenario =
@@ -123,14 +124,14 @@ defmodule Simulator.Refunds.RefundsTest do
       conn_b =
         Phoenix.ConnTest.build_conn()
         |> Plug.Conn.assign(:current_account, account_b)
-        |> Simulator.Web.Controllers.RefundController.show(%{"ref" => refund.refund_ref})
+        |> RefundController.show(%{"ref" => refund.refund_ref})
 
       assert conn_b.status == 404
 
       conn_a =
         Phoenix.ConnTest.build_conn()
         |> Plug.Conn.assign(:current_account, account_a)
-        |> Simulator.Web.Controllers.RefundController.show(%{"ref" => refund.refund_ref})
+        |> RefundController.show(%{"ref" => refund.refund_ref})
 
       assert conn_a.status == 200
     end

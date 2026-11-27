@@ -13,6 +13,11 @@ defmodule Simulator.Web.Endpoint do
   plug Plug.Static, at: "/", from: {:simulator, "priv/static"}, gzip: false
 
   plug Plug.RequestId
+
+  plug Plug.Telemetry,
+    event_prefix: [:phoenix, :endpoint],
+    log: {__MODULE__, :telemetry_log_level, []}
+
   plug Simulator.Web.Plugs.CorrelationId
 
   plug Plug.Parsers,
@@ -22,4 +27,8 @@ defmodule Simulator.Web.Endpoint do
 
   plug Plug.Session, @session_options
   plug Simulator.Web.Router
+
+  @doc false
+  def telemetry_log_level(%{request_path: "/health"}), do: false
+  def telemetry_log_level(_conn), do: :info
 end

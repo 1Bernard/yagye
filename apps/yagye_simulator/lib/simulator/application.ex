@@ -5,6 +5,7 @@ defmodule Simulator.Application do
 
   @impl true
   def start(_type, _args) do
+    _ = Application.ensure_all_started(:inets)
     OpentelemetryPhoenix.setup(adapter: :bandit)
     OpentelemetryEcto.setup([:simulator, :repo])
     OpentelemetryOban.setup()

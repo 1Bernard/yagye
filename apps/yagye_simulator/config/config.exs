@@ -28,13 +28,28 @@ config :simulator, Oban,
 config :logger, :default_handler,
   formatter:
     {LoggerJSON.Formatters.Basic,
-     metadata: [:request_id, :trace, :span, :service, :environment, :release, :host]}
+     metadata: [
+       :request_id,
+       :trace,
+       :span,
+       :service,
+       :environment,
+       :release,
+       :host,
+       :method,
+       :path,
+       :status,
+       :duration_ms,
+       :controller,
+       :action
+     ]}
 
 config :phoenix, :json_library, Jason
 
 config :opentelemetry,
   span_processor: :batch,
   traces_exporter: :otlp,
+  propagators: [:tracecontext, :baggage],
   resource: [service: [name: "yagye_simulator", version: "0.1.0"]]
 
 import_config "#{config_env()}.exs"

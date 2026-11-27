@@ -89,11 +89,14 @@ defmodule Simulator.Web.Controllers.DisputeController do
     event_id = Uniq.UUID.uuid7()
 
     body =
-      Jason.encode!(%{
-        "event_id" => event_id,
-        "event_type" => event_type,
-        "occurred_at" => DateTime.utc_now() |> DateTime.to_iso8601()
-      } |> Map.merge(payload))
+      Jason.encode!(
+        %{
+          "event_id" => event_id,
+          "event_type" => event_type,
+          "occurred_at" => DateTime.utc_now() |> DateTime.to_iso8601()
+        }
+        |> Map.merge(payload)
+      )
 
     signature = sign(body, account.webhook_secret)
 
