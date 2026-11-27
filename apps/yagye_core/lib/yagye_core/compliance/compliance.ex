@@ -606,7 +606,11 @@ defmodule YagyeCore.Compliance do
   end
 
   defp fetch_owner(merchant_id, owner_id) do
-    case Repo.get_by(BeneficialOwner, id: owner_id, merchant_id: merchant_id, removed_at: nil) do
+    query =
+      from o in BeneficialOwner,
+        where: o.id == ^owner_id and o.merchant_id == ^merchant_id and is_nil(o.removed_at)
+
+    case Repo.one(query) do
       nil -> {:error, :not_found}
       owner -> {:ok, owner}
     end

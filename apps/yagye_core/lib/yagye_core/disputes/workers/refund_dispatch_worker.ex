@@ -16,10 +16,12 @@ defmodule YagyeCore.Disputes.Workers.RefundDispatchWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{
-        args: %{"refund_id" => refund_id},
+        args: %{"refund_id" => refund_id} = args,
         attempt: attempt,
         max_attempts: max_attempts
       }) do
+    if trace = args["trace"], do: Logger.metadata(trace: trace)
+
     with {:ok, refund} <- Disputes.get_refund_by_id(refund_id),
          :ok <- validate_requestable(refund),
          {:ok, payment} <- {:ok, Repo.get!(Payment, refund.payment_id)},

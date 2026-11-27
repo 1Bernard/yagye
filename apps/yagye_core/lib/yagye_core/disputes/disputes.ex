@@ -476,7 +476,10 @@ defmodule YagyeCore.Disputes do
         # No dispatch yet — waiting for ops approval.
         {:ok, :pending_approval}
       else
-        %{"refund_id" => r.id}
+        %{
+          "refund_id" => r.id,
+          "trace" => Logger.metadata()[:trace]
+        }
         |> RefundDispatchWorker.new()
         |> Oban.insert()
       end
@@ -577,14 +580,43 @@ defmodule YagyeCore.Disputes do
     {:ok, balance} =
       Ledger.merchant_payable_balance(payment.merchant_id, payment.currency, payment.mode)
 
+    # Account for any platform fee that was deducted from merchant_payable when this
+    # payment settled (0 when no pricing plan / fees are configured for the merchant).
+    fee_credit = refundable_fee_for_payment(payment, amount)
+    required_balance = max(amount - fee_credit, 0)
+
     cond do
       # No ledger account means merchant hasn't been settled yet — Yagye still holds
       # the funds, so the refund is safe.
       is_nil(balance) -> :ok
-      balance >= amount -> :ok
+      balance >= required_balance -> :ok
       true -> {:error, :insufficient_balance}
     end
   end
+
+  defp refundable_fee_for_payment(%Payment{id: payment_id, amount: payment_amount}, refund_amount)
+       when is_integer(payment_amount) and payment_amount > 0 do
+    case find_succeeded_attempt(payment_id) do
+      {:ok, attempt} ->
+        case Repo.get_by(YagyeCore.Pricing.Schemas.FeeRecord,
+               source_type: "payment_attempt",
+               source_id: attempt.id,
+               party: "platform"
+             ) do
+          %YagyeCore.Pricing.Schemas.FeeRecord{amount: fee_amount, fee_kind: "psp_margin"}
+          when is_integer(fee_amount) and fee_amount > 0 ->
+            div(refund_amount * fee_amount, payment_amount)
+
+          _ ->
+            0
+        end
+
+      _ ->
+        0
+    end
+  end
+
+  defp refundable_fee_for_payment(_payment, _refund_amount), do: 0
 
   defp fetch_refund_config(merchant_id) do
     Repo.get(MerchantCheckoutConfig, merchant_id)

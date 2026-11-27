@@ -97,7 +97,11 @@ defmodule YagyeCore.MerchantWebhooks do
   end
 
   def get_endpoint_by_public_id(public_id) do
-    case Repo.get_by(MerchantWebhookEndpoint, public_id: public_id, deregistered_at: nil) do
+    query =
+      from e in MerchantWebhookEndpoint,
+        where: e.public_id == ^public_id and is_nil(e.deregistered_at)
+
+    case Repo.one(query) do
       nil -> {:error, :not_found}
       ep -> {:ok, ep}
     end

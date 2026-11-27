@@ -303,8 +303,9 @@ defmodule YagyeCore.Ledger do
   end
 
   @doc """
-  Returns the current ledger balance of a merchant's payable account.
-  Returns {:ok, 0} if the merchant has never received a payment (no account yet).
+  Returns the current ledger balance of a merchant's payable account as a positive
+  credit balance (what Yagye owes the merchant).
+  Returns {:ok, nil} if the merchant has never received a payment (no account yet).
   """
   def merchant_payable_balance(merchant_id, currency, mode) do
     query =
@@ -317,7 +318,7 @@ defmodule YagyeCore.Ledger do
             a.scope_id == ^merchant_id and
             a.currency == ^currency and
             a.mode == ^mode,
-        select: b.balance
+        select: -b.balance
       )
 
     {:ok, Repo.one(query)}

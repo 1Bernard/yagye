@@ -93,8 +93,8 @@ defmodule YagyeCore.Dashboard do
   end
 
   # What Yagye owes all merchants — join merchant_payable accounts with merchant names.
-  # Excludes zero balances (nothing pending). Sorted by balance descending so the
-  # largest outstanding amounts surface first for ops prioritisation.
+  # merchant_payable is a credit-normal liability account (credits are stored as negative
+  # numbers in ledger_balances), so an owed balance has b.balance < 0 and owed amount = -b.balance.
   defp merchant_payable_balances do
     from(a in Account,
       join: b in Balance,
@@ -104,15 +104,15 @@ defmodule YagyeCore.Dashboard do
       where:
         a.account_type == "merchant_payable" and
           a.scope_type == "merchant" and
-          b.balance > 0,
+          b.balance < 0,
       select: %{
         merchant_id: m.public_id,
         merchant_name: m.trading_name,
         currency: a.currency,
         mode: a.mode,
-        balance: b.balance
+        balance: -b.balance
       },
-      order_by: [desc: b.balance]
+      order_by: [asc: b.balance]
     )
     |> Repo.all()
   end
@@ -126,11 +126,11 @@ defmodule YagyeCore.Dashboard do
         a.account_type == "merchant_payable" and
           a.scope_type == "merchant" and
           a.scope_id == ^merchant_id and
-          b.balance > 0,
+          b.balance < 0,
       select: %{
         currency: a.currency,
         mode: a.mode,
-        balance: b.balance
+        balance: -b.balance
       },
       order_by: [asc: a.currency, asc: a.mode]
     )

@@ -50,7 +50,23 @@ config :yagye_core, YagyeCore.Mailer, adapter: Swoosh.Adapters.Local
 config :logger, :default_handler,
   formatter:
     {LoggerJSON.Formatters.Basic,
-     metadata: [:request_id, :trace, :span, :service, :environment, :release, :host]}
+     metadata: [
+       :request_id,
+       :trace,
+       :span,
+       :service,
+       :environment,
+       :release,
+       :host,
+       :method,
+       :path,
+       :status,
+       :duration_ms,
+       :controller,
+       :action,
+       :merchant_code,
+       :mode
+     ]}
 
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason

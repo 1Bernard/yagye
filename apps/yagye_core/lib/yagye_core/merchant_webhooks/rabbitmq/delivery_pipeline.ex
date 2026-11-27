@@ -146,9 +146,11 @@ defmodule YagyeCore.MerchantWebhooks.RabbitMQ.DeliveryPipeline do
   end
 
   defp execute_post(url, payload_json, headers) do
+    target_url = resolve_delivery_url(url)
+
     {micros, result} =
       :timer.tc(fn ->
-        Req.post(url,
+        Req.post(target_url,
           body: payload_json,
           headers: headers,
           receive_timeout: @timeout_ms,
@@ -167,10 +169,84 @@ defmodule YagyeCore.MerchantWebhooks.RabbitMQ.DeliveryPipeline do
           {"failed", status, truncate(body)}
 
         {:error, reason} ->
-          {"failed", nil, inspect(reason)}
+          {"failed", nil, format_delivery_error(reason, url)}
       end
 
     {duration_ms, state, response_status, response_body}
+  end
+
+  # In local development, when Core runs inside Docker and a merchant registers
+  # a localhost/127.0.0.1 webhook URL (e.g. http://localhost:3005/webhooks/yagye),
+  # "localhost" inside the container points to the container itself rather than
+  # the developer's host machine. Rewrite localhost → host.docker.internal when
+  # running inside a Docker container (/.dockerenv present).
+  defp resolve_delivery_url(url) when is_binary(url) do
+    case URI.parse(url) do
+      %URI{host: host} = uri when host in ["localhost", "127.0.0.1"] ->
+        if File.exists?("/.dockerenv") do
+          host_bridge = System.get_env("DOCKER_HOST_BRIDGE", "host.docker.internal")
+          URI.to_string(%{uri | host: host_bridge})
+        else
+          url
+        end
+
+      _ ->
+        url
+    end
+  end
+
+  defp resolve_delivery_url(url), do: url
+
+  defp format_delivery_error(%{reason: code}, url) do
+    format_transport_reason(code, url)
+  end
+
+  defp format_delivery_error(reason, url) when is_atom(reason) do
+    format_transport_reason(reason, url)
+  end
+
+  defp format_delivery_error(reason, _url) do
+    msg = Exception.message(reason)
+    Jason.encode!(%{"error" => "transport_error", "message" => msg})
+  rescue
+    _ ->
+      Jason.encode!(%{
+        "error" => "delivery_failed",
+        "message" => "Could not establish a connection to the webhook endpoint."
+      })
+  end
+
+  defp format_transport_reason(code, url) do
+    {error_code, message} =
+      case code do
+        :econnrefused ->
+          {"connection_refused",
+           "Connection refused by #{url} — verify your webhook server is running and reachable."}
+
+        :timeout ->
+          {"request_timeout", "Timed out waiting for a response from #{url} (5s limit)."}
+
+        :nxdomain ->
+          {"dns_lookup_failed", "Could not resolve hostname for #{url} (DNS lookup failed)."}
+
+        :ehostunreach ->
+          {"host_unreachable", "Host unreachable while connecting to #{url}."}
+
+        :enetunreach ->
+          {"network_unreachable", "Network unreachable while connecting to #{url}."}
+
+        :closed ->
+          {"connection_closed",
+           "The remote server at #{url} closed the connection before sending a response."}
+
+        :tls_alert ->
+          {"tls_handshake_failed", "TLS/SSL handshake failed when connecting to #{url}."}
+
+        other ->
+          {"transport_error", "Network error while connecting to #{url} (#{other})."}
+      end
+
+    Jason.encode!(%{"error" => error_code, "message" => message})
   end
 
   defp record_delivery(attrs) do

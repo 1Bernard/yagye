@@ -29,7 +29,7 @@
         "provider_code":  { "type": ["string", "null"] },
         "provider_kind":  { "type": ["string", "null"] },
         "network":        { "type": ["string", "null"] },
-        "risk_score":     { "type": ["number", "null"] },
+        "risk_score":     { "type": ["number", "string", "null"] },
         "risk_decision":  { "type": ["string", "null"] }
       }
     }

@@ -38,8 +38,12 @@ defmodule YagyeCoreWeb.Endpoint do
     cookie_key: "request_logger"
 
   plug Plug.RequestId
+
+  plug Plug.Telemetry,
+    event_prefix: [:phoenix, :endpoint],
+    log: {__MODULE__, :telemetry_log_level, []}
+
   plug YagyeCoreWeb.Plugs.CorrelationId
-  plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
@@ -51,4 +55,8 @@ defmodule YagyeCoreWeb.Endpoint do
   plug Plug.Head
   plug Plug.Session, @session_options
   plug YagyeCoreWeb.Router
+
+  @doc false
+  def telemetry_log_level(%{request_path: path}) when path in ["/health", "/metrics"], do: false
+  def telemetry_log_level(_conn), do: :info
 end

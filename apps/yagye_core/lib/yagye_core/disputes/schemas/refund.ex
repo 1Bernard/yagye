@@ -62,6 +62,8 @@ defmodule YagyeCore.Disputes.Schemas.Refund do
     |> foreign_key_constraint(:merchant_id)
     |> foreign_key_constraint(:dispute_id)
     |> unique_constraint(:public_id)
+    |> check_constraint(:reason, name: :valid_reason)
+    |> check_constraint(:state, name: :valid_state)
   end
 
   def approve_changeset(refund, approved_by, reason) do
