@@ -28,6 +28,7 @@ defmodule YagyeCoreWeb.Router do
   alias YagyeCoreWeb.Controllers.Internal.ApplicationsController
   alias YagyeCoreWeb.Controllers.Internal.CheckoutController
   alias YagyeCoreWeb.Controllers.Internal.ComplianceController, as: InternalComplianceController
+  alias YagyeCoreWeb.Controllers.Internal.MerchantRegistrationsController
   alias YagyeCoreWeb.Controllers.Internal.MerchantsController, as: InternalMerchantsController
 
   alias YagyeCoreWeb.Controllers.Internal.ReconciliationController,
@@ -143,6 +144,9 @@ defmodule YagyeCoreWeb.Router do
 
     post("/applications/:application_id/approve", ApplicationsController, :approve)
     post("/applications/:application_id/reject", ApplicationsController, :reject)
+
+    # Self-service merchant signup — creates merchant + issues first test key atomically
+    post("/merchant-registrations", MerchantRegistrationsController, :create)
 
     # Internal key provisioning — portal uses service token, not merchant API key
     post("/merchants/:code/keys", InternalApiKeysController, :create)

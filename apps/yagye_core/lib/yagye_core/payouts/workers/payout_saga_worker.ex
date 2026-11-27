@@ -3,12 +3,9 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
 
   use Oban.Worker, queue: :payouts, max_attempts: 5
 
-  import Ecto.Query
-
   require Logger
 
   alias YagyeCore.Ledger
-  alias YagyeCore.Ledger.Schemas.Balance
   alias YagyeCore.Payments.Adapters.{MTNMomoAdapter, PaystackAdapter, SimulatorAdapter}
   alias YagyeCore.Payouts
   alias YagyeCore.Payouts.Schemas.{Payout, PayoutDestination}
@@ -113,18 +110,10 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
   end
 
   defp check_merchant_balance(payout) do
-    account_code =
-      "merchant_payable:#{payout.merchant_id}:#{payout.currency}:#{payout.mode}"
+    {:ok, raw_balance} =
+      Ledger.merchant_payable_balance(payout.merchant_id, payout.currency, payout.mode)
 
-    balance =
-      from(a in YagyeCore.Ledger.Schemas.Account,
-        join: b in Balance,
-        on: b.account_id == a.id,
-        where: a.code == ^account_code,
-        select: b.balance
-      )
-      |> Repo.one()
-      |> then(&(&1 || 0))
+    balance = raw_balance || 0
 
     if balance >= payout.amount do
       :ok

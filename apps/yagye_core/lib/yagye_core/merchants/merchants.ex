@@ -956,7 +956,8 @@ defmodule YagyeCore.Merchants do
       from(k in ApiKey,
         where: k.key_prefix == ^key_prefix,
         where: is_nil(k.revoked_at),
-        where: is_nil(k.expires_at) or k.expires_at > ^now
+        where: is_nil(k.expires_at) or k.expires_at > ^now,
+        preload: [:merchant]
       )
 
     one_or_error(query)

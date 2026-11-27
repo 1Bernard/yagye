@@ -89,6 +89,13 @@
       user-select: none;
     }
 
+    .merchant-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
     .merchant-name {
       font-size: 14px;
       font-weight: 700;
@@ -96,6 +103,30 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .mode-badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      line-height: 1.4;
+    }
+
+    .mode-badge--simulation,
+    .mode-badge--test {
+      background: #FEF3C7;
+      color: #92400E;
+    }
+
+    .mode-badge--sandbox {
+      background: #DBEAFE;
+      color: #1E40AF;
     }
 
     .header-meta {
@@ -408,7 +439,12 @@
         <% else %>
           <div class="merchant-initials"><%= initials %></div>
         <% end %>
-        <span class="merchant-name"><%= display_name %></span>
+        <div class="merchant-title-group">
+          <span class="merchant-name"><%= display_name %></span>
+          <%= if payment.mode && payment.mode != "live" do %>
+            <span class={"mode-badge mode-badge--#{payment.mode}"}><%= String.capitalize(payment.mode) %></span>
+          <% end %>
+        </div>
       </div>
       <div class="header-meta">
         <span class="receipt-num">No. <%= short_ref %></span>

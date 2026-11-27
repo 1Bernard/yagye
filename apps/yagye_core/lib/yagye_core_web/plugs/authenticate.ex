@@ -17,10 +17,13 @@ defmodule YagyeCoreWeb.Plugs.Authenticate do
         case Merchants.authenticate(raw_key) do
           {:ok, api_key} ->
             Merchants.schedule_key_usage(api_key.id)
+            merchant_code = api_key.merchant && api_key.merchant.public_id
+            Logger.metadata(merchant_code: merchant_code, mode: api_key.mode)
 
             conn
             |> assign(:api_key, api_key)
             |> assign(:merchant_id, api_key.merchant_id)
+            |> assign(:merchant_code, merchant_code)
             |> assign(:mode, api_key.mode)
 
           {:error, :invalid_credentials} ->
