@@ -30,7 +30,7 @@ module Payments
       return {} if msisdns.empty?
 
       rows = @relation
-        .where(customer_msisdn: msisdns, status: "paid")
+        .where(customer_msisdn: msisdns, status: %w[paid refunded])
         .group(:customer_msisdn, :provider)
         .select(:customer_msisdn, :provider, "COUNT(*) AS cnt")
         .order("customer_msisdn, cnt DESC")

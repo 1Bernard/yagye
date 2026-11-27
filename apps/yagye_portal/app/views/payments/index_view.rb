@@ -45,17 +45,19 @@ module Payments
     private
 
     def stat_band
-      vol     = @stats[:volume_mtd].to_i
+      gross   = @stats[:volume_mtd].to_i
+      ref_amt = @stats[:refunded_mtd].to_i
       ccy     = @stats[:volume_currency] || "GHS"
       txn_mtd = @stats[:transactions_mtd].to_i
+      ref_cnt = @stats[:refunded_count_mtd].to_i
       pending = @stats[:pending].to_i
       failed  = @stats[:failed].to_i
 
       render UI::Grid.new(columns: 4) do
-        stat_cell("Volume (MTD)",       format_money(vol, currency: ccy), icon: :trending_up,  color: BRAND,  tint: TINT_BRAND)
-        stat_cell("Transactions (MTD)", txn_mtd.to_s,                     icon: :layers,       color: PURPLE, tint: TINT_PURPLE)
-        stat_cell("Pending",            pending.to_s,                     icon: :clock,        color: AMBER,  tint: TINT_AMBER)
-        stat_cell("Failed",             failed.to_s,                      icon: :alert_circle, color: RED,    tint: TINT_RED)
+        stat_cell("Volume (MTD)",       format_money(gross, currency: ccy),   sub: "Gross volume this month")
+        stat_cell("Transactions (MTD)", number_with_delimiter(txn_mtd),       sub: ref_cnt.zero? ? "Total payments this month" : "#{ref_cnt} refunded this month")
+        stat_cell("Pending",            number_with_delimiter(pending),        sub: pending.zero? ? "All payments settled" : "Awaiting confirmation")
+        stat_cell("Failed",             number_with_delimiter(failed),         sub: failed.zero? ? "Zero failures recorded" : "Failed attempts (MTD)")
       end
     end
 
@@ -75,14 +77,15 @@ module Payments
         end
         if show_merchant
           t.column("Merchant") do |p|
-            name = p.respond_to?(:merchant_name) ? p.merchant_name.to_s : ""
-            code = p.merchant_code.to_s
-            uuid_like = code.match?(/\A[0-9a-f]{8}-[0-9a-f]{4}-/i)
-            display   = name.presence || (uuid_like ? "#{code.first(8)}…" : code)
+            raw_name   = p.respond_to?(:merchant_name) ? p.merchant_name.to_s : ""
+            code       = p.merchant_code.to_s
+            name       = (raw_name.present? && raw_name != code) ? raw_name : PortalMerchant.display_name_for(code)
+            short_code = PortalMerchant.short_code(code)
+            display    = (name.present? && name != code) ? name : short_code
             div do
               span(class: "text-[13px] font-medium text-gray-800") { plain display }
               if name.present? && name != code
-                span(class: "block text-[11px] text-gray-400 font-mono mt-px") { plain code }
+                span(class: "block text-[11px] text-gray-400 font-mono mt-px", title: code) { plain short_code }
               end
             end
           end

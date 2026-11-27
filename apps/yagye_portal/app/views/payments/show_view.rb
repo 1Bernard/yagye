@@ -46,6 +46,7 @@ module Payments
     def right_column
       div(class: "flex flex-col gap-5") do
         timeline_card
+        receipt_card if @payment.core_payment_id.present?
         actions_card if @can_refund && @payment.status == "paid"
         customer_payments_card if @other_payments.any?
       end
@@ -134,7 +135,17 @@ module Payments
             list.row("Status")         { render UI::StatusBadge.new(@payment.status) }
             list.row("Created",        fmt_datetime_utc(@payment.created_at))
             list.row("Settled",        settled_label)
-            list.row("Merchant") { copyable_mono(@payment.merchant_code) }
+            list.row("Merchant") do
+              m_name = PortalMerchant.display_name_for(@payment.merchant_code)
+              if m_name.present?
+                div(class: "flex flex-col items-end gap-0.5") do
+                  span(class: TYPE_BODY_MD) { plain m_name }
+                  copyable_mono(@payment.merchant_code)
+                end
+              else
+                copyable_mono(@payment.merchant_code)
+              end
+            end
             if @payment.fulfilment_type.present?
               list.row("Fulfilment") do
                 span(class: "#{BADGE} #{STATUS_NEUTRAL}") do
@@ -275,6 +286,37 @@ module Payments
       end
     end
 
+    # ── Receipt card ─────────────────────────────────────────────────────────
+
+    def receipt_card
+      base        = (ENV["RECEIPT_BASE_URL"].presence || "http://localhost:4000").delete_suffix("/")
+      receipt_url = "#{base}/r/#{@payment.core_payment_id}"
+
+      render UI::Card.new do |c|
+        c.header("Customer receipt")
+        c.body do
+          p(class: "#{TYPE_CAPTION} mb-3") do
+            plain "Share this link with the customer to let them view or download their receipt."
+          end
+          div(class: "flex items-center gap-2") do
+            input(type: "text", readonly: true, value: receipt_url,
+                  class: "flex-1 min-w-0 text-[11.5px] font-mono bg-gray-50 border border-gray-200 " \
+                         "rounded-[9px] px-3 h-8 text-gray-600 select-all focus:outline-none focus:ring-1 " \
+                         "focus:ring-[#3D47F5] focus:border-[#3D47F5]",
+                  data: { controller: "clipboard", clipboard_text_value: receipt_url,
+                          action: "click->clipboard#copy" })
+            a(href: receipt_url, target: "_blank", rel: "noopener",
+              class: "flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
+                     "text-[12.5px] font-medium text-gray-600 bg-white no-underline " \
+                     "hover:border-gray-400 transition-colors flex-shrink-0") do
+              render UI::Icon.new(:external_link, class: "w-3 h-3")
+              plain "Open"
+            end
+          end
+        end
+      end
+    end
+
     # ── Dispute banner ────────────────────────────────────────────────────────
 
     def dispute_banner
@@ -297,7 +339,7 @@ module Payments
     def core_events_card
       render UI::Card.new do |c|
         c.header("Payment events") do
-          a(href: developers_path(tab: "deliveries"),
+          a(href: developers_path(tab: "logs"),
             class: "#{TYPE_CAPTION} hover:underline no-underline",
             style: "color:#{BRAND}") do
             plain "Webhook logs →"

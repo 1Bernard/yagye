@@ -10,7 +10,8 @@ class ReceiptMailer < ApplicationMailer
     @method        = method.to_s.split("_").map(&:capitalize).join(" ")
     @network       = network&.upcase
     @paid_at       = paid_at.present? ? Time.parse(paid_at.to_s).strftime("%d %b %Y, %H:%M") : ""
-    @receipt_url   = "#{ENV.fetch('RECEIPT_BASE_URL', 'https://app.yagye.io')}/r/#{public_id}"
+    base           = ENV["RECEIPT_BASE_URL"].presence || "http://localhost:4000"
+    @receipt_url   = "#{base.delete_suffix('/')}/r/#{public_id}"
 
     mail(
       to:      to,

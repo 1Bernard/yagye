@@ -21,7 +21,7 @@ class NotificationMailer < ApplicationMailer
     mail(to: user.email, subject: "[Yagye] #{@subject}")
   end
 
-  private
+  protected
 
   def portal_root_url
     ENV.fetch("PORTAL_HOST", "https://portal.yagye.com")

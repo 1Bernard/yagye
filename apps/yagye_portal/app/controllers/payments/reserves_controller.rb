@@ -16,6 +16,8 @@ module Payments
     }.freeze
 
     def index
+      return redirect_to payments_path, alert: "Reserves are only available in live mode." if Current.mode != "live"
+
       authorize :reserve, :index?, policy_class: ReservePolicy
       client       = CoreApiClient.new
       mc           = current_user.merchant_code

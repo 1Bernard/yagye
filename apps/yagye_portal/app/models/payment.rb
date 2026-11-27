@@ -7,13 +7,20 @@ class Payment < ApplicationRecord
   TEST_MODES = %w[simulation sandbox test].freeze
 
   PROVIDERS = {
-    "mtn_momo"     => "MTN MoMo",
-    "telecel_cash" => "Telecel Cash",
-    "airteltigo"   => "AirtelTigo Money",
-    "simulator"    => "Gateway Simulator",
-    "stripe"       => "Stripe",
-    "paystack"     => "Paystack",
-    "flutterwave"  => "Flutterwave"
+    "mtn_momo"           => "MTN MoMo",
+    "mtn_momo_gh"        => "MTN MoMo",
+    "mtn"                => "MTN MoMo",
+    "telecel_cash"       => "Telecel Cash",
+    "telecel_cash_gh"    => "Telecel Cash",
+    "vodafone"           => "Telecel Cash",
+    "vodafone_cash"      => "Telecel Cash",
+    "airteltigo"         => "AirtelTigo Money",
+    "airteltigo_money_gh" => "AirtelTigo Money",
+    "airtel_tigo"        => "AirtelTigo Money",
+    "simulator"          => "Gateway Simulator",
+    "stripe"             => "Stripe",
+    "paystack"           => "Paystack",
+    "flutterwave"        => "Flutterwave"
   }.freeze
 
   # Providers that sit outside Yagye's native rail. These need an explicit
@@ -22,9 +29,16 @@ class Payment < ApplicationRecord
   EXTERNAL_PSPS = %w[stripe paystack flutterwave].freeze
 
   PROVIDER_LOGOS = {
-    "mtn_momo"     => "momo.png",
-    "telecel_cash" => "telecel.png",
-    "airteltigo"   => "at.png"
+    "mtn_momo"           => "momo.png",
+    "mtn_momo_gh"        => "momo.png",
+    "mtn"                => "momo.png",
+    "telecel_cash"       => "telecel.png",
+    "telecel_cash_gh"    => "telecel.png",
+    "vodafone"           => "telecel.png",
+    "vodafone_cash"      => "telecel.png",
+    "airteltigo"         => "at.png",
+    "airteltigo_money_gh" => "at.png",
+    "airtel_tigo"        => "at.png"
   }.freeze
 
   METHOD_LOGOS = {}.freeze
