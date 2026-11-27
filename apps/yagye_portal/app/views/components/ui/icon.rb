@@ -25,6 +25,10 @@ module UI
       percent
       truck
       discount
+      sparkles
+      arrow_up
+      paperclip
+      trash
     ].freeze
 
     def initialize(name, **attrs)
@@ -521,6 +525,31 @@ module UI
       s.path(d: "M12 2 2 7l10 5 10-5-10-5Z")
       s.path(d: "M2 17l10 5 10-5")
       s.path(d: "M2 12l10 5 10-5")
+    end
+
+    def sparkles(s)
+      s.path(d: "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z")
+      s.path(d: "M20 3v4")
+      s.path(d: "M22 5h-4")
+      s.path(d: "M4 17v2")
+      s.path(d: "M5 18H3")
+    end
+
+    def arrow_up(s)
+      s.path(d: "M12 19V5")
+      s.path(d: "m5 12 7-7 7 7")
+    end
+
+    def paperclip(s)
+      s.path(d: "m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48")
+    end
+
+    def trash(s)
+      s.path(d: "M3 6h18")
+      s.path(d: "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6")
+      s.path(d: "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2")
+      s.line(x1: "10", x2: "10", y1: "11", y2: "17")
+      s.line(x1: "14", x2: "14", y1: "11", y2: "17")
     end
   end
 end

@@ -10,32 +10,33 @@ module Analytics
       "flutterwave" => "Flutterwave"
     ).freeze
 
-    # Fixed palette for fee distribution doughnut — distinct across CVD types.
-    FEE_CHART_COLORS = %w[#3D47F5 #8b5cf6 #06b6d4 #d97706 #ec4899 #10b981 #f97316].freeze
+    FALLBACK_CHART_COLORS = %w[#3D47F5 #8b5cf6 #06b6d4 #d97706 #ec4899 #10b981 #f97316].freeze
 
     CURRENCY_PREFIXES = { "GHS" => "GH₵", "USD" => "$", "EUR" => "€", "GBP" => "£" }.freeze
 
-    def initialize(rows:, total_fees:, from:, to:, currency:)
-      @rows       = rows
-      @total_fees = total_fees
-      @from       = from
-      @to         = to
-      @currency   = currency
+    def initialize(rows:, total_fees:, from:, to:, currency:, query: nil, has_custom_range: false)
+      @rows             = rows
+      @total_fees       = total_fees
+      @from             = from
+      @to               = to
+      @currency         = currency
+      @query            = query
+      @has_custom_range = has_custom_range
     end
 
     def view_template
       render Layout::Shell.new(
-        active_nav:  :analytics_fee_statement,
-        title:       "Fee Statement",
-        breadcrumbs: [ { label: "Analytics" }, { label: "Fee Statement" } ]
+        active_nav:  :analytics,
+        title:       "Analytics",
+        breadcrumbs: [ { label: "Analytics", href: analytics_fee_statement_path }, { label: "Fee Statement" } ]
       ) do
         render UI::PageHeader.new(
-          title:    "Fee Statement",
-          subtitle: "Platform fees charged by Yagye per provider for the selected period."
+          title:    "Analytics",
+          subtitle: "Platform fee breakdown, success rates, and channel performance across payment rails."
         )
 
+        analytics_tabs
         summary_band
-        date_filter_bar
         chart_section
         fees_table
       end
@@ -43,124 +44,48 @@ module Analytics
 
     private
 
+    def analytics_tabs
+      q_params = {
+        from:     (@from.to_date.iso8601 if @has_custom_range),
+        to:       (@to.to_date.iso8601   if @has_custom_range),
+        currency: (@currency unless @currency == "GHS")
+      }.compact
+
+      render UI::Tabs.new do |t|
+        t.tab "Fee Statement",       href: analytics_fee_statement_path(q_params),        active: true
+        t.tab "Channel Performance", href: analytics_provider_performance_path(q_params), active: false
+      end
+    end
+
     def summary_band
-      tx_count = @rows.sum(&:tx_count)
+      tx_count    = @rows.sum(&:tx_count)
+      gross_total = @rows.sum(&:gross_volume)
+      avg_pct     = gross_total > 0 ? (@total_fees.to_f / gross_total * 100).round(2) : 0.0
 
       render UI::Grid.new(columns: 3) do
-        stat_cell("Total fees", format_money(@total_fees, currency: @currency),
-                  icon: :tag, color: BRAND, tint: TINT_BRAND)
-        stat_cell("Transactions", tx_count.to_s,
-                  icon: :layers, color: INK, tint: TINT_GRAY)
-        stat_cell("Providers", @rows.size.to_s,
-                  icon: :globe, color: GREEN, tint: TINT_GREEN)
+        stat_cell(
+          "Total Fees",
+          format_money(@total_fees, currency: @currency),
+          sub: gross_total > 0 ? "#{avg_pct}% avg effective rate across all rails" : "No settled volume in this period"
+        )
+        stat_cell(
+          "Transactions",
+          number_with_delimiter(tx_count),
+          sub: "Paid transactions with platform fees"
+        )
+        stat_cell(
+          "Providers",
+          @rows.size.to_s,
+          sub: "#{@from.strftime('%-d %b %Y')} – #{@to.strftime('%-d %b %Y')}"
+        )
       end
     end
 
-    def date_filter_bar
-      div(class: "flex items-center gap-3 mt-2 mb-1") do
-        form(action: analytics_fee_statement_path, method: :get,
-             class: "flex items-center gap-3 flex-wrap") do
-          input(type: "hidden", name: "currency", value: @currency)
-
-          div(class: "flex items-center gap-2") do
-            label(class: TYPE_MICRO, for: "from") { plain "FROM" }
-            input(type: "date", id: "from", name: "from",
-                  value: @from.to_date.iso8601,
-                  class: "text-[12.5px] border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500")
-          end
-
-          div(class: "flex items-center gap-2") do
-            label(class: TYPE_MICRO, for: "to") { plain "TO" }
-            input(type: "date", id: "to", name: "to",
-                  value: @to.to_date.iso8601,
-                  class: "text-[12.5px] border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500")
-          end
-
-          button(type: "submit", class: "#{BADGE} #{STATUS_NEUTRAL} cursor-pointer hover:bg-gray-200 transition-colors") do
-            plain "Apply"
-          end
-        end
-
-        div(class: "ml-auto flex items-center gap-2") do
-          a(href: analytics_provider_performance_path, class: LINK_MUTED) do
-            plain "Provider Performance →"
-          end
-        end
-      end
-    end
-
-    def fees_table
-      if @rows.empty?
-        empty_state
-        return
-      end
-
-      div(class: "#{TABLE_CARD} mt-2") do
-        div(class: "overflow-x-auto") do
-          table(class: "w-full") do
-            thead do
-              tr(class: TABLE_HEADER) do
-                th(class: TABLE_TH) { plain "Provider" }
-                th(class: "#{TABLE_TH} text-right") { plain "Transactions" }
-                th(class: "#{TABLE_TH} text-right") { plain "Gross volume" }
-                th(class: "#{TABLE_TH} text-right") { plain "Net payout" }
-                th(class: "#{TABLE_TH} text-right") { plain "Yagye fees" }
-                th(class: "#{TABLE_TH} text-right") { plain "Fee %" }
-              end
-            end
-            tbody do
-              @rows.each { |r| fee_row(r) }
-              total_row if @rows.size > 1
-            end
-          end
-        end
-      end
-    end
-
-    def fee_row(r)
-      pct = r.gross_volume > 0 ? (r.total_fees.to_f / r.gross_volume * 100).round(2) : 0.0
-      label = PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize)
-
-      tr(class: TABLE_ROW) do
-        td(class: TABLE_CELL) do
-          div(class: "flex items-center gap-2.5") do
-            div(class: "w-7 h-7 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center flex-shrink-0") do
-              span(class: "text-[9px] font-extrabold text-gray-500 uppercase") { plain r.provider.to_s.first(3) }
-            end
-            p(class: TYPE_BODY_MD) { plain label }
-          end
-        end
-        td(class: "#{TABLE_CELL} text-right tabular-nums") { plain r.tx_count.to_s }
-        td(class: "#{TABLE_CELL} text-right tabular-nums") { plain format_money(r.gross_volume, currency: r.currency) }
-        td(class: "#{TABLE_CELL} text-right tabular-nums") { plain format_money(r.net_volume, currency: r.currency) }
-        td(class: "#{TABLE_CELL} text-right font-semibold text-gray-900 tabular-nums") do
-          plain format_money(r.total_fees, currency: r.currency)
-        end
-        td(class: "#{TABLE_CELL} text-right tabular-nums") do
-          span(class: "#{BADGE_XS} #{pct > 2.0 ? STATUS_WARNING : STATUS_NEUTRAL}") do
-            plain "#{pct}%"
-          end
-        end
-      end
-    end
-
-    def total_row
-      total_gross = @rows.sum(&:gross_volume)
-      total_net   = @rows.sum(&:net_volume)
-      total_tx    = @rows.sum(&:tx_count)
-      total_pct   = total_gross > 0 ? (@total_fees.to_f / total_gross * 100).round(2) : 0.0
-      currency    = @rows.first&.currency || @currency
-
-      tr(class: "bg-gray-50 border-t-2 border-gray-200") do
-        td(class: "#{TABLE_CELL} font-semibold text-gray-900") { plain "Total" }
-        td(class: "#{TABLE_CELL} text-right font-semibold text-gray-900 tabular-nums") { plain total_tx.to_s }
-        td(class: "#{TABLE_CELL} text-right font-semibold text-gray-900 tabular-nums") { plain format_money(total_gross, currency: currency) }
-        td(class: "#{TABLE_CELL} text-right font-semibold text-gray-900 tabular-nums") { plain format_money(total_net, currency: currency) }
-        td(class: "#{TABLE_CELL} text-right font-bold text-gray-900 tabular-nums") { plain format_money(@total_fees, currency: currency) }
-        td(class: "#{TABLE_CELL} text-right tabular-nums") do
-          span(class: "#{BADGE_XS} #{STATUS_NEUTRAL}") { plain "#{total_pct}% avg" }
-        end
-      end
+    def provider_color(provider, index = 0)
+      Payments::VolumeSummaryQuery::PROVIDER_COLORS.fetch(
+        provider.to_s,
+        FALLBACK_CHART_COLORS[index % FALLBACK_CHART_COLORS.size]
+      )
     end
 
     def chart_section
@@ -169,13 +94,13 @@ module Analytics
       labels    = @rows.map { |r| PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize) }
       fee_data  = @rows.map { |r| (r.total_fees / 100.0).round(2) }
       formatted = @rows.map { |r| format_money(r.total_fees, currency: r.currency) }
-      colors    = FEE_CHART_COLORS.first(@rows.size)
+      colors    = @rows.each_with_index.map { |r, idx| provider_color(r.provider, idx) }
       prefix    = CURRENCY_PREFIXES.fetch(@currency, "")
       h         = bar_height(@rows.size)
 
-      div(class: "grid grid-cols-5 gap-4 mt-4") do
-        div(class: "col-span-3") do
-          chart_card("Fees by channel") do
+      div(class: "grid grid-cols-1 lg:grid-cols-12 gap-4 mb-5") do
+        div(class: "lg:col-span-7") do
+          chart_card("Fees by channel", "Total platform fees collected per rail") do
             render UI::Chart::Bar.new(
               labels:                  labels,
               data:                    fee_data,
@@ -189,8 +114,8 @@ module Analytics
           end
         end
 
-        div(class: "col-span-2") do
-          chart_card("Fee distribution") do
+        div(class: "lg:col-span-5") do
+          chart_card("Fee distribution", "Share of total platform fees by provider") do
             render UI::Chart::Pie.new(
               labels:          labels,
               data:            fee_data,
@@ -205,29 +130,145 @@ module Analytics
       end
     end
 
-    def chart_card(title, &block)
-      div(class: "#{SURFACE_CARD} p-4 flex flex-col gap-3") do
-        p(class: TYPE_LABEL) { plain title }
+    def chart_card(title, subtitle = nil, &block)
+      div(class: "#{SURFACE_CARD} p-5 flex flex-col justify-between h-full") do
+        div(class: "mb-3") do
+          p(class: TYPE_TITLE) { plain title }
+          p(class: "#{TYPE_CAPTION} mt-0.5") { plain subtitle } if subtitle
+        end
         block.call
       end
     end
 
-    def bar_height(n)
-      [n * 44 + 24, 200].max
+    def fees_table
+      provider_colors  = Payments::VolumeSummaryQuery::PROVIDER_COLORS
+      fallback_colors  = FALLBACK_CHART_COLORS
+
+      render UI::Datatable.new(
+        records:       @rows,
+        empty_title:   "No fee data for this period",
+        empty_message: "No paid transactions with fees found for the selected date range.",
+        empty_icon:    :tag
+      ) do |t|
+        t.header { toolbar_content }
+
+        t.column("#", class: "text-gray-400 tabular-nums text-right w-8") do |_, i|
+          plain((i + 1).to_s)
+        end
+
+        t.column("Provider") do |r, i|
+          label = PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize)
+          color = provider_colors.fetch(r.provider.to_s, fallback_colors[i % fallback_colors.size])
+
+          div(class: "flex items-center gap-2.5") do
+            span(class: "w-2 h-2 rounded-full flex-shrink-0", style: "background:#{color}")
+            span(class: TYPE_BODY_MD) { plain label }
+          end
+        end
+
+        t.column("Transactions", class: "text-right tabular-nums") do |r|
+          plain number_with_delimiter(r.tx_count)
+        end
+
+        t.column("Gross volume", class: "text-right tabular-nums") do |r|
+          plain format_money(r.gross_volume, currency: r.currency)
+        end
+
+        t.column("Net payout", class: "text-right tabular-nums") do |r|
+          plain format_money(r.net_volume, currency: r.currency)
+        end
+
+        t.column("Yagye fees", class: "text-right font-semibold text-gray-900 tabular-nums") do |r|
+          plain format_money(r.total_fees, currency: r.currency)
+        end
+
+        t.column("Fee %", class: "text-right tabular-nums") do |r|
+          pct = r.gross_volume > 0 ? (r.total_fees.to_f / r.gross_volume * 100).round(2) : 0.0
+          span(class: "#{BADGE_XS} #{pct > 2.0 ? STATUS_WARNING : STATUS_NEUTRAL}") do
+            plain "#{pct}%"
+          end
+        end
+
+        if @rows.size > 1
+          t.footer { total_row }
+        end
+      end
     end
 
-    def empty_state
-      div(class: "#{SURFACE_CARD} flex flex-col items-center justify-center py-20 gap-4 mt-2") do
-        div(class: "w-14 h-14 rounded-2xl bg-gray-100 flex items-center justify-center") do
-          span(class: "flex w-6 h-6 text-gray-400") { render UI::Icon.new(:tag, class: "w-full h-full") }
+    def toolbar_content
+      filter_count = [
+        (@currency.present? && @currency != "GHS" ? true : nil),
+        (@has_custom_range ? true : nil)
+      ].compact.count
+
+      form(action: analytics_fee_statement_path, method: "get",
+           data: { controller: "filter-form", filter_form_target: "form" }) do
+        input(type: "hidden", name: "currency", value: @currency) unless @currency == "GHS"
+        if @has_custom_range
+          input(type: "hidden", name: "from", value: @from.to_date.iso8601)
+          input(type: "hidden", name: "to",   value: @to.to_date.iso8601)
         end
-        div(class: "text-center") do
-          p(class: TYPE_TITLE) { plain "No fee data for this period" }
-          p(class: "#{TYPE_CAPTION} mt-1 max-w-[320px]") do
-            plain "No paid transactions with fees found for the selected date range."
+        div(class: FILTER_SEARCH_WRAP) do
+          span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
+            render UI::Icon.new(:search, class: "w-full h-full")
+          end
+          input(type: "search", name: "q", value: @query,
+                placeholder: "Search provider…",
+                class: FILTER_SEARCH_INPUT)
+        end
+      end
+
+      div(class: "flex items-center gap-2") do
+        filter_btn(filter_count)
+      end
+    end
+
+    def filter_btn(filter_count)
+      a(href: filter_analytics_fee_statement_path(
+                q:        @query.presence,
+                from:     (@from.to_date.iso8601 if @has_custom_range),
+                to:       (@to.to_date.iso8601   if @has_custom_range),
+                currency: @currency
+              ),
+        class: "inline-flex items-center gap-[5px] px-3 h-8 border rounded-[9px] " \
+               "text-[12.5px] font-medium bg-white cursor-pointer transition-colors no-underline " \
+               "#{filter_count > 0 ? 'border-gray-400 text-gray-900' : 'border-gray-200 text-gray-600'} " \
+               "hover:border-gray-400",
+        data: { turbo_frame: "drawer-frame" }) do
+        render UI::Icon.new(:filter, class: "w-3 h-3")
+        plain "Filters"
+        if filter_count > 0
+          span(class: "ml-[2px] inline-flex items-center justify-center w-4 h-4 rounded-full " \
+                      "text-white text-[9px] font-bold leading-none",
+               style: "background:#{BRAND}") do
+            plain filter_count.to_s
           end
         end
       end
+    end
+
+    def total_row
+      total_gross = @rows.sum(&:gross_volume)
+      total_net   = @rows.sum(&:net_volume)
+      total_tx    = @rows.sum(&:tx_count)
+      total_pct   = total_gross > 0 ? (@total_fees.to_f / total_gross * 100).round(2) : 0.0
+      currency    = @rows.first&.currency || @currency
+
+      tr(class: "bg-gray-50/70 border-t border-gray-200") do
+        td(class: TABLE_CELL)
+        td(class: "#{TABLE_CELL} font-semibold text-gray-900") { plain "Total" }
+        td(class: "#{TABLE_CELL} text-right font-semibold text-gray-900 tabular-nums") { plain number_with_delimiter(total_tx) }
+        td(class: "#{TABLE_CELL} text-right font-semibold text-gray-900 tabular-nums") { plain format_money(total_gross, currency: currency) }
+        td(class: "#{TABLE_CELL} text-right font-semibold text-gray-900 tabular-nums") { plain format_money(total_net, currency: currency) }
+        td(class: "#{TABLE_CELL} text-right font-bold text-gray-900 tabular-nums") { plain format_money(@total_fees, currency: currency) }
+        td(class: "#{TABLE_CELL} text-right tabular-nums") do
+          span(class: "#{BADGE_XS} #{STATUS_NEUTRAL}") { plain "#{total_pct}% avg" }
+        end
+      end
+    end
+
+    def bar_height(n)
+      [ n * 44 + 24, 200 ].max
     end
   end
 end

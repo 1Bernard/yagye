@@ -304,15 +304,15 @@ module Payments
                 end
               end
               list.row("Merchant") do
-                if @merchant
+                code = @settlement.merchant_code.to_s
+                name = @merchant&.trading_name.presence || @merchant&.legal_name.presence || PortalMerchant.display_name_for(code)
+                if name.present? && name != code
                   div do
-                    span(class: "text-[13px] font-medium text-gray-800") do
-                      plain @merchant.trading_name.presence || @settlement.merchant_code
-                    end
-                    span(class: "block #{TYPE_CAPTION} font-mono mt-px") { plain @settlement.merchant_code }
+                    span(class: "text-[13px] font-medium text-gray-800") { plain name }
+                    span(class: "block #{TYPE_CAPTION} font-mono mt-px") { plain code }
                   end
                 else
-                  span(class: TYPE_MONO) { plain @settlement.merchant_code || "—" }
+                  span(class: TYPE_MONO) { plain code.presence || "—" }
                 end
               end
               list.row("Rail") do

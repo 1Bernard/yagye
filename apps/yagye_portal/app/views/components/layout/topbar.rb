@@ -88,10 +88,10 @@ module Layout
       end
     end
 
-    # ── Right: notifications · user menu ─────────────────────────────────────
+    # ── Right: Ask AI · notifications · user avatar ──────────────────────────
 
     def right_actions
-      div(style: "display:flex;align-items:center;gap:2px;flex-shrink:0") do
+      div(style: "display:flex;align-items:center;gap:8px;flex-shrink:0") do
         ai_btn
         notif_btn
         user_menu
@@ -101,16 +101,19 @@ module Layout
     def ai_btn
       return if @hide_ai_btn
       return unless current_user
+
       button(type: "button",
-             class: "topbar-icon-btn",
-             style: "width:34px;height:34px;border-radius:7px;display:flex;" \
-                    "align-items:center;justify-content:center;color:#{MUTED_TEXT};" \
-                    "background:none;border:none;cursor:pointer",
-             title: "AI Assistant",
+             class: "topbar-ai-btn",
+             style: "display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;" \
+                    "border-radius:9px;border:1px solid #{BORDER_MED};background:#{CARD_BG};" \
+                    "color:#{BODY_TEXT};font-size:12.5px;font-weight:600;cursor:pointer;" \
+                    "transition:border-color 150ms,background 150ms,color 150ms",
+             title: "Ask Yagye AI",
              data: { controller: "ai-btn", action: "click->ai-btn#toggle" }) do
-        span(style: "display:flex;width:16px;height:16px") do
-          render UI::Icon.new(:chart, class: "w-full h-full")
+        span(style: "display:flex;width:13.5px;height:13.5px;color:#3D47F5;flex-shrink:0") do
+          render UI::Icon.new(:sparkles, class: "w-full h-full")
         end
+        span { plain "Ask AI" }
       end
     end
 
@@ -208,20 +211,12 @@ module Layout
 
       div(style: "position:relative", data: { controller: "dropdown" }) do
         button(type: "button",
-               class: "topbar-user-btn",
+               class: "topbar-icon-btn",
+               style: "display:flex;align-items:center;justify-content:center;padding:2px;" \
+                      "border-radius:9999px;border:1px solid #{BORDER};cursor:pointer",
+               title: user.full_name,
                data:  { action: "click->dropdown#toggle" }) do
           render UI::Avatar.new(user_initials(user), size: :sm)
-          div(style: "display:flex;flex-direction:column;gap:1px;text-align:left;min-width:0") do
-            p(style: "font-size:13px;font-weight:600;color:#{INK};white-space:nowrap;line-height:1.2") do
-              plain user.full_name
-            end
-            p(style: "font-size:11px;font-weight:400;color:#{MUTED_TEXT};white-space:nowrap;line-height:1.2") do
-              plain role_label(user)
-            end
-          end
-          span(style: "display:flex;width:12px;height:12px;color:#{SUBTLE_TEXT};flex-shrink:0") do
-            render UI::Icon.new(:chev, class: "w-full h-full")
-          end
         end
 
         div(class: "right-0 top-full mt-1 #{DROPDOWN_MENU}",
@@ -230,7 +225,7 @@ module Layout
             data: { dropdown_target: "menu" }) do
           user_header(user)
           div(style: "height:1px;background:#{SURFACE};margin:4px 8px")
-          menu_item(:user,     t("topbar.profile"), "#")
+          menu_item(:user,     t("topbar.profile"), settings_path)
           menu_item(:settings, t("nav.settings"),   settings_path)
           div(style: "height:1px;background:#{SURFACE};margin:4px 8px")
           sign_out_item
@@ -240,7 +235,15 @@ module Layout
 
     def user_header(user)
       div(style: "padding:10px 12px 8px") do
-        p(style: "font-size:13px;font-weight:600;color:#{INK}") { plain user.full_name }
+        div(style: "display:flex;align-items:center;justify-content:space-between;gap:8px") do
+          p(style: "font-size:13px;font-weight:600;color:#{INK};white-space:nowrap;overflow:hidden;text-overflow:ellipsis") do
+            plain user.full_name
+          end
+          span(style: "font-size:10px;font-weight:600;color:#{MUTED_TEXT};background:#{SURFACE};" \
+                      "padding:2px 6px;border-radius:6px;flex-shrink:0") do
+            plain role_label(user)
+          end
+        end
         p(style: "font-size:11.5px;color:#{MUTED_TEXT};margin-top:2px;" \
                  "overflow:hidden;text-overflow:ellipsis;white-space:nowrap") do
           plain user.email

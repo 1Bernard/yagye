@@ -9,15 +9,31 @@ module Analytics
       authorize :analytics, :view?
       from, to   = resolve_date_range
       currency   = resolve_currency
+      query      = params[:q].to_s.strip
       rows       = Payments::FeeStatementQuery.new(payment_scope).call(from: from, to: to, currency: currency)
+      rows       = filter_rows_by_query(rows, query) if query.present?
       total_fees = rows.sum(&:total_fees)
 
       render Analytics::FeeStatementView.new(
-        rows:       rows,
-        total_fees: total_fees,
-        from:       from,
-        to:         to,
-        currency:   currency
+        rows:             rows,
+        total_fees:       total_fees,
+        from:             from,
+        to:               to,
+        currency:         currency,
+        query:            query,
+        has_custom_range: params[:from].present? || params[:to].present?
+      )
+    end
+
+    def filter_fee_statement
+      authorize :analytics, :view?
+      render Analytics::FilterView.new(
+        action_url: analytics_fee_statement_path,
+        category:   "Fee Statement",
+        from:       params[:from],
+        to:         params[:to],
+        currency:   resolve_currency,
+        query:      params[:q]
       )
     end
 
@@ -25,13 +41,29 @@ module Analytics
       authorize :analytics, :view?
       from, to = resolve_date_range
       currency = resolve_currency
+      query    = params[:q].to_s.strip
       rows     = Payments::ProviderPerformanceQuery.new(payment_scope).call(from: from, to: to, currency: currency)
+      rows     = filter_rows_by_query(rows, query) if query.present?
 
       render Analytics::ProviderPerformanceView.new(
-        rows:     rows,
-        from:     from,
-        to:       to,
-        currency: currency
+        rows:             rows,
+        from:             from,
+        to:               to,
+        currency:         currency,
+        query:            query,
+        has_custom_range: params[:from].present? || params[:to].present?
+      )
+    end
+
+    def filter_provider_performance
+      authorize :analytics, :view?
+      render Analytics::FilterView.new(
+        action_url: analytics_provider_performance_path,
+        category:   "Channel Performance",
+        from:       params[:from],
+        to:         params[:to],
+        currency:   resolve_currency,
+        query:      params[:q]
       )
     end
 
@@ -62,6 +94,15 @@ module Analytics
       Time.zone.parse(val.to_s)
     rescue ArgumentError
       nil
+    end
+
+    def filter_rows_by_query(rows, query)
+      q = query.downcase
+      rows.select do |r|
+        code  = r.provider.to_s.downcase
+        label = Payment::PROVIDERS.fetch(r.provider.to_s, r.provider.to_s.humanize).downcase
+        code.include?(q) || label.include?(q)
+      end
     end
   end
 end

@@ -29,7 +29,8 @@ module Payments
             subtitle: "Scheduled and completed disbursements to your bank account."
           ) do
             if helpers.policy(PortalPayoutRequest).create?
-              render UI::Button.new(variant: :primary, href: new_payout_request_path) do
+              render UI::Button.new(variant: :primary, href: new_payout_request_path,
+                                   data: { turbo_frame: "drawer-frame" }) do
                 render UI::Icon.new(:plus, class: ICON_SM)
                 plain "Request payout"
               end
@@ -56,10 +57,10 @@ module Payments
         next_label      = next_value_date ? fmt_date(next_value_date) : "—"
 
         render UI::Grid.new(columns: 4) do
-          stat_cell("Total paid (MTD)", paid_label,      icon: :trending_up,  color: GREEN,  tint: TINT_GREEN)
-          stat_cell("Unsettled",        unsettled_label, icon: :clock,        color: AMBER,  tint: TINT_AMBER)
-          stat_cell("Next settlement",  next_label,      icon: :calendar,     color: BRAND,  tint: TINT_BRAND)
-          stat_cell("Failed (30d)",     failed_30d.to_s, icon: :alert_circle, color: RED,    tint: TINT_RED)
+          stat_cell("Total paid (MTD)", paid_label,      sub: "Disbursed this month")
+          stat_cell("Unsettled",        unsettled_label, sub: unsettled.positive? ? "Awaiting next batch" : "No unsettled balance")
+          stat_cell("Next settlement",  next_label,      sub: next_value_date ? "Scheduled value date" : "None scheduled")
+          stat_cell("Failed (30d)",     failed_30d.to_s, sub: failed_30d.zero? ? "All disbursements succeeded" : "Failed in last 30 days")
         end
       end
 

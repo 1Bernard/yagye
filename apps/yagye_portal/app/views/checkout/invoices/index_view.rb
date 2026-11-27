@@ -58,10 +58,10 @@ module Checkout
         draft_ct = @invoices.count  { |i| i["state"] == "draft" }
 
         render UI::Grid.new(columns: 4) do
-          stat_cell("Outstanding", format_money(open_amt), icon: :clock,        color: TEAL,  tint: TINT_TEAL)
-          stat_cell("Collected",   format_money(paid_amt), icon: :check_circle, color: GREEN, tint: TINT_GREEN)
-          stat_cell("Overdue",     overdue.to_s,           icon: :alert_circle, color: RED,   tint: TINT_RED)
-          stat_cell("Drafts",      draft_ct.to_s,          icon: :file,         color: BRAND, tint: TINT_BRAND)
+          stat_cell("Outstanding", format_money(open_amt), sub: "Open and awaiting payment")
+          stat_cell("Collected",   format_money(paid_amt), sub: "Paid invoices total")
+          stat_cell("Overdue",     overdue.to_s,           sub: overdue.zero? ? "No overdue invoices" : "Past due date")
+          stat_cell("Drafts",      draft_ct.to_s,          sub: "Not yet sent to customers")
         end
       end
 

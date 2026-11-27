@@ -184,6 +184,7 @@ module Onboarding
         }.compact
       )
       if result.success?
+        sync_submitted_application!(progress)
         invalidate_kyb_banner_cache
         redirect_to verify_step_path("agreement"),
                     notice: "Agreement accepted. Your account is under review — we'll be in touch within 1–3 business days."
@@ -283,6 +284,28 @@ module Onboarding
         redirect_to verify_step_path(current_step),
                     alert: result.error_message || "Could not save. Please try again."
       end
+    end
+
+    def sync_submitted_application!(progress)
+      m_data   = progress.merchant
+      app_code = progress.application["public_id"].presence || "app_#{merchant_code.delete_prefix('mch_')}"
+      name     = m_data["legal_name"].presence || m_data["trading_name"].presence || current_user.active_membership&.merchant_name || "Merchant"
+
+      app = PortalMerchantApplication.find_by(merchant_code: merchant_code) ||
+            PortalMerchantApplication.find_or_initialize_by(application_code: app_code)
+
+      app.merchant_code      = merchant_code
+      app.legal_name         = name
+      app.trading_name       = m_data["trading_name"].presence || name
+      app.country            = m_data["country"].presence || "GH"
+      app.industry           = m_data["category"].presence || m_data["industry"]
+      app.submitted_by_email = current_user.email
+      app.status             = "submitted" unless app.status == "approved"
+      app.last_event_id      = "kyb_submitted:#{merchant_code}"
+      app.last_applied_at    = Time.current
+      app.save!
+    rescue StandardError => e
+      Rails.logger.warn("[Onboarding::VerifyController] sync_submitted_application! failed: #{e.message}")
     end
   end
 end

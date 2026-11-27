@@ -91,6 +91,17 @@ class CoreApiClient
 
   # ── API keys ───────────────────────────────────────────────────────────────
 
+  # POST /internal/merchant-registrations
+  # Creates a merchant in test mode + issues the first test API key in one call.
+  # Returns Result with body containing merchant_code, merchant_name, test_api_key, key_id.
+  def register_merchant(business_name:, country:, owner_email:)
+    post("/internal/merchant-registrations", {
+      business_name: business_name,
+      country:       country,
+      owner_email:   owner_email
+    })
+  end
+
   # POST /internal/merchants/:code/keys
   # Uses service-token auth — safe to call before the merchant has any API keys.
   def create_api_key(merchant_code:, label:, mode:, scopes: [], created_by:)
@@ -943,10 +954,19 @@ class CoreApiClient
   def request_headers
     headers = {
       "X-Service-Name"  => "portal",
-      "X-Service-Token" => service_secret
+      "X-Service-Token" => service_secret,
+      "X-Request-ID"    => CorrelationId.current
     }
     actor = Current.user&.user_code
-    headers["X-Actor-Code"] = actor if actor.present?
+    headers["X-Actor-Code"]    = actor if actor.present?
+    headers["X-Merchant-Code"] = Current.user&.merchant_code if Current.user&.merchant_code.present?
+    headers["X-Portal-Mode"]   = Current.mode if Current.mode.present?
+    OpenTelemetry.propagation.inject(headers)
+    if headers["traceparent"].blank? && CorrelationId.current.to_s.match?(/\A[0-9a-f]{32}\z/i)
+      span_ctx = OpenTelemetry::Trace.current_span.context
+      span_hex = span_ctx.valid? ? span_ctx.hex_span_id : SecureRandom.hex(8)
+      headers["traceparent"] = "00-#{CorrelationId.current}-#{span_hex}-01"
+    end
     headers
   end
 

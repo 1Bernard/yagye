@@ -171,7 +171,7 @@ class PaymentEventsConsumer < ApplicationConsumer
   end
 
   def dispatch_customer_receipt(event)
-    receipt_base = ENV.fetch("RECEIPT_BASE_URL", "https://app.yagye.io")
+    receipt_base = (ENV["RECEIPT_BASE_URL"].presence || "http://localhost:4000").delete_suffix("/")
     receipt_url  = "#{receipt_base}/r/#{event.public_id}"
     amount_ghs   = format("GH₵%.2f", event.amount / 100.0)
     ref_short    = event.public_id.to_s.last(8).upcase

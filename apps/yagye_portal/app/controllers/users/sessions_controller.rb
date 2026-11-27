@@ -199,7 +199,7 @@ class Users::SessionsController < Devise::SessionsController
     user = User.find_by(email: sign_in_params[:email]&.strip&.downcase)
     return unless user&.valid_password?(sign_in_params[:password].to_s)
 
-    if ENV["SKIP_MFA"]
+    if ENV["SKIP_MFA"] == "true"
       # Docker dev bypass — set SKIP_MFA=true in docker-compose, never in production.
       sign_in(:user, user)
       establish_user_session!(user)

@@ -22,7 +22,8 @@ module Payments
       unsettled = unsettled_balance(current_user.merchant_code)
       render Payments::PayoutRequests::NewView.new(
         unsettled_amount:   unsettled[:amount],
-        unsettled_currency: unsettled[:currency]
+        unsettled_currency: unsettled[:currency],
+        in_drawer:          turbo_frame_request?
       )
     end
 
@@ -46,7 +47,7 @@ module Payments
       else
         audit(action: "payout_request.submitted", resource_type: "payout_request",
               outcome: "failed")
-        redirect_to new_payout_request_path,
+        redirect_to payouts_path,
                     alert:  req.errors.full_messages.first || "Could not submit request."
       end
     end

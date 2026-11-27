@@ -114,10 +114,16 @@ module Developers
     end
 
     def status_pill
-      return span(class: TYPE_CAPTION) { plain "—" } unless @delivery.response_status
+      if @delivery.response_status
+        cls = @delivery.success? ? STATUS_SUCCESS : STATUS_FAILED
+        return span(class: "#{BADGE} #{cls}") { plain @delivery.response_status.to_s }
+      end
 
-      cls = @delivery.success? ? STATUS_SUCCESS : STATUS_FAILED
-      span(class: "#{BADGE} #{cls}") { plain @delivery.response_status.to_s }
+      if (err_label = @delivery.transport_error_summary)
+        return span(class: "#{BADGE} #{STATUS_FAILED}") { plain err_label }
+      end
+
+      span(class: TYPE_CAPTION) { plain "—" }
     end
   end
 end

@@ -54,10 +54,10 @@ module Risk
         adverse_media_count = @records.count { |r| r["list_type"] == "adverse_media" }
 
         render UI::Grid.new(columns: 4) do
-          stat_cell("Sanctions",     sanctions_count.to_s,     icon: :shield_off,    color: RED,    tint: TINT_RED)
-          stat_cell("PEP",           pep_count.to_s,           icon: :user_check,    color: AMBER,  tint: TINT_AMBER)
-          stat_cell("Adverse Media", adverse_media_count.to_s, icon: :alert_triangle, color: PURPLE, tint: TINT_PURPLE)
-          stat_cell("Total Open",    @records.length.to_s,     icon: :list,          color: GREEN,  tint: TINT_GREEN)
+          stat_cell("Sanctions",     sanctions_count.to_s,     sub: "Watchlist & OFAC/UN matches")
+          stat_cell("PEP",           pep_count.to_s,           sub: "Politically exposed persons")
+          stat_cell("Adverse Media", adverse_media_count.to_s, sub: "Negative news & regulatory hits")
+          stat_cell("Total Open",    @records.length.to_s,     sub: "Awaiting analyst disposition")
         end
       end
 
@@ -74,7 +74,14 @@ module Risk
       def hits_table
         can_dispose = @can_dispose
 
-        render UI::Datatable.new(records: @records, empty_message: "No open screening hits.") do |t|
+        load_more_url = @has_more && @next_cursor ? risk_screening_hits_path(list_type: @list_type == "all" ? nil : @list_type, after: @next_cursor) : nil
+
+        render UI::Datatable.new(
+          records:       @records,
+          has_more:      @has_more,
+          load_more_url: load_more_url,
+          empty_message: "No open screening hits."
+        ) do |t|
           t.column("Matched Name") do |r|
             span(class: "text-[13px] font-semibold text-gray-800") { plain r["matched_name"] }
             br
@@ -123,15 +130,6 @@ module Risk
 
         render_dispose_modals if can_dispose
 
-        if @has_more && @next_cursor
-          div(class: "mt-4 flex justify-center") do
-            a(href: risk_screening_hits_path(list_type: @list_type == "all" ? nil : @list_type, after: @next_cursor),
-              class: "px-4 py-2 text-[12.5px] font-medium text-brand border border-brand/30 " \
-                     "rounded-xl hover:bg-brand/5 transition-colors") do
-              plain "Load more"
-            end
-          end
-        end
       end
 
       def render_dispose_modals

@@ -82,24 +82,41 @@ class ApplicationController < ActionController::Base
 
       duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round(2)
       status      = response.status rescue 500
+      severity    = if status >= 500
+        "error"
+      elsif status >= 400
+        "warning"
+      else
+        "info"
+      end
+      trace_id    = CorrelationId.current
+      span_ctx    = OpenTelemetry::Trace.current_span.context
+      span_id     = span_ctx.valid? ? span_ctx.hex_span_id : nil
 
       entry = {
-        time:          Time.now.utc.iso8601(3),
-        service:       "yagye_portal",
-        environment:   "production",
-        release:       ENV.fetch("RELEASE_SHA", "local"),
-        host:          Socket.gethostname,
-        trace_id:      CorrelationId.current,
-        method:        request.method,
-        path:          request.path,
-        status:        status,
-        duration:      duration_ms,
-        format:        request.format.symbol&.to_s,
-        controller:    self.class.name,
-        action:        action_name,
-        merchant_code: current_user&.merchant_code,
-        mode:          Current.mode,
-        user_id:       current_user&.id
+        time:     Time.now.utc.iso8601(3),
+        severity: severity,
+        message:  "#{request.method} #{request.path} -> #{status} in #{duration_ms}ms",
+        trace:    trace_id,
+        trace_id: trace_id,
+        span:     span_id,
+        metadata: {
+          service:       "yagye_portal",
+          environment:   "prod",
+          release:       ENV.fetch("RELEASE_SHA", "local"),
+          host:          Socket.gethostname,
+          request_id:    request.request_id,
+          method:        request.method,
+          path:          request.path,
+          status:        status,
+          duration_ms:   duration_ms,
+          format:        request.format.symbol&.to_s,
+          controller:    self.class.name,
+          action:        action_name,
+          merchant_code: current_user&.merchant_code,
+          mode:          Current.mode,
+          user_id:       current_user&.id
+        }.compact
       }.compact
 
       STDOUT.write(entry.to_json + "\n")

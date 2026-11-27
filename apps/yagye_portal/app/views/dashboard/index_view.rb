@@ -15,7 +15,7 @@ module Dashboard
                    fx_currency: "GHS", fx_rate: nil, fx_corridor: [],
                    is_ops: false, network_health: [],
                    upcoming_payout: nil, payout_balance: nil, wallet_balance: nil,
-                   feed_stream_key: nil)
+                   feed_stream_key: nil, dashboard_api_keys: [])
       @volume                = volume
       @net_volume            = net_volume.nil? ? volume : net_volume
       @refunded_volume       = refunded_volume.to_i
@@ -44,6 +44,7 @@ module Dashboard
       @payout_balance        = payout_balance
       @wallet_balance        = wallet_balance
       @feed_stream_key       = feed_stream_key
+      @dashboard_api_keys    = dashboard_api_keys
     end
 
     def view_template
@@ -56,10 +57,7 @@ module Dashboard
                     dashboard_refresh_interval_value: "60" }) do
           refresh_bar
           kpi_row
-          payout_actions_bar
-          wallet_balance_strip
-          upcoming_payout_card
-          chart_card
+          middle_row
           breakdown_row
         end
       end
@@ -142,51 +140,6 @@ module Dashboard
       end
     end
 
-    # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    # NETWORK HEALTH BAR
-    # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-    def network_health_bar
-      return if @network_health.blank?
-
-      total_lost = @network_health
-                     .select { |n| n[:status].in?(%i[degraded disrupted]) }
-                     .sum { |n| n[:failed_volume_mtd].to_i }
-
-      div(class: "flex items-center gap-3 mb-4 px-4 py-2.5 bg-white border border-gray-100 rounded-xl") do
-        span(class: "text-[11px] font-semibold text-gray-400 uppercase tracking-wide flex-shrink-0 mr-1") do
-          plain "Network"
-        end
-        div(class: "flex items-center gap-2 flex-1 flex-wrap") do
-          @network_health.each { |n| network_chip(n) }
-        end
-        span(class: TYPE_CAPTION) { plain "last 30 min" }
-        if total_lost > 0
-          span(class: "text-gray-200 flex-shrink-0") { plain "·" }
-          lost_color = @network_health.any? { |n| n[:status] == :disrupted } ? RED : AMBER
-          span(class: "text-[11.5px] font-semibold tabular-nums flex-shrink-0",
-               style: "color:#{lost_color}") do
-            plain "#{format_ghs(total_lost)} lost MTD"
-          end
-        end
-      end
-    end
-
-    def network_chip(n)
-      dot_color              = network_dot_color(n[:status])
-      label, txt_col, bg_col = network_status_cfg(n[:status])
-
-      div(class: "flex items-center gap-2 px-3 py-1.5 bg-gray-50 rounded-lg border border-gray-100") do
-        span(class: "w-2 h-2 rounded-full flex-shrink-0", style: "background:#{dot_color}")
-        span(class: "text-[12.5px] font-semibold text-gray-800") { plain n[:name] }
-        if n[:rate]
-          span(class: "text-[11.5px] tabular-nums font-medium text-gray-400") { plain "#{n[:rate]}%" }
-        end
-        span(class: "text-[10px] font-bold px-1.5 py-[2px] rounded-full ml-0.5",
-             style: "color:#{txt_col};background:#{bg_col}") { plain label }
-      end
-    end
-
     def network_dot_color(status)
       case status
       when :healthy   then GREEN
@@ -196,92 +149,105 @@ module Dashboard
       end
     end
 
-    def network_status_cfg(status)
-      case status
-      when :healthy   then [ "Healthy",   GREEN,     TINT_GREEN ]
-      when :degraded  then [ "Degraded",  AMBER,     TINT_AMBER ]
-      when :disrupted then [ "Disrupted", RED,       TINT_RED ]
-      else                 [ "No data",   "#6B7280",  "#F3F4F6" ]
-      end
-    end
-
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    # KPI ROW
+    # ROW 1: 4-CARD KPI ROW (Calm, typography-led, no hover box-shadow)
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     def kpi_row
       div(class: "grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5") do
+        # 1. Net Volume
         kpi_card(
-          label:   "Net Volume",
-          value:   format_net_volume,
-          icon:    :trending_up,
-          color:   BRAND,
-          tint:    TINT_BRAND,
-          delta:   volume_delta,
-          sub:     refund_sub_label || fx_volume_sub || prev_volume_label
+          label: "Net Volume",
+          value: format_net_volume,
+          delta: volume_delta,
+          sub:   fx_volume_sub || refund_sub_label || prev_volume_label || "Cleared volume this month"
         )
+
+        # 2. Transactions
         kpi_card(
-          label:   "Transactions",
-          value:   number_with_delimiter(@tx_count),
-          icon:    :layers,
-          color:   PURPLE,
-          tint:    TINT_PURPLE,
-          delta:   tx_delta,
-          funnel:  @tx_count.to_i.positive? ? { success: @success_count - @refunded_count, refunded: @refunded_count, failed: @failed_count, pending: @pending_count } : nil
+          label:  "Transactions",
+          value:  number_with_delimiter(@tx_count),
+          delta:  tx_delta,
+          funnel: @tx_count.to_i.positive? ? { success: @success_count - @refunded_count, refunded: @refunded_count, failed: @failed_count, pending: @pending_count } : nil,
+          sub:    "Total payments this month"
         )
+
+        # 3. Success Rate
         kpi_card(
-          label:   "Success Rate",
-          value:   rate_label,
-          icon:    :check_circle,
-          color:   rate_color,
-          tint:    rate_tint
+          label: "Success Rate",
+          value: rate_label,
+          sub:   failed_sub_label || (@success_rate ? "#{number_with_delimiter(@success_count)} of #{number_with_delimiter(@tx_count)} succeeded" : "No transactions yet")
         )
+
+        # 4. Active Merchants (Ops) or Pending (Merchant)
         if @active_merchant_count
           kpi_card(
-            label:  "Active Merchants",
-            value:  number_with_delimiter(@active_merchant_count),
-            icon:   :building,
-            color:  BRAND,
-            tint:   TINT_BRAND,
-            sub:    kyb_sub_label
+            label: "Active Merchants",
+            value: number_with_delimiter(@active_merchant_count),
+            sub:   kyb_sub_label || disputes_sub_label || "Transacting in live mode"
           )
         else
           kpi_card(
-            label:  "Pending",
-            value:  number_with_delimiter(@pending_count),
-            icon:   :clock,
-            color:  AMBER,
-            tint:   TINT_AMBER
+            label: "Pending",
+            value: number_with_delimiter(@pending_count),
+            sub:   disputes_sub_label || (@pending_count.to_i.zero? ? "All payments settled" : "Awaiting provider confirmation")
           )
         end
       end
     end
 
-    def kpi_card(label:, value:, icon:, color:, tint:, delta: nil, sub: nil, funnel: nil)
-      div(class: "bg-white border border-gray-100 rounded-2xl p-[22px]") do
-        div(class: "flex items-start justify-between mb-[16px]") do
-          div(class: "w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0",
-              style: "background:#{tint}") do
-            span(class: "flex w-[18px] h-[18px]", style: "color:#{color}") do
-              render UI::Icon.new(icon, class: "w-full h-full")
-            end
-          end
+    def kpi_card(label:, value:, delta: nil, sub: nil, funnel: nil)
+      div(class: "bg-white border border-gray-100 rounded-2xl p-5 flex flex-col justify-between min-h-[132px]") do
+        # Top Row: Clean Label + Delta Pill (only when a real delta exists)
+        div(class: "flex items-center justify-between gap-2") do
+          span(class: "text-[13px] font-medium text-gray-500 truncate") { plain label }
+
           if delta
             pos = delta.to_f >= 0
-            span(class: "inline-flex items-center gap-[3px] text-[11px] font-bold px-[8px] py-[3px] rounded-full",
+            span(class: "inline-flex items-center text-[11px] font-semibold px-2 py-[2px] rounded-md tabular-nums flex-shrink-0",
                  style: "color:#{pos ? GREEN : RED};background:#{pos ? TINT_GREEN : TINT_RED}") do
-              plain "#{pos ? '↑' : '↓'} #{delta.abs}%"
+              plain "#{pos ? '+' : '-'}#{delta.abs}%"
             end
           end
         end
 
-        p(class: "text-[11px] font-semibold text-gray-400 uppercase tracking-[0.09em] leading-none mb-[10px]") { plain label }
-        p(class: "font-display text-[30px] font-black tracking-[-0.025em] tabular-nums leading-none text-gray-900") { plain value }
+        # Middle Row: Refined Split-Currency Hero Figure
+        div(class: "my-2") do
+          render_formatted_metric_value(value)
+        end
 
-        if funnel
-          mini_funnel_bar(funnel)
-        elsif sub
-          p(class: "#{TYPE_CAPTION} mt-[10px] truncate") { plain sub }
+        # Bottom Row: Subtle Caption or Compact Funnel Bar
+        div do
+          if funnel
+            mini_funnel_bar(funnel)
+          elsif sub
+            p(class: "#{TYPE_CAPTION} truncate") do
+              if delta
+                pos = delta.to_f >= 0
+                plain "#{pos ? 'Up' : 'Down'} #{delta.abs}% vs last month"
+              else
+                plain sub
+              end
+            end
+          end
+        end
+      end
+    end
+
+    # Splits "GHS 21,029.75" into muted "GHS" prefix + bold "21,029" + softer ".75"
+    def render_formatted_metric_value(value)
+      str = value.to_s
+      if (m = str.match(/\A([A-Z]{3})\s+([\d,]+)(\.\d{2})\z/))
+        div(class: "flex items-baseline gap-1.5 min-w-0") do
+          span(class: "text-[13px] font-semibold text-gray-400 tracking-tight") { plain m[1] }
+          span(class: "font-display text-[26px] font-extrabold tracking-[-0.03em] tabular-nums leading-none text-gray-900") do
+            plain m[2]
+            span(class: "text-[17px] font-bold text-gray-400") { plain m[3] }
+          end
+        end
+      else
+        p(class: "font-display text-[26px] font-extrabold tracking-[-0.03em] tabular-nums leading-none text-gray-900") do
+          plain str
         end
       end
     end
@@ -292,14 +258,14 @@ module Dashboard
       failed_pct   = pct_of(@tx_count, funnel[:failed])
       pending_pct  = pct_of(@tx_count, funnel[:pending])
 
-      div(class: "mt-[10px]") do
-        div(class: "flex gap-px rounded-full overflow-hidden", style: "height:5px;") do
+      div do
+        div(class: "flex gap-px rounded-full overflow-hidden mb-1.5", style: "height:4px;") do
           div(style: "flex:#{paid_pct};background:#{GREEN}")      if paid_pct     > 0
           div(style: "flex:#{refunded_pct};background:#{PURPLE}") if refunded_pct > 0
           div(style: "flex:#{failed_pct};background:#{RED}")      if failed_pct   > 0
           div(style: "flex:#{pending_pct};background:#{AMBER}")   if pending_pct  > 0
         end
-        div(class: "flex items-center gap-3 mt-[7px] flex-wrap") do
+        div(class: "flex items-center gap-2.5 flex-wrap") do
           mini_funnel_dot(funnel[:success],  "paid",     GREEN)
           mini_funnel_dot(funnel[:refunded], "refunded", PURPLE)
           mini_funnel_dot(funnel[:failed],   "failed",   RED)
@@ -311,237 +277,216 @@ module Dashboard
     def mini_funnel_dot(count, label, color)
       return if count.to_i.zero?
       div(class: "flex items-center gap-1") do
-        span(class: "w-[6px] h-[6px] rounded-full flex-shrink-0", style: "background:#{color}")
+        span(class: "w-[5px] h-[5px] rounded-full flex-shrink-0", style: "background:#{color}")
         span(class: "text-[11px] font-medium text-gray-500") do
           plain "#{number_with_delimiter(count)} #{label}"
         end
       end
     end
 
-    def fx_volume_sub
-      return nil if @fx_currency == "GHS" || @fx_rate.nil?
-
-      rate       = @fx_rate[:rate].to_f
-      return nil if rate.zero?
-
-      converted  = (@net_volume.to_f / 100.0 * rate)
-      sym        = { "USD" => "$", "EUR" => "€", "GBP" => "£" }.fetch(@fx_currency, @fx_currency)
-      rate_label = sprintf("%.4f", rate).sub(/0+$/, "")
-      "≈ #{sym}#{sprintf('%.2f', converted)} · at GHS #{rate_label}/#{@fx_currency}"
-    end
-
-    def prev_volume_label
-      return nil if @prev_volume.zero?
-      "vs #{format_money(@prev_volume)} last month"
-    end
-
-    def failed_sub_label
-      return nil if @failed_count.to_i.zero?
-      "#{number_with_delimiter(@failed_count)} failed this month"
-    end
-
-    def disputes_sub_label
-      return nil if @disputes_count.to_i.zero?
-      "#{number_with_delimiter(@disputes_count)} open dispute#{'s' if @disputes_count != 1}"
-    end
-
-    def kyb_sub_label
-      return nil if @kyb_pending_count.to_i.zero?
-      "#{number_with_delimiter(@kyb_pending_count)} KYB pending review"
-    end
-
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    # WALLET BALANCE STRIP (event-driven projection from portal_merchant_balances)
+    # ROW 2: TRANSACTION VOLUME CHART (LEFT 8) + PAYOUT & ACTIONS CARD (RIGHT 4)
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-    def wallet_balance_strip
-      return unless @wallet_balance
-      wb = @wallet_balance
-      cur = wb[:currency]
-
-      div(class: "flex items-center gap-0 mb-4 bg-white border border-gray-100 rounded-xl overflow-hidden") do
-        wallet_balance_cell(label: "Available",  amount: wb[:available],  currency: cur, highlight: true)
-        wallet_divider
-        wallet_balance_cell(label: "Pending",    amount: wb[:pending],    currency: cur)
-        wallet_divider
-        wallet_balance_cell(label: "In transit", amount: wb[:in_transit], currency: cur)
-        if wb[:reserved].to_i > 0
-          wallet_divider
-          wallet_balance_cell(label: "Reserved", amount: wb[:reserved],   currency: cur)
+    def middle_row
+      div(class: "grid grid-cols-1 lg:grid-cols-12 gap-4 mb-5 items-stretch") do
+        div(class: "lg:col-span-8 flex flex-col") { chart_card }
+        div(class: "lg:col-span-4 flex flex-col gap-4") do
+          payout_and_actions_card
+          api_keys_dashboard_widget if show_dashboard_api_keys_widget?
         end
-        div(class: "flex-1")
-        div(class: "px-5 py-3 flex-shrink-0") do
-          a(href: payouts_path,
-            class: "text-[12px] font-semibold no-underline hover:opacity-70 transition-opacity",
-            style: "color:#{BRAND}") do
-            plain "View payouts"
-            span(class: "inline-flex w-[11px] h-[11px] ml-1 align-middle") do
-              render UI::Icon.new(:arrow_right, class: "w-full h-full")
-            end
+      end
+    end
+
+    def chart_card
+      div(class: "bg-white border border-gray-100 rounded-2xl flex-1 flex flex-col justify-between") do
+        # Header
+        div(class: "flex items-center justify-between px-6 pt-5 pb-0") do
+          div do
+            p(class: TYPE_TITLE) { plain "Transaction Volume" }
+            p(class: "#{TYPE_CAPTION} mt-1") { plain "Daily volume (gross) · GHS" }
+          end
+          div(class: "flex items-center gap-1 p-1 bg-gray-50 rounded-xl",
+              data: { controller: "period-toggle" }) do
+            period_btn("7D",  "7d",  false)
+            period_btn("30D", "30d", true)
+            period_btn("3M",  "90d", false)
           end
         end
+
+        # Charts (Native UI::Chart::Line ECharts component)
+        div(class: "px-6 pt-4 pb-5") do
+          chart_wrap("7d",  false) { render UI::Chart::Line.new(labels: @chart_dates.last(7),  data: @chart_values.last(7),  dataset_label: "Volume", area: true, height: 270) }
+          chart_wrap("30d", true)  { render UI::Chart::Line.new(labels: @chart_dates.last(30), data: @chart_values.last(30), dataset_label: "Volume", area: true, height: 270) }
+          chart_wrap("90d", false) { render UI::Chart::Line.new(labels: @chart_dates,          data: @chart_values,          dataset_label: "Volume", area: true, height: 270) }
+        end
       end
     end
 
-    def wallet_balance_cell(label:, amount:, currency:, highlight: false)
-      value_cls = highlight \
-        ? "text-[15px] font-extrabold tabular-nums tracking-tight text-gray-900 mt-[3px] leading-none"
-        : "text-[13.5px] font-bold tabular-nums text-gray-700 mt-[3px] leading-none"
-
-      div(class: "flex flex-col justify-center px-5 py-3 flex-shrink-0") do
-        p(class: "#{TYPE_CAPTION} whitespace-nowrap") { plain label }
-        p(class: value_cls) { plain format_money(amount.to_i, currency: currency) }
-      end
+    def chart_wrap(period, visible, &)
+      div(data: { period_chart: period }, style: visible ? "" : "display:none", &)
     end
 
-    def wallet_divider
-      div(class: "w-px self-stretch bg-gray-100 flex-shrink-0")
+    def period_btn(label, period, active)
+      cls = active \
+        ? "text-[11.5px] font-semibold px-3 py-1.5 rounded-lg text-white bg-[#3D47F5] cursor-pointer border-0" \
+        : "text-[11.5px] font-medium px-3 py-1.5 rounded-lg text-gray-500 hover:text-gray-700 cursor-pointer border-0 bg-transparent"
+      button(type: "button", class: cls,
+             data: { period_btn: period, action: "click->period-toggle#switch" }) { plain label }
     end
 
-    # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    # PAYOUT BALANCE + QUICK ACTIONS (combined bar)
-    # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    # ── Right Card: Calm, Typography-Led Payout Balance & Quick Actions ──────
 
-    def payout_actions_bar
-      if @payout_balance
-        combined_payout_actions_bar
+    def payout_and_actions_card
+      if @is_ops
+        ops_payout_and_actions_card
       else
-        div(class: "flex items-center gap-3 mb-5 flex-wrap") { action_buttons }
+        merchant_payout_and_actions_card
       end
     end
 
-    def combined_payout_actions_bar
+    def merchant_payout_and_actions_card
       pb = @payout_balance
+      wb = @wallet_balance
+      balance_str = if pb
+        format_money(pb[:balance], currency: pb[:currency])
+      elsif wb
+        format_money(wb[:available], currency: wb[:currency])
+      else
+        format_money(0)
+      end
 
-      div(class: "flex items-center mb-5 bg-white border border-gray-100 rounded-2xl overflow-hidden") do
-        # ── Balance ─────────────────────────────────────────────────────────
-        div(class: "flex flex-col justify-center px-6 py-[18px] flex-shrink-0") do
-          p(class: TYPE_CAPTION) { plain "Payout Balance" }
-          p(class: "text-[20px] font-extrabold tabular-nums tracking-tight text-gray-900 mt-[5px] leading-none") do
-            plain format_money(pb[:balance], currency: pb[:currency])
-          end
-          p(class: "#{TYPE_CAPTION} mt-[5px]") do
-            plain "#{number_with_delimiter(pb[:payment_count])} payment#{pb[:payment_count] == 1 ? '' : 's'}"
-            plain " since #{pb[:cycle_start].strftime('%-d %b')}" if pb[:cycle_start]
-          end
-        end
-
-        # ── Divider ─────────────────────────────────────────────────────────
-        div(class: "w-px self-stretch bg-gray-100 flex-shrink-0")
-
-        # ── Next payout ─────────────────────────────────────────────────────
-        div(class: "flex flex-col justify-center px-6 py-[18px] flex-shrink-0") do
-          p(class: TYPE_CAPTION) { plain "Next payout" }
-          if pb[:next_payout_date]
-            p(class: "text-[15px] font-bold text-gray-900 mt-[5px] leading-none") do
-              plain pb[:next_payout_date].strftime("%a, %-d %b")
-            end
-            div(class: "flex items-center gap-2 mt-[5px] flex-wrap") do
-              if pb[:next_payout_amount]
-                span(class: "text-[12px] font-semibold text-gray-600") do
-                  plain format_money(pb[:next_payout_amount], currency: pb[:currency])
-                end
+      div(class: "bg-white border border-gray-100 rounded-2xl p-5 flex-1 flex flex-col justify-between") do
+        div do
+          # 1. Payout Balance Header & Amount
+          div(class: "flex items-center justify-between gap-2") do
+            span(class: "text-[13px] font-medium text-gray-500") { plain "Payout Balance" }
+            if pb
+              span(class: TYPE_CAPTION) do
+                plain "#{number_with_delimiter(pb[:payment_count])} payment#{pb[:payment_count] == 1 ? '' : 's'}"
+                plain " since #{pb[:cycle_start].strftime('%-d %b')}" if pb[:cycle_start]
               end
-              payout_state_chip(pb[:next_payout_state]) if pb[:next_payout_state]
             end
-          else
-            p(class: "text-[13px] text-gray-400 mt-[5px]") { plain "None scheduled" }
+          end
+
+          div(class: "mt-2.5 mb-4") do
+            render_formatted_metric_value(balance_str)
+          end
+
+          # 2. Next Payout Row
+          div(class: "py-3.5 border-t border-gray-100 flex items-center justify-between gap-3") do
+            span(class: "text-[12.5px] text-gray-500") { plain "Next payout" }
+            if pb && pb[:next_payout_date]
+              div(class: "flex items-center gap-2") do
+                span(class: "text-[13px] font-semibold text-gray-900") do
+                  plain pb[:next_payout_date].strftime("%a, %-d %b")
+                end
+                if pb[:next_payout_amount]
+                  span(class: "text-[12px] font-mono text-gray-600") do
+                    plain format_money(pb[:next_payout_amount], currency: pb[:currency])
+                  end
+                end
+                payout_state_chip(pb[:next_payout_state]) if pb[:next_payout_state]
+              end
+            else
+              span(class: "text-[12.5px] font-medium text-gray-400") { plain "None scheduled" }
+            end
+          end
+
+          # 3. Optional Wallet Breakdown (only when portal_merchant_balances has non-zero rows)
+          if wb
+            div(class: "py-3 border-t border-gray-100 grid grid-cols-3 gap-3") do
+              wallet_mini_cell("Available",  wb[:available],  wb[:currency], highlight: true)
+              wallet_mini_cell("Pending",    wb[:pending],    wb[:currency])
+              wallet_mini_cell("In transit", wb[:in_transit], wb[:currency])
+            end
           end
         end
 
-        # ── Spacer ──────────────────────────────────────────────────────────
-        div(class: "flex-1 min-w-0")
+        # 4. Monochrome Quick Actions List
+        div(class: "pt-3.5 border-t border-gray-100") do
+          div(class: "flex flex-col gap-1") do
+            action_buttons
+          end
+        end
+      end
+    end
 
-        # ── Divider ─────────────────────────────────────────────────────────
-        div(class: "w-px self-stretch bg-gray-100 flex-shrink-0 hidden sm:block")
+    def wallet_mini_cell(label, amount, currency, highlight: false)
+      div do
+        p(class: "#{TYPE_CAPTION} truncate") { plain label }
+        p(class: "#{highlight ? 'text-gray-900 font-bold' : 'text-gray-700 font-semibold'} text-[12px] tabular-nums mt-0.5 truncate") do
+          plain format_money(amount.to_i, currency: currency)
+        end
+      end
+    end
 
-        # ── Action buttons ───────────────────────────────────────────────────
-        div(class: "flex items-center gap-2 px-5 py-[18px] flex-wrap flex-shrink-0") do
-          action_buttons
+    def ops_payout_and_actions_card
+      pu = @upcoming_payout
+      total_str = pu && pu[:kind] == :ops ? format_money(pu[:total], currency: pu[:currency]) : format_money(0)
+
+      div(class: "bg-white border border-gray-100 rounded-2xl p-5 flex-1 flex flex-col justify-between") do
+        div do
+          # 1. Upcoming Payouts Header & Total
+          div(class: "flex items-center justify-between gap-2") do
+            span(class: "text-[13px] font-medium text-gray-500") { plain "Upcoming Payouts" }
+            if pu && pu[:kind] == :ops && pu[:count].to_i > 0
+              span(class: TYPE_CAPTION) { plain "#{number_with_delimiter(pu[:count])} scheduled" }
+            end
+          end
+
+          div(class: "mt-2.5 mb-4") do
+            render_formatted_metric_value(total_str)
+          end
+
+          # 2. Next Settlement Batch Row
+          div(class: "py-3.5 border-t border-gray-100 flex items-center justify-between gap-3") do
+            span(class: "text-[12.5px] text-gray-500") { plain "Next settlement batch" }
+            if pu && pu[:kind] == :ops && pu[:next_date]
+              span(class: "text-[13px] font-semibold text-gray-900") do
+                plain pu[:next_date].strftime("%a, %-d %b")
+              end
+            else
+              span(class: "text-[12.5px] font-medium text-gray-400") { plain "None scheduled" }
+            end
+          end
+        end
+
+        # 3. Monochrome Quick Actions List
+        div(class: "pt-3.5 border-t border-gray-100") do
+          div(class: "flex flex-col gap-1") do
+            action_buttons
+          end
         end
       end
     end
 
     def action_buttons
       if @is_ops
-        quick_btn(icon: :shield,  label: "Review KYB",        href: kyb_reviews_path)
-        quick_btn(icon: :flag,    label: "Disputes",           href: disputes_path)
-        quick_btn(icon: :layers,  label: "Settlements",        href: settlements_path)
+        quick_action_row(icon: :shield, label: "Review KYB",         href: kyb_reviews_path)
+        quick_action_row(icon: :flag,   label: "Disputes",            href: disputes_path)
+        quick_action_row(icon: :layers, label: "Settlements",         href: settlements_path)
       else
-        quick_btn(icon: :link,    label: "New payment link",   href: new_payment_link_path)
-        quick_btn(icon: :users,   label: "Invite team member", href: new_team_user_path, data: { turbo_frame: "drawer-frame" })
-        quick_btn(icon: :wallet,  label: "Request payout",     href: new_payout_request_path)
+        quick_action_row(icon: :link,   label: "New payment link",    href: new_payment_link_path)
+        quick_action_row(icon: :users,  label: "Invite team member",  href: new_team_user_path, data: { turbo_frame: "drawer-frame" })
+        quick_action_row(icon: :wallet, label: "Request payout",      href: new_payout_request_path, data: { turbo_frame: "drawer-frame" })
       end
     end
 
-    def quick_btn(icon:, label:, href:, data: {})
+    def quick_action_row(icon:, label:, href:, data: {})
       a(href: href, data: data,
-        class: "inline-flex items-center gap-2 px-4 py-[9px] border border-gray-200 rounded-xl " \
-               "text-[13px] font-medium text-gray-600 bg-white no-underline flex-shrink-0 " \
-               "hover:border-[#3D47F5] hover:text-[#3D47F5] transition-colors") do
-        span(class: "flex w-[14px] h-[14px] flex-shrink-0") do
-          render UI::Icon.new(icon, class: "w-full h-full")
-        end
-        plain label
-      end
-    end
-
-    # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    # UPCOMING PAYOUT CARD
-    # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-    def upcoming_payout_card
-      return if @upcoming_payout.nil?
-      return if @upcoming_payout[:kind] == :merchant  # balance_card covers the merchant view
-
-      pu = @upcoming_payout
-
-      div(class: "flex items-center gap-4 mb-5 px-4 py-3 bg-white border border-gray-100 rounded-xl") do
-        div(class: "w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0",
-            style: "background:#{TINT_BRAND}") do
-          span(class: "flex w-[15px] h-[15px]", style: "color:#{BRAND}") do
-            render UI::Icon.new(:calendar, class: "w-full h-full")
+        class: "flex items-center justify-between px-3 py-2.5 rounded-xl " \
+               "border border-gray-100 hover:border-gray-200 hover:bg-gray-50/70 " \
+               "text-[13px] font-medium text-gray-700 hover:text-gray-900 transition-colors no-underline group") do
+        div(class: "flex items-center gap-2.5 min-w-0") do
+          span(class: "flex w-[14px] h-[14px] text-gray-400 group-hover:text-gray-600 transition-colors flex-shrink-0") do
+            render UI::Icon.new(icon, class: "w-full h-full")
           end
+          span(class: "truncate") { plain label }
         end
-
-        if pu[:kind] == :ops
-          div(class: "flex-1 flex items-center gap-3 min-w-0 flex-wrap") do
-            span(class: "text-[12.5px] font-semibold text-gray-800 flex-shrink-0") { plain "Upcoming Payouts" }
-            span(class: "text-[12px] text-gray-500 flex-shrink-0") do
-              plain "#{number_with_delimiter(pu[:count])} scheduled · #{format_money(pu[:total], currency: pu[:currency])} total"
-            end
-            payout_date_chip(pu[:next_date], pu[:days_until])
-          end
-        else
-          div(class: "flex-1 flex items-center gap-3 min-w-0 flex-wrap") do
-            span(class: "text-[12.5px] font-semibold text-gray-800 flex-shrink-0") { plain "Next Payout" }
-            span(class: "text-[13px] font-bold tabular-nums text-gray-900 flex-shrink-0") do
-              plain format_money(pu[:amount], currency: pu[:currency])
-            end
-            payout_date_chip(pu[:date], pu[:days_until])
-            payout_state_chip(pu[:state])
-          end
+        span(class: "flex w-3.5 h-3.5 text-gray-300 group-hover:text-gray-500 transition-colors flex-shrink-0") do
+          render UI::Icon.new(:chev_right, class: "w-full h-full")
         end
-
-        a(href: pu[:kind] == :ops ? settlements_path : payouts_path,
-          class: "flex items-center gap-1 text-[12px] font-semibold flex-shrink-0 no-underline hover:opacity-70 transition-opacity",
-          style: "color:#{BRAND}") do
-          plain pu[:kind] == :ops ? "View all" : "View payouts"
-          span(class: "flex w-[11px] h-[11px]") { render UI::Icon.new(:arrow_right, class: "w-full h-full") }
-        end
-      end
-    end
-
-    def payout_date_chip(date, days_until)
-      days_label = case days_until
-      when 0 then "today"
-      when 1 then "tomorrow"
-      else        "in #{days_until} days"
-      end
-
-      div(class: "flex items-center gap-1.5 px-2.5 py-1 bg-gray-50 rounded-lg border border-gray-100 flex-shrink-0") do
-        span(class: "text-[12px] font-medium text-gray-700") { plain date.strftime("%a %-d %b") }
-        span(class: "text-[11px] text-gray-400") { plain "· #{days_label}" }
       end
     end
 
@@ -562,52 +507,89 @@ module Dashboard
     end
 
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    # VOLUME CHART — full width, large, period-toggleable
+    # API KEYS DASHBOARD WIDGET
+    # Shown in the right column (below the payout card) only for merchants in
+    # test/simulation mode. When a merchant has no payment volume yet, the KPIs
+    # are all zero — this widget gives them immediate access to their integration
+    # keys without navigating to Developers → API Keys. Once they go live and
+    # have real volume, this widget is hidden (live mode shows the payout card
+    # full-height instead).
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-    def chart_card
-      div(class: "bg-white border border-gray-100 rounded-2xl mb-5") do
+    def show_dashboard_api_keys_widget?
+      !@is_ops && Current.mode != "live" && @dashboard_api_keys.any?
+    end
+
+    def api_keys_dashboard_widget
+      pub = @dashboard_api_keys.find { |k| k.kind == "publishable" }
+      sec = @dashboard_api_keys.find { |k| k.kind != "publishable" }
+
+      div(class: "bg-white border border-gray-100 rounded-2xl p-5") do
         # Header
-        div(class: "flex items-center justify-between px-6 pt-5 pb-0") do
-          div do
-            p(class: TYPE_TITLE) { plain "Transaction Volume" }
-            p(class: "#{TYPE_CAPTION} mt-1") { plain "Daily volume (gross) · GHS" }
+        div(class: "flex items-center justify-between gap-2 mb-4") do
+          div(class: "flex items-center gap-2") do
+            span(class: "flex w-[14px] h-[14px] text-gray-400 flex-shrink-0") do
+              render UI::Icon.new(:key, class: "w-full h-full")
+            end
+            p(class: "text-[13px] font-medium text-gray-500") { plain "API keys" }
           end
-          div(class: "flex items-center gap-1 p-1 bg-gray-50 rounded-xl",
-              data: { controller: "period-toggle" }) do
-            period_btn("7D",  "7d",  false)
-            period_btn("30D", "30d", true)
-            period_btn("3M",  "90d", false)
+          a(href: developers_path(tab: "api_keys"),
+            class: "text-[11.5px] font-medium no-underline flex items-center gap-1 flex-shrink-0 hover:opacity-75 transition-opacity",
+            style: "color:#{BRAND}") do
+            plain "Manage"
+            span(class: "flex w-3 h-3") { render UI::Icon.new(:chev_right, class: "w-full h-full") }
           end
         end
 
-        # Charts
-        div(class: "px-6 pt-4 pb-5") do
-          chart_wrap("7d",  false) { render UI::Chart::Line.new(labels: @chart_dates.last(7),  data: @chart_values.last(7),  dataset_label: "Volume", area: true, height: 300) }
-          chart_wrap("30d", true)  { render UI::Chart::Line.new(labels: @chart_dates.last(30), data: @chart_values.last(30), dataset_label: "Volume", area: true, height: 300) }
-          chart_wrap("90d", false) { render UI::Chart::Line.new(labels: @chart_dates,          data: @chart_values,          dataset_label: "Volume", area: true, height: 300) }
+        # Publishable key row — full key is always readable (ypk_ keys are 24 chars total)
+        if pub
+          dashboard_key_row(
+            label:     "Publishable",
+            prefix:    pub.key_prefix,
+            hint:      "Safe for browser & mobile",
+            color_cls: "text-indigo-400",
+            full_key:  true
+          )
+        end
+
+        # Secret key row
+        if sec
+          div(class: "mt-3 #{pub ? 'pt-3 border-t border-gray-100' : ''}") do
+            dashboard_key_row(
+              label:    "Secret",
+              prefix:   sec.key_prefix,
+              hint:     "Server-side only",
+              color_cls: "text-amber-400"
+            )
+          end
         end
       end
     end
 
-    def chart_wrap(period, visible, &)
-      div(data: { period_chart: period }, style: visible ? "" : "display:none", &)
-    end
-
-    def period_btn(label, period, active)
-      cls = active \
-        ? "text-[11.5px] font-semibold px-3 py-1.5 rounded-lg text-white bg-[#3D47F5] cursor-pointer border-0" \
-        : "text-[11.5px] font-medium px-3 py-1.5 rounded-lg text-gray-500 hover:text-gray-700 cursor-pointer border-0 bg-transparent"
-      button(type: "button", class: cls,
-             data: { period_btn: period, action: "click->period-toggle#switch" }) { plain label }
+    def dashboard_key_row(label:, prefix:, hint:, color_cls:, full_key: false)
+      p(class: "text-[10.5px] font-semibold text-gray-400 uppercase tracking-wide mb-1.5") { plain label }
+      div(class: "flex items-center gap-2 bg-gray-50 rounded-lg px-3 py-2") do
+        code(class: "flex-1 min-w-0 text-[11.5px] font-mono text-gray-700 truncate") do
+          plain(full_key ? prefix : "#{prefix}...")
+        end
+        button(type: "button",
+               class: "flex items-center gap-[3px] px-[5px] h-[22px] rounded-md text-gray-400 " \
+                      "hover:text-gray-700 hover:bg-white transition-colors border-0 bg-transparent cursor-pointer flex-shrink-0",
+               data: { controller: "clipboard", clipboard_text_value: prefix,
+                       action: "click->clipboard#copy" }) do
+          span(class: "flex w-[11px] h-[11px] flex-shrink-0") { render UI::Icon.new(:copy, class: "w-full h-full") }
+          span(class: "text-[10px] font-medium text-green-600", data: { clipboard_target: "label" }) { }
+        end
+      end
+      p(class: "#{TYPE_CAPTION} mt-1 px-0.5") { plain hint }
     end
 
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    # BREAKDOWN ROW — 3 columns, each a card
+    # ROW 3: BREAKDOWN ROW — 3 equal cards (Calm, clean typography)
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     def breakdown_row
-      div(class: "grid gap-4 #{ @active_merchant_count ? 'grid-cols-3' : 'grid-cols-3' }") do
+      div(class: "grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch") do
         provider_split_card
         method_split_card
         if @active_merchant_count
@@ -621,26 +603,28 @@ module Dashboard
     # ── Provider split ────────────────────────────────────────────────────────
 
     def provider_split_card
-      div(class: "bg-white border border-gray-100 rounded-2xl px-5 pt-5 pb-5") do
-        card_header("Provider Split", "Volume share by rail (MTD)")
+      div(class: "bg-white border border-gray-100 rounded-2xl p-5 flex flex-col justify-between") do
+        div do
+          card_header("Provider Split", "Volume share by rail (MTD)")
 
-        if @provider_data.empty?
-          empty_state("No transaction data yet")
-        else
-          total = @provider_data.sum { |p| p[:amount] }
-          render UI::Chart::Pie.new(
-            labels:          @provider_data.map { |p| p[:name] },
-            data:            @provider_data.map { |p| p[:amount] / 100.0 },
-            colors:          @provider_data.map { |p| p[:color] },
-            center_label:    format_money(total),
-            center_sublabel: "total volume",
-            height:          170
-          )
-          div(class: "mt-4 flex flex-col gap-[2px]") do
-            @provider_data.each { |p| legend_row(p) }
-          end
-          if @is_ops
-            p(class: "text-[10.5px] text-gray-400 mt-3 text-right") { plain "Click a rail to see merchant breakdown" }
+          if @provider_data.empty?
+            empty_state("No transaction data yet")
+          else
+            total = @provider_data.sum { |p| p[:amount] }
+            render UI::Chart::Pie.new(
+              labels:          @provider_data.map { |p| p[:name] },
+              data:            @provider_data.map { |p| p[:amount] / 100.0 },
+              colors:          @provider_data.map { |p| p[:color] },
+              center_label:    format_money(total),
+              center_sublabel: "total volume",
+              height:          170
+            )
+            div(class: "mt-4 flex flex-col divide-y divide-gray-50") do
+              @provider_data.each { |p| legend_row(p) }
+            end
+            if @is_ops
+              p(class: "text-[10.5px] text-gray-400 mt-3 text-right") { plain "Click a rail to see merchant breakdown" }
+            end
           end
         end
       end
@@ -649,14 +633,18 @@ module Dashboard
     # ── Method split ──────────────────────────────────────────────────────────
 
     def method_split_card
-      div(class: "bg-white border border-gray-100 rounded-2xl px-5 pt-5 pb-5") do
-        card_header("Payment Methods", "Breakdown by method (MTD)")
+      total_method_vol = @method_data.sum { |m| m[:amount].to_i }
 
-        if @method_data.empty?
-          empty_state("No transaction data yet")
-        else
-          div(class: "mt-2 flex flex-col gap-4") do
-            @method_data.each { |m| method_bar_row(m) }
+      div(class: "bg-white border border-gray-100 rounded-2xl p-5 flex flex-col justify-between") do
+        div do
+          card_header("Payment Methods", "Breakdown by method (MTD)")
+
+          if total_method_vol.zero?
+            empty_state("No transaction data yet")
+          else
+            div(class: "mt-2 flex flex-col gap-5") do
+              @method_data.each { |m| method_bar_row(m) }
+            end
           end
         end
       end
@@ -666,17 +654,18 @@ module Dashboard
       div do
         div(class: "flex items-center justify-between mb-1.5") do
           div(class: "flex items-center gap-2") do
-            span(class: "w-2 h-2 rounded-full", style: "background:#{item[:color]}")
+            span(class: "w-2 h-2 rounded-full flex-shrink-0", style: "background:#{item[:color]}")
             span(class: TYPE_BODY_MD) { plain item[:name] }
           end
           div(class: "flex items-center gap-3") do
-            span(class: "#{TYPE_CAPTION} font-semibold") { plain "#{item[:pct]}%" }
-            span(class: "#{TYPE_MONO} text-[12px]")      { plain format_money(item[:amount]) }
+            span(class: "#{TYPE_CAPTION} font-semibold tabular-nums") { plain "#{item[:pct]}%" }
+            span(class: "#{TYPE_MONO} text-[12px] tabular-nums")      { plain format_money(item[:amount]) }
           end
         end
         # Progress bar
-        div(class: "w-full bg-gray-100 rounded-full h-1.5") do
-          div(class: "h-1.5 rounded-full", style: "width:#{item[:pct]}%;background:#{item[:color]}")
+        div(class: "w-full bg-gray-100 rounded-full h-1.5 overflow-hidden") do
+          div(class: "h-1.5 rounded-full transition-all",
+              style: "width:#{item[:pct]}%;background:#{item[:color]}")
         end
       end
     end
@@ -685,23 +674,25 @@ module Dashboard
 
     def review_card
       items = review_items
-      div(class: "bg-white border border-gray-100 rounded-2xl px-5 pt-5 pb-5") do
-        card_header("Needs Review", "Items requiring action")
+      div(class: "bg-white border border-gray-100 rounded-2xl p-5 flex flex-col justify-between") do
+        div do
+          card_header("Needs Review", "Items requiring action")
 
-        if items.empty?
-          div(class: "mt-4 flex flex-col items-center gap-2 py-6 text-center") do
-            div(class: "w-9 h-9 rounded-xl flex items-center justify-center mb-1",
-                style: "background:#{TINT_GREEN}") do
-              span(class: "flex w-[17px] h-[17px]", style: "color:#{GREEN}") do
-                render UI::Icon.new(:check_circle, class: "w-full h-full")
+          if items.empty?
+            div(class: "mt-4 flex flex-col items-center gap-2 py-6 text-center") do
+              div(class: "w-9 h-9 rounded-xl flex items-center justify-center mb-1",
+                  style: "background:#{TINT_GREEN}") do
+                span(class: "flex w-[17px] h-[17px]", style: "color:#{GREEN}") do
+                  render UI::Icon.new(:check_circle, class: "w-full h-full")
+                end
               end
+              p(class: TYPE_BODY_MD) { plain "All clear" }
+              p(class: TYPE_CAPTION) { plain "No items need attention right now." }
             end
-            p(class: TYPE_BODY_MD) { plain "All clear" }
-            p(class: TYPE_CAPTION) { plain "No items need attention right now." }
-          end
-        else
-          div(class: "mt-4 flex flex-col divide-y divide-gray-50") do
-            items.each { |item| review_row(item) }
+          else
+            div(class: "mt-2 flex flex-col divide-y divide-gray-50") do
+              items.each { |item| review_row(item) }
+            end
           end
         end
       end
@@ -740,31 +731,33 @@ module Dashboard
     # ── Activity feed (merchant only) ─────────────────────────────────────────
 
     def activity_card
-      div(class: "bg-white border border-gray-100 rounded-2xl overflow-hidden") do
+      div(class: "bg-white border border-gray-100 rounded-2xl overflow-hidden flex flex-col justify-between") do
         raw safe(turbo_stream_from(@feed_stream_key)) if @feed_stream_key
 
-        div(class: "flex items-center justify-between px-5 pt-5 pb-0") do
-          div do
-            p(class: TYPE_TITLE) { plain "Latest Activity" }
-            p(class: "#{TYPE_CAPTION} mt-1") { plain "Your most recent transactions" }
+        div do
+          div(class: "flex items-center justify-between px-5 pt-5 pb-0") do
+            div do
+              p(class: TYPE_TITLE) { plain "Latest Activity" }
+              p(class: "#{TYPE_CAPTION} mt-[3px]") { plain "Your most recent transactions" }
+            end
+            render UI::Button.new(variant: :ghost, href: payments_path) do
+              plain "See all"
+              span(class: "flex w-[12px] h-[12px]") { render UI::Icon.new(:arrow_right, class: "w-full h-full") }
+            end
           end
-          render UI::Button.new(variant: :ghost, href: payments_path) do
-            plain "See all"
-            span(class: "flex w-[12px] h-[12px]") { render UI::Icon.new(:arrow_right, class: "w-full h-full") }
-          end
-        end
 
-        if @recent_payments.empty?
-          div(class: "flex flex-col items-center gap-2 py-10 text-center px-5",
-              id: "payment-feed-empty") do
-            p(class: TYPE_BODY_MD) { plain "No payments yet" }
-            p(class: TYPE_CAPTION) { plain "Transactions will appear here." }
+          if @recent_payments.empty?
+            div(class: "flex flex-col items-center gap-2 py-10 text-center px-5",
+                id: "payment-feed-empty") do
+              p(class: TYPE_BODY_MD) { plain "No payments yet" }
+              p(class: TYPE_CAPTION) { plain "Transactions will appear here." }
+            end
           end
-        end
 
-        div(id: "payment-feed", class: "#{'mt-3 ' unless @recent_payments.empty?}divide-y divide-gray-50",
-            data: { controller: "payment-feed", payment_feed_max_value: "6" }) do
-          @recent_payments.first(6).each { |pay| feed_row(pay) }
+          div(id: "payment-feed", class: "#{'mt-3 ' unless @recent_payments.empty?}divide-y divide-gray-50",
+              data: { controller: "payment-feed", payment_feed_max_value: "6" }) do
+            @recent_payments.first(6).each { |pay| feed_row(pay) }
+          end
         end
       end
     end
@@ -785,10 +778,10 @@ module Dashboard
     end
 
     def legend_row(item)
-      base_cls = "flex items-center justify-between"
+      base_cls = "flex items-center justify-between py-2"
       if @is_ops
         a(href:  dashboard_provider_split_path(provider_code: item[:key]),
-          class: "#{base_cls} rounded-lg px-2 py-1 -mx-2 hover:bg-gray-50 transition-colors cursor-pointer no-underline group",
+          class: "#{base_cls} rounded-lg px-2 -mx-2 hover:bg-gray-50 transition-colors cursor-pointer no-underline group",
           data:  { turbo_frame: "drawer-frame" }) do
           legend_row_inner(item, show_chevron: true)
         end
@@ -800,13 +793,13 @@ module Dashboard
     def legend_row_inner(item, show_chevron: false)
       div(class: "flex items-center gap-2 min-w-0") do
         span(class: "w-2 h-2 rounded-full flex-shrink-0", style: "background:#{item[:color]}")
-        span(class: "#{TYPE_CAPTION} truncate") { plain item[:name] }
+        span(class: "text-[12.5px] font-medium text-gray-700 truncate") { plain item[:name] }
       end
-      div(class: "flex items-center gap-2 flex-shrink-0") do
-        span(class: "text-[11.5px] font-semibold text-gray-400") { plain "#{item[:pct]}%" }
-        span(class: "#{TYPE_MONO} text-[11.5px]")                { plain format_money(item[:amount]) }
+      div(class: "flex items-center gap-3 flex-shrink-0") do
+        span(class: "text-[11.5px] font-semibold text-gray-400 tabular-nums") { plain "#{item[:pct]}%" }
+        span(class: "#{TYPE_MONO} text-[12px] tabular-nums")                  { plain format_money(item[:amount]) }
         if show_chevron
-          span(class: "w-3 h-3 text-gray-300 group-hover:text-gray-500 transition-colors ml-1 flex-shrink-0") do
+          span(class: "w-3 h-3 text-gray-300 group-hover:text-gray-500 transition-colors ml-0.5 flex-shrink-0") do
             render UI::Icon.new(:chev, class: "w-full h-full")
           end
         end
@@ -817,6 +810,38 @@ module Dashboard
       div(class: "flex items-center justify-center py-10") do
         p(class: TYPE_CAPTION) { plain message }
       end
+    end
+
+    def fx_volume_sub
+      return nil if @fx_currency == "GHS" || @fx_rate.nil?
+
+      rate       = @fx_rate[:rate].to_f
+      return nil if rate.zero?
+
+      converted  = (@net_volume.to_f / 100.0 * rate)
+      sym        = { "USD" => "$", "EUR" => "€", "GBP" => "£" }.fetch(@fx_currency, @fx_currency)
+      rate_label = sprintf("%.4f", rate).sub(/0+$/, "")
+      "≈ #{sym}#{sprintf('%.2f', converted)} · at GHS #{rate_label}/#{@fx_currency}"
+    end
+
+    def prev_volume_label
+      return nil if @prev_volume.zero?
+      "vs #{format_money(@prev_volume)} last month"
+    end
+
+    def failed_sub_label
+      return nil if @failed_count.to_i.zero?
+      "#{number_with_delimiter(@failed_count)} failed this month"
+    end
+
+    def disputes_sub_label
+      return nil if @disputes_count.to_i.zero?
+      "#{number_with_delimiter(@disputes_count)} open dispute#{'s' if @disputes_count != 1}"
+    end
+
+    def kyb_sub_label
+      return nil if @kyb_pending_count.to_i.zero?
+      "#{number_with_delimiter(@kyb_pending_count)} KYB pending review"
     end
 
     # ── Value helpers ─────────────────────────────────────────────────────────
@@ -830,16 +855,6 @@ module Dashboard
       gross_str = format_money(@volume)
       n         = @refunded_count
       "#{gross_str} gross · #{n} refund#{n == 1 ? '' : 's'}"
-    end
-
-    def rate_color
-      return SUBTLE_TEXT unless @success_rate
-      @success_rate >= 90 ? GREEN : @success_rate >= 75 ? AMBER : RED
-    end
-
-    def rate_tint
-      return TINT_GRAY unless @success_rate
-      @success_rate >= 90 ? TINT_GREEN : @success_rate >= 75 ? TINT_AMBER : TINT_RED
     end
 
     def volume_delta

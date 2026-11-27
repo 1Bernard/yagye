@@ -7,10 +7,20 @@ module Payments
   class TransactionsQuery
     # Enriches a payments relation with the merchant trading name.
     # Used by ops views; safe to skip for merchant-scoped queries.
+    MERCHANT_NAME_SQL = <<~SQL.squish.freeze
+      COALESCE(
+        NULLIF(portal_merchants.trading_name, ''),
+        NULLIF(portal_merchants.legal_name, ''),
+        (SELECT NULLIF(mm.merchant_name, '') FROM merchant_memberships mm WHERE mm.merchant_code = portal_payments.merchant_code ORDER BY mm.created_at DESC LIMIT 1),
+        (SELECT COALESCE(NULLIF(pma.trading_name, ''), NULLIF(pma.legal_name, '')) FROM portal_merchant_applications pma WHERE pma.merchant_code = portal_payments.merchant_code ORDER BY pma.last_applied_at DESC LIMIT 1),
+        portal_payments.merchant_code
+      )
+    SQL
+
     def self.with_merchant_name(relation = Payment.all)
       relation
         .joins("LEFT JOIN portal_merchants ON portal_merchants.merchant_code = portal_payments.merchant_code")
-        .select("portal_payments.*, COALESCE(NULLIF(portal_merchants.trading_name, ''), portal_payments.merchant_code) AS merchant_name")
+        .select("portal_payments.*, #{MERCHANT_NAME_SQL} AS merchant_name")
     end
 
     def initialize(relation = Payment.all)

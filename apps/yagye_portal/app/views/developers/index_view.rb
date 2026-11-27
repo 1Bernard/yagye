@@ -91,69 +91,96 @@ module Developers
     end
 
     # ── API Keys panel ────────────────────────────────────────────────────────
+    #
+    # Single unified credentials table (Stripe / Linear style) combining both
+    # Publishable (client-side) and Secret (server-side) keys so developers can
+    # scan all active credentials in one calm view without stacked tables or
+    # duplicate code blocks.
 
     def api_keys_panel
-      live = Current.mode == "live"
+      live    = Current.mode == "live"
+      sandbox = sandbox_enabled?
+      ordered = @api_keys.sort_by do |k|
+        [ k.kind == "publishable" ? 0 : 1, -(k.created_at&.to_i || 0) ]
+      end
 
       div do
         reveal_key_banner if @reveal_key
 
-        render UI::Datatable.new(records: @api_keys,
-                                 empty_message: "No API keys yet. Generate your first key to start integrating.") do |t|
+        render UI::Datatable.new(
+          records:       ordered,
+          empty_title:   "No API keys generated yet",
+          empty_message: "Generate a publishable and secret key pair to start authenticating API requests.",
+          empty_icon:    :key,
+          empty_cta:     { label: "Generate key", href: new_developers_key_path, icon: :plus, turbo_frame: "drawer-frame" }
+        ) do |t|
           t.header do
-            div(class: "flex items-center justify-between w-full") do
+            div(class: "flex items-center justify-between w-full gap-4") do
               div do
-                div(class: "flex items-center gap-2 mb-[3px]") do
-                  p(class: TYPE_TITLE) { plain "#{live ? 'Live' : 'Test'} API keys" }
-                  unless live
-                    if sandbox_enabled?
-                      span(class: "#{BADGE} #{STATUS_INFO}") { plain "PSP Sandbox" }
-                    else
-                      span(class: "#{BADGE} #{STATUS_NEUTRAL}") { plain "Simulation" }
-                    end
+                div(class: "flex items-center gap-2") do
+                  p(class: TYPE_TITLE) { plain "Standard keys" }
+                  if live
+                    span(class: "#{BADGE_XS} #{STATUS_SUCCESS}") { plain "Live" }
+                  elsif sandbox
+                    span(class: "#{BADGE_XS} #{STATUS_INFO}") { plain "PSP Sandbox" }
+                  else
+                    span(class: "#{BADGE_XS} #{STATUS_NEUTRAL}") { plain "Simulation" }
                   end
                 end
                 p(class: "#{TYPE_CAPTION} mt-0.5") do
-                  plain "Full keys are shown "
-                  span(class: "font-semibold text-gray-600") { plain "once" }
-                  plain " at creation and never again. Only the prefix is stored."
+                  plain "Publishable keys identify your account in client code. Secret keys authorise server-side API calls and are revealed once."
                 end
               end
+
               render UI::Button.new(variant: :primary, href: new_developers_key_path,
                                     data: { turbo_frame: "drawer-frame" }) do
                 render UI::Icon.new(:plus, class: ICON_SM)
-                plain "Generate Key"
+                plain "Generate key"
               end
             end
           end
 
           t.column("Name") do |k|
+            is_pub = k.kind == "publishable"
+            default_label = is_pub ? "Publishable key" : "Secret key"
+            role_caption  = is_pub ? "Publishable · Client-side" : "Secret · Server-side only"
+
             div do
-              span(class: TYPE_BODY_MD) { plain(k.label.presence || k.kind.capitalize) }
-              span(class: "ml-1.5 text-[10px] font-semibold px-[5px] py-[1px] rounded-full " \
-                         "#{k.kind == 'secret' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-500'}") do
-                plain k.kind == "secret" ? "secret" : "public"
-              end
+              p(class: TYPE_BODY_MD) { plain(k.label.presence || default_label) }
+              p(class: "text-[11px] text-gray-400 mt-0.5") { plain role_caption }
             end
           end
-          t.column("Key") do |k|
-            div(class: "flex items-center gap-2") do
-              code(class: TYPE_MONO) { plain "#{k.key_prefix}..." }
+
+          t.column("Token") do |k|
+            is_pub  = k.kind == "publishable"
+            prefix  = k.key_prefix.to_s
+            display = is_pub ? prefix : "#{prefix}••••••••"
+
+            div(class: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-50 border border-gray-200/80") do
+              code(class: "#{TYPE_MONO} text-[12px]") { plain display }
               button(type: "button",
-                     title: "Copy prefix — useful for grepping API logs",
-                     class: "flex items-center gap-[3px] px-[5px] h-[22px] rounded-md text-gray-400 " \
-                            "hover:text-gray-700 hover:bg-gray-100 transition-colors border-0 bg-transparent cursor-pointer",
-                     data: { controller: "clipboard", clipboard_text_value: k.key_prefix,
+                     title: is_pub ? "Copy publishable key" : "Copy key prefix",
+                     class: "flex items-center gap-[3px] px-1 h-5 rounded text-gray-400 " \
+                            "hover:text-gray-700 hover:bg-gray-200/60 transition-colors border-0 bg-transparent cursor-pointer",
+                     data: { controller: "clipboard", clipboard_text_value: prefix,
                              action: "click->clipboard#copy" }) do
                 span(class: "flex w-[11px] h-[11px] flex-shrink-0") { render UI::Icon.new(:copy, class: "w-full h-full") }
-                span(class: "text-[10px] font-medium text-green-600",
-                     data: { clipboard_target: "label" }) { }
+                span(class: "text-[10px] font-medium text-green-600", data: { clipboard_target: "label" }) { }
               end
             end
           end
-          t.column("Created")    { |k| span(class: TYPE_CAPTION) { plain fmt_date(k.created_at) } }
-          t.column("Last used")  { |k| span(class: TYPE_CAPTION) { plain(k.last_used_at ? fmt_date(k.last_used_at) : "Never") } }
-          t.column("Status")     { |k| render UI::StatusBadge.new(status: k.active ? "active" : "revoked") }
+
+          t.column("Last used") do |k|
+            span(class: TYPE_CAPTION) { plain(k.last_used_at ? fmt_date(k.last_used_at) : "Never") }
+          end
+
+          t.column("Created") do |k|
+            span(class: TYPE_CAPTION) { plain fmt_date(k.created_at) }
+          end
+
+          t.column("Status") do |k|
+            render UI::StatusBadge.new(status: k.active ? "active" : "revoked")
+          end
 
           t.actions do |k|
             if k.active?
@@ -161,115 +188,25 @@ module Developers
                 class: DROPDOWN_ITEM_DANGER,
                 data: { turbo_frame: "modal-frame" }) do
                 render UI::Icon.new(:x, class: ICON_SM)
-                plain "Revoke"
+                plain "Revoke key"
               end
             end
           end
-        end
 
-        div(class: "mt-3 flex items-start gap-2 px-1") do
-          span(class: "flex w-[13px] h-[13px] text-amber-500 flex-shrink-0 mt-[1px]") do
-            render UI::Icon.new(:info_circle, class: "w-full h-full")
-          end
-          p(class: "text-[11.5px] text-gray-500 leading-[1.5]") do
-            plain "The table shows only the key prefix — the full key is only visible immediately after creation. "
-            plain "If you didn't copy it, revoke the key using the ⋯ menu and generate a new one."
-          end
-        end
-
-        quick_start_card(live) unless @api_keys.empty?
-      end
-    end
-
-    def quick_start_card(live)
-      env_prefix  = live ? "ysk_live" : "ysk_test"
-      first_key   = @api_keys.select { |k| k.active? && k.kind == "secret" }.first ||
-                    @api_keys.select(&:active?).first
-      display_key = first_key ? "#{first_key.key_prefix}..." : "#{env_prefix}_YOUR_SECRET_KEY"
-
-      snippet = <<~CURL.strip
-        curl -X POST https://api.yagye.com/v1/checkout-sessions \\
-          -H "Authorization: Bearer #{display_key}" \\
-          -H "Content-Type: application/json" \\
-          -d '{
-            "currency": "GHS",
-            "subtotal_amount": 10000,
-            "total_amount": 10000,
-            "description": "Order #123",
-            "success_url": "https://yourstore.com/success?session_id={CHECKOUT_SESSION_ID}",
-            "cancel_url": "https://yourstore.com/cart"
-          }'
-      CURL
-
-      div(class: "mt-5 #{SURFACE_CARD} overflow-hidden") do
-        div(class: "flex items-center justify-between px-6 py-5 border-b border-gray-100") do
-          div do
-            p(class: TYPE_TITLE) { plain "Quick start" }
-            p(class: "#{TYPE_CAPTION} mt-[3px]") do
-              plain "Create a checkout session and redirect your customer. "
-              span(class: "text-amber-600 font-medium") { plain "Replace the key before going live." } unless first_key
+          t.footer do
+            tr(class: "bg-gray-50/60 border-t border-gray-100") do
+              td(colspan: 6, class: "px-5 py-3") do
+                div(class: "flex items-center justify-between gap-4 flex-wrap") do
+                  p(class: "text-[11.5px] text-gray-500") do
+                    plain "Lost a secret key? Revoke it via the row menu and generate a replacement."
+                  end
+                  a(href: developers_path(tab: "quickstart"),
+                    class: "text-[11.5px] font-semibold text-[#3D47F5] hover:underline no-underline") do
+                    plain "View Quickstart guide →"
+                  end
+                end
+              end
             end
-          end
-          button(type: "button",
-                 class: "flex items-center gap-[6px] text-[12px] font-medium text-gray-500 " \
-                        "hover:text-gray-800 transition-colors border border-gray-200 rounded-lg " \
-                        "px-[10px] py-[5px] bg-white cursor-pointer",
-                 data: { controller: "clipboard", clipboard_text_value: snippet,
-                         action: "click->clipboard#copy" }) do
-            render UI::Icon.new(:copy, class: "w-[12px] h-[12px]")
-            span(data: { clipboard_target: "label" }) { plain "Copy snippet" }
-          end
-        end
-        div(class: "bg-[#0d1117] rounded-b-2xl px-6 py-5 overflow-x-auto") do
-          pre(class: "text-[12.5px] leading-[1.7] font-mono m-0 whitespace-pre text-[#c9d1d9]") do
-            span(class: "text-[#79c0ff]") { plain "curl" }
-            span(class: "text-[#ff7b72]") { plain " -X POST" }
-            plain " "
-            span(class: "text-[#a5d6ff]") { plain "https://api.yagye.com/v1/checkout-sessions" }
-            plain " \\\n"
-            span(class: "text-[#ff7b72]") { plain "  -H" }
-            plain " \""
-            span(class: "text-[#ffa657]") { plain "Authorization" }
-            plain ": Bearer "
-            span(class: first_key ? "text-[#7ee787]" : "text-[#f2cc60]") { plain display_key }
-            plain "\" \\\n"
-            span(class: "text-[#ff7b72]") { plain "  -H" }
-            plain " \""
-            span(class: "text-[#ffa657]") { plain "Content-Type" }
-            plain ": application/json\" \\\n"
-            span(class: "text-[#ff7b72]") { plain "  -d" }
-            plain " '{\n"
-            plain "    \""
-            span(class: "text-[#79c0ff]") { plain "currency" }
-            plain "\": \""
-            span(class: "text-[#a5d6ff]") { plain "GHS" }
-            plain "\",\n"
-            plain "    \""
-            span(class: "text-[#79c0ff]") { plain "subtotal_amount" }
-            plain "\": "
-            span(class: "text-[#a5d6ff]") { plain "10000" }
-            plain ",\n"
-            plain "    \""
-            span(class: "text-[#79c0ff]") { plain "total_amount" }
-            plain "\": "
-            span(class: "text-[#a5d6ff]") { plain "10000" }
-            plain ",\n"
-            plain "    \""
-            span(class: "text-[#79c0ff]") { plain "description" }
-            plain "\": \""
-            span(class: "text-[#a5d6ff]") { plain "Order #123" }
-            plain "\",\n"
-            plain "    \""
-            span(class: "text-[#79c0ff]") { plain "success_url" }
-            plain "\": \""
-            span(class: "text-[#a5d6ff]") { plain "https://yourstore.com/success?session_id={CHECKOUT_SESSION_ID}" }
-            plain "\",\n"
-            plain "    \""
-            span(class: "text-[#79c0ff]") { plain "cancel_url" }
-            plain "\": \""
-            span(class: "text-[#a5d6ff]") { plain "https://yourstore.com/cart" }
-            plain "\"\n"
-            plain "  }'"
           end
         end
       end
@@ -1135,6 +1072,7 @@ module Developers
     end
 
     def reveal_key_banner
+      is_publishable = @reveal_key.to_s.start_with?("ypk_")
       div(class: "mb-5 bg-emerald-50 border border-emerald-200 rounded-2xl overflow-hidden") do
         div(class: "flex items-start justify-between gap-3 px-6 py-4 border-b border-emerald-100") do
           div(class: "flex items-start gap-3") do
@@ -1144,7 +1082,11 @@ module Developers
             div do
               p(class: "text-[13px] font-semibold text-emerald-900") { plain "API key created — copy it now" }
               p(class: "#{TYPE_CAPTION} text-emerald-700 mt-[2px]") do
-                plain "This is the only time your full key is shown. Once you leave or refresh this page, it cannot be recovered."
+                if is_publishable
+                  plain "This publishable key is always readable — it's safe to embed in browser and mobile code. It will be visible in the Publishable key card below."
+                else
+                  plain "This is the only time your secret key is shown. Once you leave or refresh this page, it cannot be recovered."
+                end
               end
             end
           end
@@ -1214,8 +1156,8 @@ module Developers
           div do
             p(class: "text-[12.5px] font-semibold text-gray-800 leading-snug") { plain "Yagye Simulation" }
             p(class: "text-[11.5px] text-gray-500 mt-[2px] leading-[1.5]") do
-              plain "All transactions are handled by Yagye's internal simulator — no external network calls, " \
-                    "instant synthetic responses."
+              plain "Mobile Money transactions are handled by Yagye's internal simulator — instant synthetic " \
+                    "responses, no external network calls. Card payment testing requires Yagye Sandbox (see below)."
             end
           end
         end
@@ -1239,8 +1181,8 @@ module Developers
             render UI::Icon.new(:lock, class: "w-full h-full")
           end
           p(class: "text-[11.5px] text-amber-700 leading-[1.5]") do
-            plain "PSP Sandbox access (real MTN MoMo, Paystack & Flutterwave test environments) is enabled by the Yagye team " \
-                  "once your KYB application is submitted."
+            plain "Card payment testing is available in Yagye Sandbox, which connects to real payment networks. " \
+                  "Sandbox access is enabled by the Yagye team once your KYB application is submitted."
           end
         end
       end
@@ -1517,6 +1459,8 @@ module Developers
             bg    = d.response_status.between?(200, 299) ? "#f0fdf4" : "#fef2f2"
             span(class: "text-[11.5px] font-semibold px-2 py-[2px] rounded-full font-mono",
                  style: "color:#{color};background:#{bg}") { plain d.response_status.to_s }
+          elsif (err_label = d.transport_error_summary)
+            span(class: "text-[11px] font-medium px-2 py-[2px] rounded-full text-red-600 bg-red-50") { plain err_label }
           else
             span(class: TYPE_CAPTION) { plain "—" }
           end

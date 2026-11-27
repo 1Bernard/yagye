@@ -63,7 +63,14 @@ module Risk
         can_dispose   = @can_dispose
         score_color   = SCORE_COLOR
 
-        render UI::Datatable.new(records: @records, empty_message: "No flagged payments in this queue.") do |t|
+        load_more_url = @has_more && @next_cursor ? risk_flagged_payments_path(tab: @tab, after: @next_cursor) : nil
+
+        render UI::Datatable.new(
+          records:       @records,
+          has_more:      @has_more,
+          load_more_url: load_more_url,
+          empty_message: "No flagged payments in this queue."
+        ) do |t|
           t.column("Payment ID") do |r|
             a(href: risk_flagged_payment_path(r["id"]),
               class: "#{TYPE_MONO} text-brand hover:underline") do
@@ -121,15 +128,6 @@ module Risk
           end
         end
 
-        if @has_more && @next_cursor
-          div(class: "mt-4 flex justify-center") do
-            a(href: risk_flagged_payments_path(tab: @tab, after: @next_cursor),
-              class: "px-4 py-2 text-[12.5px] font-medium text-brand border border-brand/30 " \
-                     "rounded-xl hover:bg-brand/5 transition-colors") do
-              plain "Load more"
-            end
-          end
-        end
       end
     end
   end

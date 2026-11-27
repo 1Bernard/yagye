@@ -10,7 +10,8 @@ class User < ApplicationRecord
          :validatable,
          :trackable,
          :lockable,
-         :timeoutable
+         :timeoutable,
+         :omniauthable, omniauth_providers: [:google_oauth2]
 
   encrypts :otp_secret
   encrypts :otp_recovery_codes
@@ -149,6 +150,20 @@ class User < ApplicationRecord
   end
 
   # ── Staff invitation token (mirrors MerchantMembership pattern) ───────────
+
+  def self.from_google_omniauth(auth)
+    find_or_initialize_by(email: auth.info.email).tap do |user|
+      user.first_name  ||= auth.info.first_name.presence || auth.info.name.to_s.split.first
+      user.last_name   ||= auth.info.last_name.presence  || auth.info.name.to_s.split.last
+      user.uid           = auth.uid
+      user.provider      = auth.provider
+      if user.new_record?
+        user.password = Devise.friendly_token[0, 20]
+        user.kind     = "merchant_user"
+      end
+      user.save
+    end
+  end
 
   def self.generate_invitation_token!
     raw    = SecureRandom.urlsafe_base64(32)

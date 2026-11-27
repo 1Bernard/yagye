@@ -40,6 +40,16 @@ module Risk
         [ 0.0, GREEN, TINT_GREEN ]
       ].freeze
 
+      # [ min_score, label, recommended_action, BADGE class ]
+      RISK_BAND = [
+        [ 0.90, "Critical", "Auto-hold · escalate immediately",     "bg-red-50 text-red-600"    ],
+        [ 0.70, "High",     "Hold for manual review",               "bg-red-50 text-red-600"    ],
+        [ 0.40, "Moderate", "Monitor · review if pattern persists", "bg-amber-50 text-amber-700" ],
+        [ 0.00, "Low",      "Likely safe · no action needed",       "bg-green-50 text-green-700" ]
+      ].freeze
+
+      REVIEW_THRESHOLD = 0.70
+
       def initialize(payment: {}, labels: [], customer: nil, history: [], signals: {}, can_dispose: false)
         @payment     = payment
         @labels      = labels
@@ -59,7 +69,7 @@ module Risk
           ]
         ) do
           render UI::PageHeader.new(
-            title:    @payment["public_id"] || "Risk Case",
+            title:    format_money(@payment["amount"].to_i, currency: @payment["currency"] || "GHS"),
             subtitle: "Flagged payment review"
           )
 
@@ -81,9 +91,11 @@ module Risk
         pct      = score ? (score.to_f * 100).round : 0
         decision = @payment["risk_decision"]
         fg, bg   = score_fg_bg(score)
+        band     = risk_band_for(score)
+        why      = flagged_summary
 
         div(class: "#{SURFACE_CARD} px-8 py-7 mb-6") do
-          div(class: "flex items-start justify-between mb-5") do
+          div(class: "flex items-start justify-between mb-6") do
             div do
               p(class: "#{TYPE_CAPTION} mb-1") { plain "Transaction amount" }
               p(class: "#{TYPE_AMOUNT} text-gray-900") do
@@ -93,15 +105,50 @@ module Risk
             decision_chip(decision)
           end
 
-          div(class: "flex items-center gap-3 mb-5") do
-            div(class: "flex-1 h-2 rounded-full overflow-hidden",
-                style: "background:#{TINT_GRAY}") do
-              div(class: "h-full rounded-full",
-                  style: "width:#{pct}%;background:#{fg};transition:width 0.5s ease")
+          # ── Risk score widget ──────────────────────────────────────────────────
+          div(class: "flex items-start gap-5 p-4 rounded-xl mb-5",
+              style: "background:#{bg}") do
+            div(class: "flex-1 min-w-0") do
+              # Label + raw score on one line
+              div(class: "flex items-center gap-2.5 mb-2.5") do
+                span(class: "#{BADGE_XS} #{band[3]}") { plain "#{band[1].upcase} RISK" }
+                span(class: "#{TYPE_MONO} text-[14px]", style: "color:#{fg}") do
+                  plain score ? "#{"%.2f" % score.to_f} / 1.00" : "—"
+                end
+              end
+              # Gauge bar
+              div(class: "h-2.5 rounded-full overflow-hidden mb-2",
+                  style: "background:#{TINT_GRAY}") do
+                div(class: "h-full rounded-full",
+                    style: "width:#{pct}%;background:#{fg};transition:width 0.5s ease")
+              end
+              # Threshold annotation
+              p(class: "text-[11.5px] font-medium leading-snug", style: "color:#{fg}") do
+                if score && score.to_f >= REVIEW_THRESHOLD
+                  plain "Above review threshold (≥ #{REVIEW_THRESHOLD})"
+                elsif score
+                  plain "Below review threshold (#{REVIEW_THRESHOLD})"
+                end
+              end
             end
-            span(class: "#{TYPE_MONO} text-[12.5px] tabular-nums flex-shrink-0",
-                 style: "color:#{fg}") { plain score ? "%.2f" % score.to_f : "—" }
-            span(class: TYPE_CAPTION) { plain "risk score" }
+
+            # Recommended action column
+            div(class: "flex-shrink-0 text-right pl-4 border-l",
+                style: "border-color:#{BORDER}") do
+              p(class: "#{TYPE_MICRO} mb-1") { plain "Recommended action" }
+              p(class: "text-[12.5px] font-semibold leading-snug", style: "color:#{fg}") do
+                plain band[2]
+              end
+            end
+          end
+
+          # ── Why flagged one-liner ──────────────────────────────────────────────
+          if why.present?
+            div(class: "flex items-start gap-2 mb-5 px-1") do
+              span(class: "text-[13px] leading-none flex-shrink-0 mt-[1px]",
+                   style: "color:#{AMBER}") { plain "⚠" }
+              p(class: TYPE_CAPTION) { plain why }
+            end
           end
 
           div(class: "grid grid-cols-3 gap-[1px] rounded-xl overflow-hidden",
@@ -402,6 +449,27 @@ module Risk
           span(class: "text-[12.5px] font-medium text-right",
                style: "color:#{val_color}") { plain value }
         end
+      end
+
+      def risk_band_for(score)
+        return RISK_BAND.last unless score
+        RISK_BAND.find { |threshold, *_| score.to_f >= threshold } || RISK_BAND.last
+      end
+
+      def flagged_summary
+        return "" unless @signals.is_a?(Hash) && @signals.any?
+
+        parts = []
+        parts << "New customer — first transaction" if @signals["new_customer"]
+        parts << "Unusual payment method for this customer" if @signals["unusual_method"]
+        if (ratio = @signals["amount_vs_avg"]) && ratio.to_f >= 2.0
+          avg = @signals["avg_amount_30d"].to_i
+          parts << "Amount #{ratio}× above 30-day average (#{format_money(avg, currency: @payment["currency"] || "GHS")})"
+        end
+        if (count = @signals["tx_count_7d"].to_i) >= 5
+          parts << "#{count} transactions in past 7 days"
+        end
+        parts.join(" · ")
       end
 
       def score_fg_bg(score)

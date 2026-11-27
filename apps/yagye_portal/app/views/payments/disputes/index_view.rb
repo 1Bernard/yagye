@@ -30,6 +30,10 @@ module Payments
         title:      "Disputes",
         breadcrumbs: [ { label: "Disputes" } ]
       ) do
+        render UI::PageHeader.new(
+          title:    "Disputes",
+          subtitle: "Chargebacks and disputes raised against your transactions."
+        )
         stat_band
         tab_bar
         disputes_table
@@ -40,10 +44,10 @@ module Payments
 
     def stat_band
       render UI::Grid.new(columns: 4) do
-        stat_cell("Open Disputes", @stats[:open].to_s,         icon: :flag,         color: AMBER, tint: TINT_AMBER)
-        stat_cell("Won",           @stats[:won].to_s,          icon: :check_circle, color: GREEN, tint: TINT_GREEN)
-        stat_cell("Lost",          @stats[:lost].to_s,         icon: :alert_circle, color: RED,   tint: TINT_RED)
-        stat_cell("SLA Breached",  @stats[:sla_breached].to_s, icon: :clock,        color: RED,   tint: TINT_RED)
+        stat_cell("Open Disputes", @stats[:open].to_s,         sub: "Awaiting merchant response")
+        stat_cell("Won",           @stats[:won].to_s,          sub: "Resolved in your favour")
+        stat_cell("Lost",          @stats[:lost].to_s,         sub: "Deducted from settlement")
+        stat_cell("SLA Breached",  @stats[:sla_breached].to_s, sub: @stats[:sla_breached].to_i.zero? ? "All within SLA deadline" : "Past network response window")
       end
     end
 

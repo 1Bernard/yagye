@@ -46,6 +46,12 @@ class Rack::Attack
     req.ip if req.path.start_with?("/api/")
   end
 
+  # AI chat: 60 messages per hour per IP.
+  # Per-user limits are enforced in the controller where the session is available.
+  throttle("ai_chat/ip", limit: 60, period: 1.hour) do |req|
+    req.ip if req.path.start_with?("/ai/") && req.post?
+  end
+
   # ── Blocklist ───────────────────────────────────────────────────────────────
   # Allow2Ban moved to P22 — Rack::Attack.cache requires Redis (P17).
 

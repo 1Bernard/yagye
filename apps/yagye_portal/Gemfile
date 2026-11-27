@@ -24,6 +24,8 @@ gem "tailwindcss-rails"
 # Auth
 gem "devise"
 gem "devise-two-factor"
+gem "omniauth-google-oauth2", "~> 1.1"
+gem "omniauth-rails_csrf_protection", "~> 1.0"
 gem "rqrcode"
 gem "webauthn"
 gem "ruby-saml", "~> 1.17"

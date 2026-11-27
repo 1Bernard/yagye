@@ -44,10 +44,10 @@ module Compliance
 
     def stat_band
       render UI::Grid.new(columns: 4) do
-        stat_cell("Pending Review", @stats[:pending].to_s,      icon: :clock,        color: AMBER,  tint: TINT_AMBER)
-        stat_cell("In Review",      @stats[:in_review].to_s,    icon: :eye,          color: PURPLE, tint: TINT_PURPLE)
-        stat_cell("Approved (30d)", @stats[:approved_30d].to_s, icon: :check_circle, color: GREEN,  tint: TINT_GREEN)
-        stat_cell("Rejected (30d)", @stats[:rejected_30d].to_s, icon: :alert_circle, color: RED,    tint: TINT_RED)
+        stat_cell("Pending Review", @stats[:pending].to_s,      sub: "Awaiting initial compliance check")
+        stat_cell("In Review",      @stats[:in_review].to_s,    sub: "Currently assigned to analyst")
+        stat_cell("Approved (30d)", @stats[:approved_30d].to_s, sub: "Cleared for live processing")
+        stat_cell("Rejected (30d)", @stats[:rejected_30d].to_s, sub: "Declined in the last 30 days")
       end
     end
 

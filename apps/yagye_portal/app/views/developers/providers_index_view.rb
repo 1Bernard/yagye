@@ -10,9 +10,10 @@ module Developers
       "bank_transfer" => "Bank"
     }.freeze
 
-    def initialize(connections:, psps:)
+    def initialize(connections:, psps:, kyb_locked: false)
       @connections = connections
       @psps        = psps
+      @kyb_locked  = kyb_locked
     end
 
     def view_template
@@ -25,16 +26,22 @@ module Developers
           title:    "PSP Providers",
           subtitle: "Connect external payment providers for intelligent routing and failover."
         ) do
-          render UI::Button.new(variant: :primary,
-                                href: new_developers_provider_path,
-                                data: { turbo_frame: "drawer-frame" }) do
-            render UI::Icon.new(:plus, class: ICON_SM)
-            plain "Add PSP"
+          unless @kyb_locked
+            render UI::Button.new(variant: :primary,
+                                  href: new_developers_provider_path,
+                                  data: { turbo_frame: "drawer-frame" }) do
+              render UI::Icon.new(:plus, class: ICON_SM)
+              plain "Add PSP"
+            end
           end
         end
 
-        stat_band
-        connections_table
+        if @kyb_locked
+          render Shared::KybFeatureGate.new(feature: :psp_providers)
+        else
+          stat_band
+          connections_table
+        end
       end
     end
 
@@ -47,10 +54,10 @@ module Developers
       live_cnt = @connections.count { |c| c["mode"] == "live" && c["status"] == "active" }
 
       render UI::Grid.new(columns: 4) do
-        stat_cell("Connected",   total.to_s,    icon: :layers,       color: BRAND, tint: TINT_BRAND)
-        stat_cell("Active",      active.to_s,   icon: :check_circle, color: GREEN, tint: TINT_GREEN)
-        stat_cell("Modes",       modes.to_s,    icon: :globe,        color: AMBER, tint: TINT_AMBER)
-        stat_cell("Live active", live_cnt.to_s, icon: :bank,         color: GREEN, tint: TINT_GREEN)
+        stat_cell("Connected",   total.to_s,    sub: "Configured PSP credentials")
+        stat_cell("Active",      active.to_s,   sub: "Enabled for transaction routing")
+        stat_cell("Modes",       modes.to_s,    sub: "Environments configured")
+        stat_cell("Live active", live_cnt.to_s, sub: "Production rails ready")
       end
     end
 

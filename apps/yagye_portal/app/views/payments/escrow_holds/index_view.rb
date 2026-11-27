@@ -42,10 +42,10 @@ module Payments
       def stat_band
         all    = @holds
         render UI::Grid.new(columns: 4) do
-          stat_cell("Held",     all.count { |h| h["state"] == "held"     }.to_s, icon: :lock,         color: AMBER, tint: TINT_AMBER)
-          stat_cell("Disputed", all.count { |h| h["state"] == "disputed" }.to_s, icon: :flag,         color: RED,   tint: TINT_RED)
-          stat_cell("Released", all.count { |h| h["state"] == "released" }.to_s, icon: :check_circle, color: GREEN, tint: TINT_GREEN)
-          stat_cell("Refunded", all.count { |h| h["state"] == "refunded" }.to_s, icon: :refresh,      color: SLATE, tint: TINT_NEUTRAL)
+          stat_cell("Held",     all.count { |h| h["state"] == "held"     }.to_s, sub: "Active escrow funds held")
+          stat_cell("Disputed", all.count { |h| h["state"] == "disputed" }.to_s, sub: "Frozen due to buyer dispute")
+          stat_cell("Released", all.count { |h| h["state"] == "released" }.to_s, sub: "Settled to merchant balance")
+          stat_cell("Refunded", all.count { |h| h["state"] == "refunded" }.to_s, sub: "Returned to customer")
         end
       end
 

@@ -10,26 +10,30 @@ module Analytics
       "flutterwave" => "Flutterwave"
     ).freeze
 
-    def initialize(rows:, from:, to:, currency:)
-      @rows     = rows
-      @from     = from
-      @to       = to
-      @currency = currency
+    FALLBACK_CHART_COLORS = %w[#3D47F5 #8b5cf6 #06b6d4 #d97706 #ec4899 #10b981 #f97316].freeze
+
+    def initialize(rows:, from:, to:, currency:, query: nil, has_custom_range: false)
+      @rows             = rows
+      @from             = from
+      @to               = to
+      @currency         = currency
+      @query            = query
+      @has_custom_range = has_custom_range
     end
 
     def view_template
       render Layout::Shell.new(
-        active_nav:  :analytics_provider_performance,
-        title:       "Channel Performance",
-        breadcrumbs: [ { label: "Analytics" }, { label: "Channel Performance" } ]
+        active_nav:  :analytics,
+        title:       "Analytics",
+        breadcrumbs: [ { label: "Analytics", href: analytics_fee_statement_path }, { label: "Channel Performance" } ]
       ) do
         render UI::PageHeader.new(
-          title:    "Channel Performance",
-          subtitle: "Success rates, volume, and avg latency across all payment channels."
+          title:    "Analytics",
+          subtitle: "Platform fee breakdown, success rates, and channel performance across payment rails."
         )
 
+        analytics_tabs
         summary_band
-        date_filter_bar
         chart_section
         performance_table
       end
@@ -37,128 +41,205 @@ module Analytics
 
     private
 
-    def summary_band
-      total_volume   = @rows.sum(&:gross_volume)
-      total_tx       = @rows.sum(&:terminal_count)
-      overall_rate   = if total_tx > 0
-        total_succeeded = @rows.sum(&:succeeded_count)
-        (total_succeeded.to_f / total_tx * 100).round(1)
-      else
-        0.0
-      end
+    def analytics_tabs
+      q_params = {
+        from:     (@from.to_date.iso8601 if @has_custom_range),
+        to:       (@to.to_date.iso8601   if @has_custom_range),
+        currency: (@currency unless @currency == "GHS")
+      }.compact
 
-      rate_color = overall_rate >= 90 ? GREEN : (overall_rate >= 70 ? AMBER : RED)
-      rate_tint  = overall_rate >= 90 ? TINT_GREEN : (overall_rate >= 70 ? TINT_AMBER : TINT_RED)
-
-      render UI::Grid.new(columns: 3) do
-        stat_cell("Total volume", format_money(total_volume, currency: @currency),
-                  icon: :trending_up, color: BRAND, tint: TINT_BRAND)
-        stat_cell("Overall success rate", "#{overall_rate}%",
-                  icon: :check_circle, color: rate_color, tint: rate_tint)
-        stat_cell("Channels tracked", @rows.size.to_s,
-                  icon: :layers, color: INK, tint: TINT_GRAY)
+      render UI::Tabs.new do |t|
+        t.tab "Fee Statement",       href: analytics_fee_statement_path(q_params),        active: false
+        t.tab "Channel Performance", href: analytics_provider_performance_path(q_params), active: true
       end
     end
 
-    def date_filter_bar
-      div(class: "flex items-center gap-3 mt-2 mb-1 flex-wrap") do
-        form(action: analytics_provider_performance_path, method: :get,
-             class: "flex items-center gap-3 flex-wrap") do
-          input(type: "hidden", name: "currency", value: @currency)
+    def summary_band
+      total_volume    = @rows.sum(&:gross_volume)
+      total_tx        = @rows.sum(&:terminal_count)
+      total_succeeded = @rows.sum(&:succeeded_count)
+      overall_rate    = total_tx > 0 ? (total_succeeded.to_f / total_tx * 100).round(1) : 0.0
 
-          div(class: "flex items-center gap-2") do
-            label(class: TYPE_MICRO, for: "from") { plain "FROM" }
-            input(type: "date", id: "from", name: "from",
-                  value: @from.to_date.iso8601,
-                  class: "text-[12.5px] border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500")
-          end
+      render UI::Grid.new(columns: 3) do
+        stat_cell(
+          "Total Volume",
+          format_money(total_volume, currency: @currency),
+          sub: "Cleared gross volume across all channels"
+        )
+        stat_cell(
+          "Overall Success Rate",
+          "#{overall_rate}%",
+          sub: total_tx > 0 ? "#{number_with_delimiter(total_succeeded)} of #{number_with_delimiter(total_tx)} terminal payments succeeded" : "No terminal transactions yet"
+        )
+        stat_cell(
+          "Channels Tracked",
+          @rows.size.to_s,
+          sub: "#{@from.strftime('%-d %b %Y')} – #{@to.strftime('%-d %b %Y')}"
+        )
+      end
+    end
 
-          div(class: "flex items-center gap-2") do
-            label(class: TYPE_MICRO, for: "to") { plain "TO" }
-            input(type: "date", id: "to", name: "to",
-                  value: @to.to_date.iso8601,
-                  class: "text-[12.5px] border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500")
-          end
+    def provider_color(provider, index = 0)
+      Payments::VolumeSummaryQuery::PROVIDER_COLORS.fetch(
+        provider.to_s,
+        FALLBACK_CHART_COLORS[index % FALLBACK_CHART_COLORS.size]
+      )
+    end
 
-          button(type: "submit", class: "#{BADGE} #{STATUS_NEUTRAL} cursor-pointer hover:bg-gray-200 transition-colors") do
-            plain "Apply"
-          end
+    def chart_section
+      return if @rows.empty?
+
+      labels    = @rows.map { |r| PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize) }
+      rates     = @rows.map(&:success_rate)
+      colors    = @rows.each_with_index.map { |r, idx| provider_color(r.provider, idx) }
+      formatted = @rows.map { |r| "#{r.success_rate}% (#{r.succeeded_count}/#{r.terminal_count})" }
+      h         = bar_height(@rows.size)
+
+      div(class: "mb-5") do
+        chart_card("Success rate by channel", "Completion rate across terminal transactions per provider") do
+          render UI::Chart::Bar.new(
+            labels:                  labels,
+            data:                    rates,
+            dataset_label:           "Success rate",
+            horizontal:              true,
+            item_colors:             colors,
+            value_suffix:            "%",
+            formatted_data_override: formatted,
+            height:                  h
+          )
         end
+      end
+    end
 
-        div(class: "ml-auto flex items-center gap-2") do
-          a(href: analytics_fee_statement_path, class: LINK_MUTED) do
-            plain "Fee Statement →"
-          end
+    def chart_card(title, subtitle = nil, &block)
+      div(class: "#{SURFACE_CARD} p-5 flex flex-col justify-between") do
+        div(class: "mb-3") do
+          p(class: TYPE_TITLE) { plain title }
+          p(class: "#{TYPE_CAPTION} mt-0.5") { plain subtitle } if subtitle
         end
+        block.call
       end
     end
 
     def performance_table
-      if @rows.empty?
-        empty_state
-        return
-      end
+      provider_colors = Payments::VolumeSummaryQuery::PROVIDER_COLORS
+      fallback_colors = FALLBACK_CHART_COLORS
 
-      div(class: "#{TABLE_CARD} mt-2") do
-        div(class: "overflow-x-auto") do
-          table(class: "w-full") do
-            thead do
-              tr(class: TABLE_HEADER) do
-                th(class: TABLE_TH) { plain "Channel" }
-                th(class: "#{TABLE_TH} text-right") { plain "Success rate" }
-                th(class: "#{TABLE_TH} text-right") { plain "Succeeded" }
-                th(class: "#{TABLE_TH} text-right") { plain "Failed" }
-                th(class: "#{TABLE_TH} text-right") { plain "Volume" }
-                th(class: "#{TABLE_TH} text-right") { plain "Avg latency" }
-                th(class: "#{TABLE_TH} text-right") { plain "Fees paid" }
-              end
-            end
-            tbody do
-              @rows.each { |r| performance_row(r) }
-            end
+      render UI::Datatable.new(
+        records:       @rows,
+        empty_title:   "No performance data for this period",
+        empty_message: "No terminal payments found for the selected date range and currency.",
+        empty_icon:    :layers
+      ) do |t|
+        t.header { toolbar_content }
+
+        t.column("#", class: "text-gray-400 tabular-nums text-right w-8") do |_, i|
+          plain((i + 1).to_s)
+        end
+
+        t.column("Channel") do |r, i|
+          label = PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize)
+          color = provider_colors.fetch(r.provider.to_s, fallback_colors[i % fallback_colors.size])
+
+          div(class: "flex items-center gap-2.5") do
+            span(class: "w-2 h-2 rounded-full flex-shrink-0", style: "background:#{color}")
+            span(class: TYPE_BODY_MD) { plain label }
           end
+        end
+
+        t.column("Success rate", class: "text-right") do |r|
+          rate       = r.success_rate
+          rate_badge = rate >= 90 ? STATUS_SUCCESS : (rate >= 70 ? STATUS_WARNING : STATUS_FAILED)
+          bar_color  = rate >= 90 ? GREEN : (rate >= 70 ? AMBER : RED)
+
+          div(class: "flex items-center gap-2 justify-end") do
+            div(class: "w-20 bg-gray-100 rounded-full", style: "height:4px") do
+              div(class: "rounded-full h-full",
+                  style: "width:#{[ rate, 100 ].min}%;background:#{bar_color}")
+            end
+            span(class: "#{BADGE_XS} #{rate_badge} tabular-nums") { plain "#{rate}%" }
+          end
+        end
+
+        t.column("Succeeded", class: "text-right tabular-nums text-gray-700 font-medium") do |r|
+          plain number_with_delimiter(r.succeeded_count)
+        end
+
+        t.column("Failed", class: "text-right tabular-nums") do |r|
+          cls = r.failed_count.positive? ? "text-red-600 font-medium" : "text-gray-400"
+          span(class: cls) { plain number_with_delimiter(r.failed_count) }
+        end
+
+        t.column("Volume", class: "text-right tabular-nums font-medium text-gray-900") do |r|
+          plain format_money(r.gross_volume, currency: r.currency)
+        end
+
+        t.column("Avg latency", class: "text-right tabular-nums text-gray-500") do |r|
+          secs = r.avg_latency_secs
+          latency_str = if secs.nil? || secs <= 0
+            "—"
+          elsif secs < 60
+            "#{secs}s"
+          else
+            "#{(secs / 60.0).round(1)}m"
+          end
+          plain latency_str
+        end
+
+        t.column("Fees paid", class: "text-right tabular-nums") do |r|
+          plain r.total_fees > 0 ? format_money(r.total_fees, currency: r.currency) : "—"
         end
       end
     end
 
-    def performance_row(r)
-      rate       = r.success_rate
-      rate_badge = rate >= 90 ? STATUS_SUCCESS : (rate >= 70 ? STATUS_WARNING : STATUS_FAILED)
-      label      = PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize)
-      latency    = format_latency(r.avg_latency_secs)
+    def toolbar_content
+      filter_count = [
+        (@currency.present? && @currency != "GHS" ? true : nil),
+        (@has_custom_range ? true : nil)
+      ].compact.count
 
-      tr(class: TABLE_ROW) do
-        td(class: TABLE_CELL) do
-          div(class: "flex items-center gap-2.5") do
-            div(class: "w-7 h-7 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center flex-shrink-0") do
-              span(class: "text-[9px] font-extrabold text-gray-500 uppercase") { plain r.provider.to_s.first(3) }
-            end
-            p(class: TYPE_BODY_MD) { plain label }
+      form(action: analytics_provider_performance_path, method: "get",
+           data: { controller: "filter-form", filter_form_target: "form" }) do
+        input(type: "hidden", name: "currency", value: @currency) unless @currency == "GHS"
+        if @has_custom_range
+          input(type: "hidden", name: "from", value: @from.to_date.iso8601)
+          input(type: "hidden", name: "to",   value: @to.to_date.iso8601)
+        end
+        div(class: FILTER_SEARCH_WRAP) do
+          span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
+            render UI::Icon.new(:search, class: "w-full h-full")
           end
+          input(type: "search", name: "q", value: @query,
+                placeholder: "Search channel…",
+                class: FILTER_SEARCH_INPUT)
         end
+      end
 
-        td(class: "#{TABLE_CELL} text-right") do
-          success_bar(rate, rate_badge)
-        end
+      div(class: "flex items-center gap-2") do
+        filter_btn(filter_count)
+      end
+    end
 
-        td(class: "#{TABLE_CELL} text-right tabular-nums text-green-700 font-medium") do
-          plain r.succeeded_count.to_s
-        end
-
-        td(class: "#{TABLE_CELL} text-right tabular-nums text-red-500 font-medium") do
-          plain r.failed_count.to_s
-        end
-
-        td(class: "#{TABLE_CELL} text-right tabular-nums") do
-          plain format_money(r.gross_volume, currency: r.currency)
-        end
-
-        td(class: "#{TABLE_CELL} text-right tabular-nums") do
-          plain latency
-        end
-
-        td(class: "#{TABLE_CELL} text-right tabular-nums") do
-          plain r.total_fees > 0 ? format_money(r.total_fees, currency: r.currency) : "—"
+    def filter_btn(filter_count)
+      a(href: filter_analytics_provider_performance_path(
+                q:        @query.presence,
+                from:     (@from.to_date.iso8601 if @has_custom_range),
+                to:       (@to.to_date.iso8601   if @has_custom_range),
+                currency: @currency
+              ),
+        class: "inline-flex items-center gap-[5px] px-3 h-8 border rounded-[9px] " \
+               "text-[12.5px] font-medium bg-white cursor-pointer transition-colors no-underline " \
+               "#{filter_count > 0 ? 'border-gray-400 text-gray-900' : 'border-gray-200 text-gray-600'} " \
+               "hover:border-gray-400",
+        data: { turbo_frame: "drawer-frame" }) do
+        render UI::Icon.new(:filter, class: "w-3 h-3")
+        plain "Filters"
+        if filter_count > 0
+          span(class: "ml-[2px] inline-flex items-center justify-center w-4 h-4 rounded-full " \
+                      "text-white text-[9px] font-bold leading-none",
+               style: "background:#{BRAND}") do
+            plain filter_count.to_s
+          end
         end
       end
     end
@@ -185,54 +266,8 @@ module Analytics
       "#{(secs / 60.0).round(1)}m"
     end
 
-    def chart_section
-      return if @rows.empty?
-
-      labels    = @rows.map { |r| PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize) }
-      rates     = @rows.map(&:success_rate)
-      colors    = @rows.map { |r| rate_color(r.success_rate) }
-      formatted = @rows.map { |r| "#{r.success_rate}% (#{r.succeeded_count}/#{r.terminal_count})" }
-      h         = bar_height(@rows.size)
-
-      div(class: "mt-4") do
-        chart_card("Success rate by channel") do
-          render UI::Chart::Bar.new(
-            labels:                  labels,
-            data:                    rates,
-            dataset_label:           "Success rate",
-            horizontal:              true,
-            item_colors:             colors,
-            value_suffix:            "%",
-            formatted_data_override: formatted,
-            height:                  h
-          )
-        end
-      end
-    end
-
-    def chart_card(title, &block)
-      div(class: "#{SURFACE_CARD} p-4 flex flex-col gap-3") do
-        p(class: TYPE_LABEL) { plain title }
-        block.call
-      end
-    end
-
     def bar_height(n)
-      [n * 44 + 24, 200].max
-    end
-
-    def empty_state
-      div(class: "#{SURFACE_CARD} flex flex-col items-center justify-center py-20 gap-4 mt-2") do
-        div(class: "w-14 h-14 rounded-2xl bg-gray-100 flex items-center justify-center") do
-          span(class: "flex w-6 h-6 text-gray-400") { render UI::Icon.new(:layers, class: "w-full h-full") }
-        end
-        div(class: "text-center") do
-          p(class: TYPE_TITLE) { plain "No performance data for this period" }
-          p(class: "#{TYPE_CAPTION} mt-1 max-w-[360px]") do
-            plain "No terminal payments found for the selected date range and currency."
-          end
-        end
-      end
+      [ n * 44 + 24, 200 ].max
     end
   end
 end

@@ -7,13 +7,16 @@ module Payments
       api_params = { provider_code: params[:provider], state: params[:state],
                      severity: params[:severity] }.stringify_keys
       result = CoreApiClient.new.list_all_reconciliation_breaks(api_params)
-      breaks = result.success? ? (result.body["data"] || []) : []
-      breaks = filter_breaks(breaks)
+      all_breaks = result.success? ? (result.body["data"] || []) : []
+      filtered   = filter_breaks(all_breaks)
 
       respond_to do |format|
         format.html do
+          pagy, breaks = pagy(filtered, limit: 25)
           render Payments::Reconciliation::IndexView.new(
             breaks:          breaks,
+            all_breaks:      filtered,
+            pagy:            pagy,
             query:           params[:q],
             provider_filter: params[:provider],
             state_filter:    params[:state],
@@ -23,7 +26,7 @@ module Payments
           )
         end
         format.csv do
-          send_data build_breaks_csv(breaks),
+          send_data build_breaks_csv(filtered),
                     filename: "reconciliation_breaks_#{Date.current.iso8601}.csv",
                     type:     "text/csv",
                     disposition: "attachment"

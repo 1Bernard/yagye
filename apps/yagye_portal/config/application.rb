@@ -74,5 +74,18 @@ module YagyePortal
     config.generators do |g|
       g.orm :active_record, primary_key_type: :uuid
     end
+
+    # Set AR Encryption keys from env vars so the railtie never needs to fall
+    # back to credentials.yml.enc. With RAILS_MASTER_KEY="" the credentials
+    # decrypt raises an unexpected error type, bypassing the InvalidMessage
+    # rescue and leaving primary_key unset at runtime.
+    pk  = ENV["ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY"].presence
+    dk  = ENV["ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY"].presence
+    kds = ENV["ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT"].presence
+    if pk && dk && kds
+      config.active_record.encryption.primary_key         = pk
+      config.active_record.encryption.deterministic_key   = dk
+      config.active_record.encryption.key_derivation_salt = kds
+    end
   end
 end

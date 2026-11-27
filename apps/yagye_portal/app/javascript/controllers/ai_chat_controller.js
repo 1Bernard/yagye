@@ -20,16 +20,18 @@ export default class extends Controller {
     style.textContent =
       `.ai-trow:last-child td{border-bottom:none!important}` +
       `.ai-trow:hover td{background:#f9fafb}` +
-      `.ai-fb-row{display:flex;align-items:center;gap:3px;margin-top:8px}` +
+      `.ai-fb-row{display:flex;align-items:center;gap:4px;margin-top:8px}` +
       `.ai-fb-btn{display:flex;align-items:center;justify-content:center;` +
-        `width:24px;height:24px;border-radius:5px;border:none;` +
-        `background:none;cursor:pointer;color:#9ca3af;opacity:0.4;` +
+        `width:25px;height:25px;border-radius:6px;border:none;` +
+        `background:none;cursor:pointer;color:#9ca3af;opacity:0.55;` +
         `transition:opacity 0.15s,color 0.15s,background 0.15s;padding:0}` +
-      `.ai-fb-btn:hover{opacity:1;background:#f3f4f6}` +
+      `.ai-fb-btn:hover{opacity:1;background:#f3f4f6;color:#4b5563}` +
       `.ai-fb-btn.ai-fb-active{opacity:1}` +
-      `.ai-dot{width:6px;height:6px;border-radius:50%;background:#9ca3af;` +
+      `.ai-dot{width:5px;height:5px;border-radius:50%;background:#3D47F5;` +
         `animation:ai-pulse 1.2s ease-in-out infinite}` +
-      `@keyframes ai-pulse{0%,100%{opacity:0.3;transform:scale(0.8)}50%{opacity:1;transform:scale(1)}}`
+      `@keyframes ai-pulse{0%,100%{opacity:0.25;transform:scale(0.8)}50%{opacity:1;transform:scale(1)}}` +
+      `@keyframes ai-shimmer{0%{opacity:0.55}50%{opacity:1}100%{opacity:0.55}}` +
+      `.ai-thinking-label{animation:ai-shimmer 1.6s ease-in-out infinite}`
     document.head.appendChild(style)
   }
 
@@ -111,7 +113,7 @@ export default class extends Controller {
   }
 
   keydown(event) {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+    if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault()
       this.formTarget.requestSubmit()
     }
@@ -150,7 +152,6 @@ export default class extends Controller {
       w.style.opacity  = "1"
       w.style.transition = ""
     }
-    if (this.hasHeaderTarget) this.headerTarget.classList.add("invisible")
 
     this.hideThreads()
   }
@@ -264,12 +265,24 @@ export default class extends Controller {
 
   // ── Bubble builders ───────────────────────────────────────────────────────
 
+  aiBadgeHtml() {
+    return `
+      <div class="flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center mt-0.5"
+           style="background:rgba(61,71,245,0.09);color:#3D47F5">
+        <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
+          <path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>
+        </svg>
+      </div>`
+  }
+
   appendUserBubble(text) {
     const el = document.createElement("div")
-    el.className = "ai-msg-in flex justify-end px-5 mb-3"
+    el.className = "ai-msg-in flex justify-end px-5 mb-4"
     el.innerHTML = `
-      <div class="max-w-[82%] text-gray-800 text-[13.5px] leading-relaxed whitespace-pre-wrap px-4 py-2.5 rounded-2xl rounded-br-sm"
-           style="background:#f4f4f5;border:1px solid #ebebeb">
+      <div class="max-w-[82%] text-[13.5px] leading-relaxed whitespace-pre-wrap px-3.5 py-2.5 rounded-2xl rounded-br-sm"
+           style="background:var(--surface);border:1px solid var(--border-med);color:var(--ink)">
         ${this.esc(text)}
       </div>`
     this.messagesTarget.appendChild(el)
@@ -280,11 +293,16 @@ export default class extends Controller {
     const el = document.createElement("div")
     el.className = "ai-msg-in px-5 mb-5"
     el.innerHTML = `
-      <div class="text-[13.5px] leading-relaxed text-gray-700"
-           style="word-break:break-word">
-        ${this.renderMarkdown(text)}
-      </div>
-      ${this.feedbackRowHtml(text)}`
+      <div class="flex items-start gap-2.5">
+        ${this.aiBadgeHtml()}
+        <div class="flex-1 min-w-0 pt-0.5">
+          <div class="text-[13.5px] leading-relaxed"
+               style="color:var(--body-text);word-break:break-word">
+            ${this.renderMarkdown(text)}
+          </div>
+          ${this.feedbackRowHtml(text)}
+        </div>
+      </div>`
     this.messagesTarget.appendChild(el)
     this.scrollBottom()
   }
@@ -350,11 +368,18 @@ export default class extends Controller {
 
   appendThinking() {
     const el = document.createElement("div")
-    el.className = "flex items-center gap-[5px] px-5 mb-4 pt-1"
+    el.className = "ai-msg-in flex items-center gap-2.5 px-5 mb-4 pt-1"
     el.innerHTML = `
-      <span class="ai-dot"></span>
-      <span class="ai-dot" style="animation-delay:.15s"></span>
-      <span class="ai-dot" style="animation-delay:.30s"></span>`
+      ${this.aiBadgeHtml()}
+      <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl"
+           style="background:var(--surface);border:1px solid var(--border)">
+        <span class="ai-thinking-label text-[12px] font-medium" style="color:var(--muted-text)">Thinking</span>
+        <span class="inline-flex items-center gap-[4px]">
+          <span class="ai-dot"></span>
+          <span class="ai-dot" style="animation-delay:.15s"></span>
+          <span class="ai-dot" style="animation-delay:.30s"></span>
+        </span>
+      </div>`
     this.messagesTarget.appendChild(el)
     this.scrollBottom()
     return el

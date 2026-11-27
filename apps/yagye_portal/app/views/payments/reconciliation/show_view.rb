@@ -85,13 +85,13 @@ module Payments
               end
 
               if @break["merchant_name"].present? || @break["merchant_code"].present?
-                m_name = @break["merchant_name"].to_s
                 m_code = @break["merchant_code"].to_s
+                m_name = @break["merchant_name"].to_s.presence || PortalMerchant.display_name_for(m_code)
                 list.row("Merchant") do
                   div do
                     span(class: "text-[13px] font-medium text-gray-800") { plain m_name.presence || m_code }
-                    if m_name.present?
-                      span(class: "block text-[11px] font-mono text-gray-400 mt-px") { plain m_code.first(16) }
+                    if m_name.present? && m_name != m_code
+                      span(class: "block text-[11px] font-mono text-gray-400 mt-px") { plain PortalMerchant.short_code(m_code) }
                     end
                   end
                 end

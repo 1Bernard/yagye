@@ -6,10 +6,17 @@ module Payments
   # enforced before any aggregation runs.
   class VolumeSummaryQuery
     PROVIDER_COLORS = {
-      "mtn_momo"     => "#FFCC00",
-      "telecel_cash" => "#E2001A",
-      "airteltigo"   => "#FF6B00",
-      "simulator"    => "#6b7280"
+      "mtn_momo"      => "#FFCC00",
+      "mtn"           => "#FFCC00",
+      "telecel_cash"  => "#E2001A",
+      "vodafone"      => "#E2001A",
+      "vodafone_cash" => "#E2001A",
+      "airteltigo"    => "#FF6B00",
+      "airtel_tigo"   => "#FF6B00",
+      "simulator"     => "#6b7280",
+      "paystack"      => "#00C3F7",
+      "flutterwave"   => "#F5A623",
+      "stripe"        => "#635BFF"
     }.freeze
 
     METHOD_COLORS = {
@@ -88,18 +95,31 @@ module Payments
     end
 
     def build_method_data(method_totals, total_vol)
-      labels = { "mobile_money" => "Mobile Money", "card" => "Card", "bank_transfer" => "Bank Transfer" }
-      method_totals.filter_map do |key, amt|
-        next if key.blank?
+      all_methods = [
+        [ "mobile_money",  "Mobile Money" ],
+        [ "card",          "Card" ],
+        [ "bank_transfer", "Bank Transfer" ]
+      ]
+
+      # Include all 3 standard rails so the card never looks empty when only 1 method has volume,
+      # plus any additional custom payment_method keys present in DB.
+      seen_keys = all_methods.map(&:first)
+      extra_keys = method_totals.keys.compact.map(&:to_s) - seen_keys
+      ordered = all_methods + extra_keys.map { |k| [ k, k.humanize ] }
+
+      ordered.map do |key, label|
+        amt = method_totals[key].to_i + method_totals[key.to_sym].to_i
+        # Avoid double counting if keys are already strings
+        amt = method_totals[key].to_i if method_totals.key?(key)
         pct = total_vol.positive? ? (amt / total_vol * 100).round(1) : 0.0
         {
-          key:    key.to_s,
-          name:   labels.fetch(key.to_s, key.to_s.humanize),
+          key:    key,
+          name:   label,
           amount: amt,
           pct:    pct,
-          color:  METHOD_COLORS.fetch(key.to_s, "#9ca3af")
+          color:  METHOD_COLORS.fetch(key, "#9ca3af")
         }
-      end.sort_by { |m| -m[:amount] }
+      end.sort_by { |m| [ -m[:amount], m[:name] ] }
     end
 
     def build_provider_data(provider_totals, total_vol)

@@ -10,18 +10,33 @@ module Dashboard
 
     def view_template
       dot_color = case @payment.status
-      when "paid"   then GREEN
-      when "failed" then RED
-      else               AMBER
+      when "paid"     then GREEN
+      when "failed"   then RED
+      when "refunded" then PURPLE
+      else                 AMBER
       end
 
-      div(class: "flex items-center gap-3 px-5 py-[10px] hover:bg-gray-50 transition-colors") do
-        span(class: "w-[7px] h-[7px] rounded-full flex-shrink-0 mt-[1px]",
-             style: "background:#{dot_color}")
-        div(class: "flex-1 min-w-0") do
-          p(class: "#{TYPE_MONO} truncate leading-snug") { plain @payment.reference.to_s }
-          p(class: "#{TYPE_CAPTION} mt-[1px]")           { plain @payment.masked_msisdn }
+      primary_label   = @payment.reference.presence || @payment.provider_label.presence || @payment.method_label
+      secondary_label = if @payment.customer_display != "—"
+        @payment.reference.present? ? "#{@payment.provider_label} · #{@payment.customer_display}" : @payment.customer_display
+      else
+        @payment.method_label
+      end
+
+      div(class: "flex items-center justify-between gap-3 px-5 py-3 hover:bg-gray-50 transition-colors") do
+        div(class: "flex items-center gap-3 min-w-0") do
+          span(class: "w-[7px] h-[7px] rounded-full flex-shrink-0",
+               style: "background:#{dot_color}")
+          div(class: "min-w-0") do
+            p(class: "text-[13px] font-medium text-gray-800 truncate leading-snug") do
+              plain primary_label.to_s
+            end
+            p(class: "#{TYPE_CAPTION} truncate mt-[1px]") do
+              plain secondary_label.to_s
+            end
+          end
         end
+
         div(class: "text-right flex-shrink-0") do
           p(class: "text-[13px] font-semibold text-gray-900 tabular-nums leading-snug") do
             plain @payment.formatted_amount
@@ -34,6 +49,7 @@ module Dashboard
     private
 
     def time_ago(time)
+      return "—" unless time
       diff = Time.current - time
       case diff
       when 0..59        then "just now"

@@ -39,6 +39,7 @@ class KybProgress
   def agreements         = @data["service_agreements"] || []
   def latest_agreement   = agreements.first
   def application        = @data["application"] || {}
+  def approved?          = application["status"] == "approved"
   def rejected?          = application["status"] == "rejected"
   def rejection_reason   = application["rejected_reason"]
   def resubmittable?     = rejected?

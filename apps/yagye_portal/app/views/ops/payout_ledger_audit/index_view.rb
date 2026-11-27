@@ -38,14 +38,9 @@ module Ops
 
       def stat_band
         render UI::Grid.new(columns: 3) do
-          stat_cell("Gaps detected", @count.to_s,
-                    icon: :alert_circle, color: @count.zero? ? GREEN : RED,
-                    tint: @count.zero? ? TINT_GREEN : TINT_RED)
-          stat_cell("Mode", @mode.capitalize,
-                    icon: :layers, color: BRAND, tint: TINT_BRAND)
-          stat_cell("Impact", @count.zero? ? "None" : "Ledger inconsistency",
-                    icon: :trending_up, color: @count.zero? ? GREEN : AMBER,
-                    tint: @count.zero? ? TINT_GREEN : TINT_AMBER)
+          stat_cell("Gaps detected", @count.to_s, sub: @count.zero? ? "All payouts balanced in ledger" : "Disbursements missing ledger entries")
+          stat_cell("Mode",          @mode.capitalize, sub: "Audited environment")
+          stat_cell("Impact",        @count.zero? ? "None" : "Needs review", sub: @count.zero? ? "Zero ledger variance" : "Ledger inconsistency detected")
         end
       end
 

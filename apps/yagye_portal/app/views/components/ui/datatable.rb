@@ -24,11 +24,14 @@ module UI
     # Compat: passing only empty_message uses it as the title (old behaviour).
     # Passing empty_title + empty_message gives the full title + subtitle layout.
     def initialize(records:, selectable: false, pagy: nil,
+                   has_more: false, load_more_url: nil,
                    empty_message: nil, empty_title: nil, empty_icon: :layers,
                    empty_cta: nil)
       @records       = records
       @selectable    = selectable
       @pagy          = pagy
+      @has_more      = has_more
+      @load_more_url = load_more_url
       @empty_message = empty_message
       @empty_title   = empty_title
       @empty_icon    = empty_icon
@@ -36,6 +39,7 @@ module UI
       @columns       = []
       @actions       = nil
       @header_block  = nil
+      @footer_block  = nil
     end
 
     def view_template(&block)
@@ -46,6 +50,12 @@ module UI
           card_header if @header_block
           render_table
           render UI::Pagination.new(pagy: @pagy, class: PAGINATION_TFOOT)
+        end
+      elsif @has_more && @load_more_url
+        div(class: TABLE_CARD) do
+          card_header if @header_block
+          render_table
+          cursor_footer
         end
       elsif @header_block
         div(class: TABLE_CARD) do
@@ -62,6 +72,11 @@ module UI
       nil
     end
 
+    def footer(&block)
+      @footer_block = block
+      nil
+    end
+
     def column(name, class: nil, &renderer)
       @columns << { name: name, cls: binding.local_variable_get(:class), renderer: renderer }
       nil
@@ -73,6 +88,21 @@ module UI
     end
 
     private
+
+    def cursor_footer
+      div(class: "#{PAGINATION_TFOOT}") do
+        span(class: "text-[12.5px] text-gray-400") do
+          plain "Showing #{@records.length} #{"result".pluralize(@records.length)}"
+        end
+        a(href: @load_more_url,
+          class: "inline-flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-[9px] " \
+                 "text-[12.5px] font-medium text-gray-600 hover:border-gray-400 hover:text-gray-800 " \
+                 "bg-white transition-colors no-underline") do
+          plain "Load more"
+          span(class: "text-gray-400") { plain " ›" }
+        end
+      end
+    end
 
     def card_header
       div(class: "flex items-center justify-between px-5 py-3.5 border-b border-gray-100") do
@@ -88,6 +118,7 @@ module UI
               data_controller: (@selectable ? "datatable" : nil)) do
           thead(class: "sticky top-0 z-10") { render_header }
           tbody { render_body }
+          tfoot { @footer_block.call } if @footer_block
         end
       end
     end

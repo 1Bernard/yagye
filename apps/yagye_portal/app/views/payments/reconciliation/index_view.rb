@@ -20,9 +20,11 @@ module Payments
         "unknown"             => "Unknown"
       }.freeze
 
-      def initialize(breaks:, query: nil, provider_filter: nil, state_filter: nil,
-                     severity_filter: nil, from: nil, to: nil)
+      def initialize(breaks:, all_breaks: nil, pagy: nil, query: nil, provider_filter: nil,
+                     state_filter: nil, severity_filter: nil, from: nil, to: nil)
         @breaks          = breaks
+        @all_breaks      = all_breaks || breaks
+        @pagy            = pagy
         @query           = query
         @provider_filter = provider_filter
         @state_filter    = state_filter
@@ -59,21 +61,21 @@ module Payments
       private
 
       def stat_band
-        open      = @breaks.reject { |b| %w[resolved written_off].include?(b["state"]) }
-        critical  = @breaks.select { |b| b["severity"] == "critical" && b["state"] != "resolved" }
-        overdue   = @breaks.select { |b| sla_overdue?(b) }
-        resolved  = @breaks.select { |b| b["state"] == "resolved" }
+        open      = @all_breaks.reject { |b| %w[resolved written_off].include?(b["state"]) }
+        critical  = @all_breaks.select { |b| b["severity"] == "critical" && b["state"] != "resolved" }
+        overdue   = @all_breaks.select { |b| sla_overdue?(b) }
+        resolved  = @all_breaks.select { |b| b["state"] == "resolved" }
 
         render UI::Grid.new(columns: 4) do
-          stat_cell("Open breaks",    open.size.to_s,     icon: :alert_circle,  color: RED,    tint: TINT_RED)
-          stat_cell("Critical",       critical.size.to_s, icon: :alert_circle,  color: RED,    tint: TINT_RED)
-          stat_cell("SLA overdue",    overdue.size.to_s,  icon: :clock,         color: AMBER,  tint: TINT_AMBER)
-          stat_cell("Resolved",       resolved.size.to_s, icon: :check_circle,  color: GREEN,  tint: TINT_GREEN)
+          stat_cell("Open breaks", open.size.to_s,     sub: "Awaiting investigation or triage")
+          stat_cell("Critical",    critical.size.to_s, sub: critical.empty? ? "No critical breaks" : "High-severity variance")
+          stat_cell("SLA overdue", overdue.size.to_s,  sub: overdue.empty? ? "All within SLA target" : "Past resolution deadline")
+          stat_cell("Resolved",    resolved.size.to_s, sub: "Closed reconciliation breaks")
         end
       end
 
       def provider_tabs
-        all_providers = @breaks.map { |b| b["provider_code"] }.compact.uniq.sort
+        all_providers = @all_breaks.map { |b| b["provider_code"] }.compact.uniq.sort
         return if all_providers.empty?
 
         render UI::Tabs.new do |t|
@@ -82,7 +84,7 @@ module Payments
                                             severity: @severity_filter, from: @from, to: @to),
                 active: @provider_filter.nil?
           all_providers.each do |code|
-            count = @provider_filter.nil? ? @breaks.count { |b| b["provider_code"] == code } : nil
+            count = @provider_filter.nil? ? @all_breaks.count { |b| b["provider_code"] == code } : nil
             t.tab code.upcase,
                   href:   reconciliation_path(provider: code, q: @query, state: @state_filter,
                                               severity: @severity_filter, from: @from, to: @to),
@@ -93,12 +95,13 @@ module Payments
       end
 
       def breaks_table
-        render UI::Datatable.new(records: @breaks,
+        render UI::Datatable.new(records: @breaks, pagy: @pagy,
                                  empty_message: "No reconciliation breaks detected.") do |t|
           t.header { toolbar_content }
 
+          offset = @pagy ? @pagy.offset : 0
           t.column("#", class: "text-gray-400 tabular-nums text-right w-8") do |_, i|
-            plain((i + 1).to_s)
+            plain((offset + i + 1).to_s)
           end
 
           t.column("Provider") do |b|
@@ -115,13 +118,14 @@ module Payments
           end
 
           t.column("Merchant") do |b|
-            name = b["merchant_name"].to_s
-            code = b["merchant_code"].to_s
+            code  = b["merchant_code"].to_s
+            name  = b["merchant_name"].to_s.presence || PortalMerchant.display_name_for(code)
+            short = PortalMerchant.short_code(code)
             if name.present? || code.present?
               div do
-                span(class: "block text-[13px] font-medium text-gray-800") { plain name.presence || code }
-                if name.present?
-                  span(class: "block text-[11px] font-mono text-gray-400 mt-px") { plain code.first(12) }
+                span(class: "block text-[13px] font-medium text-gray-800") { plain name.presence || short }
+                if name.present? && name != code
+                  span(class: "block text-[11px] font-mono text-gray-400 mt-px", title: code) { plain short }
                 end
               end
             else

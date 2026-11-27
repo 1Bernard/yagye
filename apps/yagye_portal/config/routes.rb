@@ -1,8 +1,14 @@
 Rails.application.routes.draw do
   devise_for :users, controllers: {
-    sessions:  "users/sessions",
-    passwords: "users/passwords"
+    sessions:            "users/sessions",
+    passwords:           "users/passwords",
+    omniauth_callbacks:  "users/omniauth_callbacks"
   }
+
+  # Public merchant self-service signup — no auth required
+  get  "signup",  to: "merchants/registrations#new",    as: :new_merchant_registration
+  post "signup",  to: "merchants/registrations#create", as: :merchant_registration
+  get  "welcome", to: "merchants/welcome#show",         as: :welcome
 
   authenticated :user do
     root "dashboard#index", as: :authenticated_root
@@ -410,8 +416,10 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
 
   # ── Analytics (merchant + ops) ──────────────────────────────────────────
   scope module: "analytics" do
-    get "analytics/fee-statement",        to: "analytics#fee_statement",        as: :analytics_fee_statement
-    get "analytics/provider-performance", to: "analytics#provider_performance", as: :analytics_provider_performance
+    get "analytics/fee-statement",               to: "analytics#fee_statement",               as: :analytics_fee_statement
+    get "analytics/fee-statement/filter",        to: "analytics#filter_fee_statement",        as: :filter_analytics_fee_statement
+    get "analytics/provider-performance",        to: "analytics#provider_performance",        as: :analytics_provider_performance
+    get "analytics/provider-performance/filter", to: "analytics#filter_provider_performance", as: :filter_analytics_provider_performance
   end
 
   # ── AI Analytics Chatbot ──────────────────────────────────────────────────

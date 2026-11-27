@@ -23,11 +23,9 @@ class CorrelationIdMiddleware
     id = extract_id(env)
     CorrelationId.current = id
 
-    Rails.logger.tagged(id) do
-      status, headers, body = @app.call(env)
-      headers["X-Request-ID"] = id
-      [ status, headers, body ]
-    end
+    status, headers, body = @app.call(env)
+    headers["X-Request-ID"] = id
+    [ status, headers, body ]
   ensure
     CorrelationId.clear
   end

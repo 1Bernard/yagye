@@ -3,6 +3,7 @@
 module Developers
   class ProvidersController < ApplicationController
     before_action :require_approved_merchant!
+    skip_before_action :require_approved_merchant!, only: :index
 
     SUPPORTED_PSPS = [
       { code: "paystack",    label: "Paystack",    color: "#00C3F7", methods: %w[card mobile_money] },
@@ -12,10 +13,13 @@ module Developers
 
     def index
       authorize :developers, :manage_psp_connections?
+      if kyb_locked?
+        return render Developers::ProvidersIndexView.new(connections: [], psps: SUPPORTED_PSPS, kyb_locked: true)
+      end
       result = core.list_provider_connections(current_user.merchant_code)
       all = result.success? ? (result.body["data"] || []) : []
       @connections = all.select { |c| c["provider_kind"] == "external_psp" }
-      render Developers::ProvidersIndexView.new(connections: @connections, psps: SUPPORTED_PSPS)
+      render Developers::ProvidersIndexView.new(connections: @connections, psps: SUPPORTED_PSPS, kyb_locked: false)
     end
 
     def new
@@ -93,6 +97,10 @@ module Developers
     end
 
     private
+
+    def kyb_locked?
+      !current_user.internal_staff? && (current_user.merchant_tier || 0) < 2
+    end
 
     def require_approved_merchant!
       return if current_user.internal_staff?

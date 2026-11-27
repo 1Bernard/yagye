@@ -32,12 +32,28 @@ Rails.application.configure do
   config.force_ssl  = _ssl_enabled
   config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
 
-  # Log to STDOUT with the current request id as a default log tag.
-  config.log_tags = [ :request_id ]
-  config.logger   = ActiveSupport::TaggedLogging.logger(STDOUT)
+  # Structured JSON logger — all Rails warn/error output lands as a parseable JSON line.
+  # Per-request INFO lines (Started GET / Processing by / Completed) are suppressed by
+  # the warn default below; structured request logs come from around_action instead.
+  _portal_host = Socket.gethostname
+  config.logger = ActiveSupport::Logger.new(STDOUT).tap do |logger|
+    logger.formatter = ->(severity, _time, _progname, msg) {
+      entry = {
+        time:        Time.now.utc.iso8601(3),
+        service:     "yagye_portal",
+        environment: "production",
+        release:     ENV.fetch("RELEASE_SHA", "local"),
+        host:        _portal_host,
+        severity:    severity.downcase,
+        message:     msg.is_a?(String) ? msg.strip : msg.inspect
+      }
+      "#{entry.to_json}\n"
+    }
+  end
 
-  # Change to "debug" to log everything (including potentially personally-identifiable information!).
-  config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
+  # Default to warn: suppresses ActionController's verbose per-request INFO lines.
+  # Set RAILS_LOG_LEVEL=debug or info temporarily for deeper diagnostics.
+  config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "warn")
 
   # Prevent health checks from clogging up the logs.
   config.silence_healthcheck_path = "/up"

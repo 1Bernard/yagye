@@ -73,7 +73,7 @@ export default class extends Controller {
   }
 
   keydown(event) {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+    if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault()
       this.formTarget.requestSubmit()
     }
@@ -219,9 +219,9 @@ export default class extends Controller {
     el.className = "ai-msg-in flex justify-center px-4 mb-4"
     el.innerHTML = `
       <div class="w-full max-w-[720px] flex justify-end">
-        <div class="max-w-[70%] text-gray-800 text-[14px] leading-relaxed whitespace-pre-wrap
-                    px-4 py-3 rounded-2xl rounded-br-sm"
-             style="background:#f4f4f5;border:1px solid #ebebeb">${this.esc(text)}</div>
+        <div class="max-w-[70%] text-[14px] leading-relaxed whitespace-pre-wrap
+                    px-4 py-2.5 rounded-2xl rounded-br-sm"
+             style="background:var(--card-bg);border:1px solid var(--border-med);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,0.02)">${this.esc(text)}</div>
       </div>`
     this.messagesTarget.appendChild(el)
     this.scrollBottom()
@@ -234,8 +234,8 @@ export default class extends Controller {
       <div class="w-full max-w-[720px]">
         <div class="flex items-start gap-3">
           ${this.avatarHtml()}
-          <div class="flex-1 min-w-0">
-            <div class="text-[14px] leading-relaxed" style="color:#374151;word-break:break-word">
+          <div class="flex-1 min-w-0 pt-0.5">
+            <div class="text-[14px] leading-relaxed" style="color:var(--body-text);word-break:break-word">
               ${this.renderMarkdown(text)}
             </div>
             ${this.feedbackRowHtml(text)}
@@ -309,11 +309,17 @@ export default class extends Controller {
     const el = document.createElement("div")
     el.className = "ai-msg-in flex justify-center px-4 mb-5 pt-1"
     el.innerHTML = `
-      <div class="w-full max-w-[720px] flex items-center gap-[6px]">
+      <div class="w-full max-w-[720px] flex items-center gap-3">
         ${this.avatarHtml()}
-        <span class="ai-dot"></span>
-        <span class="ai-dot" style="animation-delay:.15s"></span>
-        <span class="ai-dot" style="animation-delay:.30s"></span>
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl"
+             style="background:var(--card-bg);border:1px solid var(--border)">
+          <span class="ai-thinking-label text-[12px] font-medium" style="color:var(--muted-text)">Thinking</span>
+          <span class="inline-flex items-center gap-[4px]">
+            <span class="ai-dot"></span>
+            <span class="ai-dot" style="animation-delay:.15s"></span>
+            <span class="ai-dot" style="animation-delay:.30s"></span>
+          </span>
+        </div>
       </div>`
     this.messagesTarget.appendChild(el)
     this.scrollBottom()
@@ -321,19 +327,15 @@ export default class extends Controller {
   }
 
   avatarHtml() {
-    if (this.avatarUrlValue) {
-      return `<img src="${this.esc(this.avatarUrlValue)}"
-                   class="flex-shrink-0 w-7 h-7 rounded-lg object-cover mt-0.5"
-                   style="border:1px solid rgba(0,0,0,0.06)"
-                   alt="AI">`
-    }
-    return `<div class="flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center mt-0.5"
-                 style="background:rgba(99,102,241,0.1)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6366f1"
-                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-              </svg>
-            </div>`
+    return `
+      <div class="flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center mt-0.5"
+           style="background:rgba(61,71,245,0.09);color:#3D47F5">
+        <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
+          <path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>
+        </svg>
+      </div>`
   }
 
   appendErrorBubble(text) {
@@ -433,17 +435,19 @@ export default class extends Controller {
     style.textContent =
       `.ai-trow:last-child td{border-bottom:none!important}` +
       `.ai-trow:hover td{background:#f9fafb}` +
-      `.ai-thread-active{background:rgba(99,102,241,0.07)!important}` +
-      `.ai-fb-row{display:flex;align-items:center;gap:3px;margin-top:9px}` +
+      `.ai-thread-active{background:rgba(61,71,245,0.07)!important}` +
+      `.ai-fb-row{display:flex;align-items:center;gap:4px;margin-top:9px}` +
       `.ai-fb-btn{display:flex;align-items:center;justify-content:center;` +
         `width:26px;height:26px;border-radius:6px;border:none;` +
-        `background:none;cursor:pointer;color:#9ca3af;opacity:0.4;` +
+        `background:none;cursor:pointer;color:#9ca3af;opacity:0.55;` +
         `transition:opacity 0.15s,color 0.15s,background 0.15s;padding:0}` +
-      `.ai-fb-btn:hover{opacity:1;background:#f3f4f6}` +
+      `.ai-fb-btn:hover{opacity:1;background:#f3f4f6;color:#4b5563}` +
       `.ai-fb-btn.ai-fb-active{opacity:1}` +
-      `.ai-dot{width:6px;height:6px;border-radius:50%;background:#9ca3af;` +
+      `.ai-dot{width:5px;height:5px;border-radius:50%;background:#3D47F5;` +
         `animation:ai-pulse 1.2s ease-in-out infinite}` +
-      `@keyframes ai-pulse{0%,100%{opacity:0.3;transform:scale(0.8)}50%{opacity:1;transform:scale(1)}}`
+      `@keyframes ai-pulse{0%,100%{opacity:0.25;transform:scale(0.8)}50%{opacity:1;transform:scale(1)}}` +
+      `@keyframes ai-shimmer{0%{opacity:0.55}50%{opacity:1}100%{opacity:0.55}}` +
+      `.ai-thinking-label{animation:ai-shimmer 1.6s ease-in-out infinite}`
     document.head.appendChild(style)
   }
 

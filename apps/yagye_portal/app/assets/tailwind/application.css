@@ -399,6 +399,21 @@ body[data-theme="dark"] .nav-active-icon { color: #818cf8; }
 }
 .topbar-icon-btn:hover { background: var(--surface); }
 
+/* ── Topbar Ask AI pill hover ────────────────────────────────────── */
+.topbar-ai-btn:hover {
+  background: var(--surface) !important;
+  border-color: var(--subtle-text) !important;
+  color: var(--ink) !important;
+}
+
+/* ── Sidebar footer dock row hover ───────────────────────────────── */
+.sidebar-dock-row {
+  transition: background 150ms ease;
+}
+.sidebar-dock-row:hover {
+  background: var(--card-bg) !important;
+}
+
 /* ── Topbar user button ──────────────────────────────────────────── */
 .topbar-user-btn {
   display: flex;
@@ -519,6 +534,13 @@ body[data-theme="dark"] .hover\:bg-red-50:hover { background-color: rgba(248,113
 .sidebar-wrapper.sidebar-collapsed .sidebar-nav-label,
 .sidebar-wrapper.sidebar-collapsed .sidebar-tier-card {
   display: none;
+}
+
+.sidebar-dock-collapsed {
+  display: none;
+}
+.sidebar-wrapper.sidebar-collapsed .sidebar-dock-collapsed {
+  display: flex;
 }
 
 /* Center nav items icon when collapsed */
@@ -659,13 +681,14 @@ label:has(input[type="radio"]:checked) .role-card-check { opacity: 1; }
 }
 .ai-msg-in { animation: ai-msg-in 0.22s ease-out both; }
 .ai-suggestion-chip:hover {
-  border-color: #d1d5db !important;
-  background: #f9fafb !important;
+  border-color: var(--border-med) !important;
+  background: var(--card-bg) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
 }
 .ai-input-wrap:focus-within {
-  border-color: #94a3b8 !important;
-  background: #fff !important;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.06) !important;
+  border-color: #3D47F5 !important;
+  background: var(--card-bg) !important;
+  box-shadow: 0 0 0 3px rgba(61, 71, 245, 0.08) !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .ai-dot { animation: none; opacity: 0.6; }

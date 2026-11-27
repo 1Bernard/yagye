@@ -7,13 +7,14 @@ module Payments
     end
 
     def call(provider_code:, from: Time.current.beginning_of_month, limit: 10)
+      name_sql = Payments::TransactionsQuery::MERCHANT_NAME_SQL
       @relation
         .joins("LEFT JOIN portal_merchants ON portal_merchants.merchant_code = portal_payments.merchant_code")
         .where(provider: provider_code, status: "paid")
         .where("portal_payments.paid_at >= ?", from)
-        .group("portal_payments.merchant_code, COALESCE(NULLIF(portal_merchants.trading_name, ''), portal_payments.merchant_code)")
+        .group("portal_payments.merchant_code, portal_merchants.trading_name, portal_merchants.legal_name")
         .select(
-          "COALESCE(NULLIF(portal_merchants.trading_name, ''), portal_payments.merchant_code) AS merchant_name",
+          "#{name_sql} AS merchant_name",
           "portal_payments.merchant_code",
           "SUM(portal_payments.amount) AS total_volume",
           "COUNT(portal_payments.id) AS tx_count"

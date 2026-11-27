@@ -18,7 +18,10 @@ module Layout
 
     def view_template
       div(class: "flex h-screen overflow-hidden bg-gray-50 font-sans") do
-        render Layout::Sidebar.new(active: @active_nav) unless @hide_sidebar
+        unless @hide_sidebar
+          kyb_ok = current_user&.merchant_user? ? kyb_banner_progress&.approved? : true
+          render Layout::Sidebar.new(active: @active_nav, kyb_approved: kyb_ok)
+        end
         div(class: "flex-1 flex flex-col min-w-0 overflow-hidden") do
           render Layout::Topbar.new(title: @title, subtitle: @subtitle,
                                     breadcrumbs: @breadcrumbs,
@@ -33,7 +36,10 @@ module Layout
       render UI::Flash.new(flash: flash)
       drawer_shell
       modal_shell
-      render Layout::AiChatPanel.new(user: current_user) if current_user
+      if current_user
+        kyb_ok_for_ai = current_user.merchant_user? ? kyb_banner_progress&.approved? : true
+        render Layout::AiChatPanel.new(user: current_user, kyb_approved: kyb_ok_for_ai != false)
+      end
       div(id: "sidebar-nav-tooltip")
 
       if current_user

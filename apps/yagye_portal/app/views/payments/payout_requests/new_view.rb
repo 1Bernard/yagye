@@ -5,104 +5,148 @@ module Payments
     class NewView < ApplicationComponent
       include UI::Theme
 
-      def initialize(unsettled_amount: 0, unsettled_currency: "GHS")
+      def initialize(unsettled_amount: 0, unsettled_currency: "GHS", in_drawer: true)
         @unsettled_amount   = unsettled_amount.to_i
         @unsettled_currency = unsettled_currency
+        @in_drawer          = in_drawer
       end
 
       def view_template
-        render Layout::Shell.new(
-          active_nav: :payouts,
-          title:      "Request Early Payout",
-          breadcrumbs: [
-            { label: "Payouts", href: payouts_path },
-            { label: "Request Early Payout" }
-          ]
-        ) do
-          div(class: "max-w-xl flex flex-col gap-5") do
-            context_card
-            form_card
+        if @in_drawer
+          drawer_layout
+        else
+          render Layout::Shell.new(
+            active_nav:  :payouts,
+            title:       "Request Early Payout",
+            breadcrumbs: [
+              { label: "Payouts", href: payouts_path },
+              { label: "Request Early Payout" }
+            ]
+          ) do
+            div(class: "max-w-xl mx-auto") do
+              div(class: "#{SURFACE_CARD} overflow-hidden flex flex-col") do
+                drawer_contents(standalone: true)
+              end
+            end
           end
         end
       end
 
       private
 
-      def context_card
-        return if @unsettled_amount.zero?
-
-        amount_label = format_money(@unsettled_amount, currency: @unsettled_currency)
-
-        render UI::Notice.new(
-          title:   "#{amount_label} available to request",
-          body:    "This is your current unsettled balance — funds collected but not yet disbursed. " \
-                   "Leave the amount blank to request the full balance, or enter a specific amount.",
-          variant: :info,
-          size:    :lg
-        )
+      def drawer_layout
+        turbo_frame_tag "drawer-frame", class: "flex flex-col h-full overflow-hidden" do
+          drawer_contents(standalone: false)
+        end
       end
 
-      def form_card
-        div(class: "#{SURFACE_CARD} overflow-hidden") do
-          div(class: "px-6 py-5 border-b border-gray-100") do
-            p(class: TYPE_TITLE) { plain "Early Payout Request" }
-            p(class: "#{TYPE_CAPTION} mt-[3px]") do
-              plain "Our ops team will review your request and respond within 1 business day."
+      def drawer_contents(standalone: false)
+        render UI::Drawer::Header.new(
+          title:        "Request early payout",
+          subtitle:     "Our ops team reviews requests within 1 business day.",
+          category:     "Payouts",
+          icon:         :wallet,
+          palette:      "brand",
+          close_action: standalone ? nil : "click->drawer#close"
+        )
+
+        form(action: payout_requests_path, method: "post",
+             id: "payout-request-form",
+             class: "flex-1 overflow-y-auto",
+             data: { turbo_frame: "_top" }) do
+          input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
+
+          # Available balance summary section
+          render UI::Drawer::Section.new(
+            title:   "Available unsettled balance",
+            icon:    :wallet,
+            palette: "green",
+            border:  true
+          ) do
+            div(class: "rounded-xl p-4",
+                style: "background:#{SURFACE};border:1px solid #{BORDER}") do
+              div(class: "flex items-center justify-between gap-2 mb-1.5") do
+                span(class: "text-[12px] font-medium text-gray-500") { plain "Ready to request" }
+                span(class: "#{BADGE_XS} #{STATUS_SUCCESS}") { plain "Cleared funds" }
+              end
+              render_formatted_metric_value(format_money(@unsettled_amount, currency: @unsettled_currency))
+              p(class: "#{TYPE_CAPTION} mt-2") do
+                if @unsettled_amount.positive?
+                  plain "Funds collected from settled transactions awaiting your next scheduled disbursement."
+                else
+                  plain "You currently have no unsettled funds available for early disbursement."
+                end
+              end
             end
           end
 
-          form(action: payout_requests_path, method: "post") do
-            input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
-
-            # Amount field
-            div(class: "px-6 py-5 border-b border-gray-100") do
-              label(class: "block text-[10.5px] font-semibold text-gray-400 uppercase tracking-widest mb-3") do
-                plain "Amount (#{@unsettled_currency}) — optional"
+          # Amount section
+          render UI::Drawer::Section.new(
+            title:   "Payout amount",
+            icon:    :credit_card,
+            palette: "brand",
+            hint:    "Leave blank to request your full unsettled balance, or specify a partial amount.",
+            border:  true
+          ) do
+            div(class: "relative") do
+              span(class: "absolute left-3.5 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded " \
+                          "bg-gray-100 #{TYPE_CAPTION} font-semibold pointer-events-none select-none") do
+                plain @unsettled_currency
               end
-              div(class: "relative max-w-xs") do
-                span(class: "absolute left-3 top-1/2 -translate-y-1/2 text-[13px] font-medium text-gray-400") do
-                  plain @unsettled_currency
-                end
-                input(
-                  type:        "number",
-                  name:        "amount",
-                  min:         "1",
-                  step:        "0.01",
-                  placeholder: "Leave blank for full balance",
-                  class:       "w-full pl-14 pr-4 py-2.5 rounded-xl border border-gray-200 text-[13.5px] " \
-                               "focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60"
-                )
-              end
-              p(class: "#{TYPE_CAPTION} mt-2") do
-                plain "Maximum: #{format_money(@unsettled_amount, currency: @unsettled_currency)}"
-              end
-            end
-
-            # Reason field
-            div(class: "px-6 py-5 border-b border-gray-100") do
-              label(class: "block text-[10.5px] font-semibold text-gray-400 uppercase tracking-widest mb-3") do
-                plain "Reason *"
-              end
-              textarea(
-                name:        "reason",
-                rows:        "4",
-                required:    true,
-                placeholder: "e.g. Urgent supplier payment due Friday — need funds two days early.",
-                class:       "w-full px-4 py-3 rounded-xl border border-gray-200 text-[13.5px] leading-relaxed " \
-                             "focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 resize-none"
+              input(
+                type:        "number",
+                name:        "amount",
+                min:         "1",
+                max:         (@unsettled_amount > 0 ? (@unsettled_amount / 100.0).round(2) : nil),
+                step:        "0.01",
+                placeholder: @unsettled_amount > 0 ? sprintf("%.2f (Full balance)", @unsettled_amount / 100.0) : "0.00",
+                class:       "#{INPUT_FIELD} !pl-16 font-mono text-[13.5px] tabular-nums"
               )
-              p(class: "#{TYPE_CAPTION} mt-2") { plain "Minimum 10 characters. Be specific — it helps ops prioritise." }
             end
+            if @unsettled_amount.positive?
+              p(class: "#{TYPE_CAPTION} mt-2") do
+                plain "Maximum requestable: #{format_money(@unsettled_amount, currency: @unsettled_currency)}"
+              end
+            end
+          end
 
-            div(class: "px-6 py-4 flex items-center justify-between") do
-              a(href: payouts_path, class: "text-[13px] text-gray-400 no-underline hover:text-gray-600") do
-                plain "Cancel"
-              end
-              render UI::Button.new(variant: :primary, type: "submit") do
-                render UI::Icon.new(:paper_plane, class: ICON_SM)
-                plain "Submit request"
-              end
+          # Reason section
+          render UI::Drawer::Section.new(
+            title:   "Reason for early payout",
+            icon:    :file,
+            palette: "amber",
+            hint:    "Minimum 10 characters. Be specific so our operations team can prioritise your request.",
+            border:  false
+          ) do
+            textarea(
+              name:        "reason",
+              rows:        4,
+              required:    true,
+              minlength:   10,
+              placeholder: "e.g. Urgent supplier payment due Friday — requesting early settlement of cleared MoMo collections.",
+              class:       TEXTAREA_FIELD
+            )
+          end
+        end
+
+        # Pinned drawer footer
+        div(class: "mt-auto flex-shrink-0 sticky bottom-0 z-10 border-t border-gray-100 bg-white px-6 py-4 flex items-center justify-between") do
+          if standalone
+            a(href: payouts_path,
+              class: "text-[12.5px] text-gray-400 hover:text-gray-700 transition-colors no-underline") do
+              plain "Cancel"
             end
+          else
+            button(type: "button",
+                   data: { action: "click->drawer#close" },
+                   class: "text-[12.5px] text-gray-400 hover:text-gray-700 transition-colors bg-transparent border-0 cursor-pointer p-0") do
+              plain "Cancel"
+            end
+          end
+
+          render UI::Button.new(variant: :primary, type: "submit", form: "payout-request-form") do
+            render UI::Icon.new(:paper_plane, class: ICON_SM)
+            plain "Submit request"
           end
         end
       end

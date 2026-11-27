@@ -208,22 +208,6 @@ module Payments
         end
       end
 
-      def stat_cell(label, value, sub:, icon:, color:, tint:)
-        div(class: "#{SURFACE_CARD} px-5 py-5 flex items-start gap-4") do
-          div(class: "w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0",
-              style: "background:#{tint}") do
-            span(class: "flex w-[18px] h-[18px]", style: "color:#{color}") do
-              render UI::Icon.new(icon, class: "w-full h-full")
-            end
-          end
-          div do
-            p(class: "text-[20px] font-bold tabular-nums text-gray-900 leading-tight") { plain value }
-            p(class: "#{TYPE_MICRO} mt-[3px]") { plain label }
-            p(class: "#{TYPE_CAPTION} mt-1") { plain sub }
-          end
-        end
-      end
-
       # ── Upcoming releases forecast ────────────────────────────────────────────
 
       def forecast_card
@@ -244,18 +228,10 @@ module Payments
           div(class: "grid grid-cols-3 divide-x divide-gray-100") do
             buckets.each do |b|
               amount = @forecast[b[:key]].to_i
-              div(class: "px-6 py-5 flex items-start gap-3") do
-                div(class: "w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 mt-[2px]",
-                    style: "background:#{b[:tint]}") do
-                  span(class: "flex w-[15px] h-[15px]", style: "color:#{b[:color]}") do
-                    render UI::Icon.new(:clock, class: "w-full h-full")
-                  end
-                end
-                div do
-                  p(class: TYPE_MICRO) { plain b[:label] }
-                  p(class: "text-[17px] font-bold tabular-nums text-gray-900 mt-1 leading-tight") do
-                    plain format_amount(amount, currency)
-                  end
+              div(class: "px-6 py-5 flex flex-col justify-between") do
+                span(class: "text-[13px] font-medium text-gray-500") { plain b[:label] }
+                div(class: "mt-2") do
+                  render_formatted_metric_value(format_amount(amount, currency))
                 end
               end
             end

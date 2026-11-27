@@ -6,18 +6,23 @@ module Ai
       include UI::Theme
 
       SUGGESTIONS = [
-        { icon: :chart,         label: "Payment volume",        desc: "This month across all merchants",        bg: "rgba(99,102,241,0.08)",  color: "#6366f1" },
-        { icon: :bar_chart,     label: "Provider health",       desc: "Real-time PSP and MoMo status",          bg: "rgba(16,185,129,0.08)",  color: "#10b981" },
-        { icon: :trending_down, label: "Failed payments",       desc: "Failure patterns and root causes",       bg: "rgba(239,68,68,0.08)",   color: "#ef4444" },
-        { icon: :swap,          label: "MoMo vs card split",    desc: "Payment method breakdown by volume",     bg: "rgba(59,130,246,0.08)",  color: "#3b82f6" },
-        { icon: :bank,          label: "Stuck settlements",     desc: "Batches pending or delayed",             bg: "rgba(245,158,11,0.08)",  color: "#f59e0b" },
-        { icon: :filter,        label: "Risk flag summary",     desc: "Open screening hits and review queue",   bg: "rgba(139,92,246,0.08)",  color: "#8b5cf6" }
+        { icon: :trending_up,   label: "Payment volume this month", desc: "Gross & net totals across all merchants" },
+        { icon: :check_circle,  label: "Provider health check",     desc: "Real-time MoMo & PSP success rates"      },
+        { icon: :trending_down, label: "Failed payments today",     desc: "Failure patterns and root causes"        },
+        { icon: :swap,          label: "MoMo vs card split",        desc: "Channel share by transaction volume"     },
+        { icon: :bank,          label: "Stuck settlements",         desc: "Batches pending or delayed"              },
+        { icon: :shield,        label: "Risk flag summary",         desc: "Open screening hits and review queue"    }
       ].freeze
 
       def view_template
-        render Layout::Shell.new(active_nav: :ai_chat, title: "AI Analytics",
-                                 padded: false, hide_sidebar: true,
-                                 hide_topbar: true, show_kyb_banner: false) do
+        render Layout::Shell.new(
+          active_nav:      :ai_chat,
+          title:           "AI Assistant",
+          padded:          false,
+          hide_sidebar:    true,
+          hide_topbar:     true,
+          show_kyb_banner: false
+        ) do
           full_page
         end
       end
@@ -26,81 +31,95 @@ module Ai
 
       def full_page
         div(class: "flex h-full overflow-hidden",
+            style: "background:var(--page-bg)",
             data: { controller: "ai-page",
-                    ai_page_chat_url_value: "/ai/ops-chat",
-                    ai_page_avatar_url_value: asset_path("chatbot.jpeg") }) do
+                    ai_page_chat_url_value: "/ai/ops-chat" }) do
           thread_sidebar
           main_area
         end
       end
 
+      # ── Left Thread History Panel ─────────────────────────────────────────────
+
       def thread_sidebar
-        div(class: "w-[220px] flex-shrink-0 flex flex-col h-full",
-            style: "background:#fff;border-right:1px solid #f0f0f0") do
+        div(class: "w-[264px] flex-shrink-0 flex flex-col h-full",
+            style: "background:#{CARD_BG};border-right:1px solid #{BORDER}") do
           sidebar_header
           sidebar_new_chat_btn
           sidebar_search
-          sidebar_section_label("Recent")
+          sidebar_section_label("Recent conversations")
           sidebar_thread_list
+          sidebar_footer
+        end
+      end
+
+      def sidebar_header
+        div(class: "flex items-center justify-between px-4 h-[56px] flex-shrink-0",
+            style: "border-bottom:1px solid #{BORDER}") do
+          div(class: "flex items-center gap-2.5 min-w-0") do
+            div(class: "w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0",
+                style: "background:rgba(61,71,245,0.09);color:#3D47F5") do
+              span(class: "flex w-[14px] h-[14px]") { render UI::Icon.new(:sparkles, class: "w-full h-full") }
+            end
+            span(style: "font-size:14px;font-weight:700;color:#{INK};letter-spacing:-0.015em") do
+              plain "Yagye AI"
+            end
+          end
+
+          a(href: authenticated_root_path,
+            class: "topbar-icon-btn inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg no-underline",
+            style: "color:#{MUTED_TEXT};border:1px solid #{BORDER};background:#{SURFACE}",
+            title: "Return to portal") do
+            span(class: "flex w-[12px] h-[12px]") { render UI::Icon.new(:arrow_left, class: "w-full h-full") }
+            span(style: "font-size:11.5px;font-weight:600") { plain "Portal" }
+          end
+        end
+      end
+
+      def sidebar_new_chat_btn
+        div(class: "p-3 pb-2") do
+          button(type: "button",
+                 class: "flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl " \
+                        "text-[12.5px] font-semibold transition-all cursor-pointer",
+                 style: "background:#{SURFACE};color:#{INK};border:1px solid #{BORDER}",
+                 data: { action: "click->ai-page#newChat" }) do
+            div(class: "flex items-center gap-2") do
+              span(class: "flex w-[13px] h-[13px]", style: "color:#3D47F5") do
+                render UI::Icon.new(:sparkles, class: "w-full h-full")
+              end
+              plain "New chat"
+            end
+            span(class: "flex w-[12px] h-[12px]", style: "color:#{MUTED_TEXT}") do
+              render UI::Icon.new(:plus, class: "w-full h-full")
+            end
+          end
         end
       end
 
       def sidebar_search
-        div(class: "px-3 pb-2") do
-          div(class: "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg",
-              style: "background:#f9fafb;border:1px solid #f0f0f0") do
-            span(class: "flex-shrink-0 flex w-[11px] h-[11px]",
-                 style: "color:#d1d5db") do
+        div(class: "px-3 pb-2.5") do
+          div(class: "flex items-center gap-2 px-3 h-8 rounded-lg",
+              style: "background:#{SURFACE};border:1px solid #{BORDER}") do
+            span(class: "flex-shrink-0 flex w-[12px] h-[12px]",
+                 style: "color:#{SUBTLE_TEXT}") do
               render UI::Icon.new(:search, class: "w-full h-full")
             end
             input(type: "text",
-                  placeholder: "Search…",
+                  placeholder: "Filter threads…",
                   class: "flex-1 bg-transparent border-0 outline-none text-[12px] " \
-                         "text-gray-700 placeholder-gray-400",
+                         "placeholder-gray-400 min-w-0",
+                  style: "color:#{BODY_TEXT}",
                   data: { ai_page_target: "searchInput",
                           action: "input->ai-page#filterThreads" })
           end
         end
       end
 
-      def sidebar_header
-        div(class: "flex items-center justify-between px-3 py-2.5",
-            style: "border-bottom:1px solid #f5f5f5") do
-          a(href: authenticated_root_path,
-            class: "w-7 h-7 flex items-center justify-center rounded-lg transition-colors hover:bg-gray-100",
-            style: "color:#9ca3af",
-            title: "Back to dashboard") do
-            span(class: "flex w-[13px] h-[13px]") { render UI::Icon.new(:arrow_left, class: "w-full h-full") }
-          end
-          img(src: asset_path("yagye.png"), alt: "Yagye",
-              style: "height:16px;width:auto;object-fit:contain;opacity:0.7")
-          div(class: "w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-bold",
-              style: "background:rgba(61,71,245,0.1);color:#3D47F5") do
-            plain user_initials
-          end
-        end
-      end
-
-      def sidebar_new_chat_btn
-        div(class: "px-3 pt-3 pb-2") do
-          button(type: "button",
-                 class: "flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl " \
-                        "text-[12.5px] font-medium transition-colors " \
-                        "hover:bg-gray-100 active:bg-gray-200",
-                 style: "background:#f3f4f6;color:#374151;border:1px solid #ebebeb",
-                 data: { action: "click->ai-page#newChat" }) do
-            span(class: "flex w-[11px] h-[11px]", style: "color:#6b7280") do
-              render UI::Icon.new(:plus, class: "w-full h-full")
-            end
-            plain "New conversation"
-          end
-        end
-      end
-
       def sidebar_section_label(text)
         div(class: "px-4 pt-1 pb-1.5") do
-          p(class: "text-[10px] font-bold uppercase tracking-[0.08em]",
-            style: "color:#c4c9d4") { plain text }
+          p(style: "font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#{SUBTLE_TEXT}") do
+            plain text
+          end
         end
       end
 
@@ -109,15 +128,36 @@ module Ai
             data: { ai_page_target: "threadsList" }) do
           3.times do
             div(class: "mx-1 my-1.5 h-[42px] rounded-xl animate-pulse",
-                style: "background:#f3f4f6")
+                style: "background:#{BORDER}")
           end
         end
       end
 
+      def sidebar_footer
+        user = current_user
+        return unless user
+
+        div(class: "flex items-center justify-between gap-2.5 px-4 py-3 flex-shrink-0",
+            style: "border-top:1px solid #{BORDER}") do
+          div(class: "flex items-center gap-2.5 min-w-0") do
+            render UI::Avatar.new(user_initials(user), size: :sm)
+            div(class: "min-w-0") do
+              p(style: "font-size:12.5px;font-weight:600;color:#{INK};line-height:1.2",
+                class: "truncate") { plain user.full_name }
+              p(style: "font-size:11px;color:#{MUTED_TEXT};line-height:1.2;margin-top:1px",
+                class: "truncate") { plain "Internal Operations" }
+            end
+          end
+        end
+      end
+
+      # ── Main Chat Canvas ──────────────────────────────────────────────────────
+
       def main_area
         div(class: "flex-1 flex flex-col min-w-0 overflow-hidden",
-            style: "background:#f9fafb") do
+            style: "background:var(--page-bg)") do
           div(class: "flex-1 overflow-y-auto pt-6",
+              style: "scroll-behavior:smooth",
               data: { ai_page_target: "messages" }) do
             welcome_section
           end
@@ -126,50 +166,60 @@ module Ai
       end
 
       def welcome_section
-        div(class: "flex flex-col items-center justify-center min-h-full px-6 pb-24 pt-12 text-center",
+        div(class: "flex flex-col items-center justify-center min-h-full px-6 pb-16 pt-8",
             data: { ai_page_target: "welcome" }) do
-          div(class: "relative mx-auto mb-8",
-              style: "width:72px;height:72px") do
-            div(style: "position:absolute;inset:-20px;background:radial-gradient(circle," \
-                       "rgba(61,71,245,0.12) 0%,transparent 70%);border-radius:50%;pointer-events:none")
-            div(class: "w-full h-full rounded-2xl flex items-center justify-center",
-                style: "background:#fff;box-shadow:0 2px 16px rgba(61,71,245,0.12)," \
-                       "0 1px 4px rgba(0,0,0,0.06);border:1px solid rgba(61,71,245,0.08)") do
-              img(src: asset_path("yagye.png"), alt: "Yagye",
-                  style: "width:36px;height:36px;object-fit:contain")
+          div(class: "max-w-[660px] w-full") do
+            # Hero badge + greeting
+            div(class: "flex flex-col items-center text-center mb-8") do
+              div(class: "w-12 h-12 rounded-2xl flex items-center justify-center mb-4",
+                  style: "background:#{CARD_BG};border:1px solid #{BORDER};" \
+                         "box-shadow:0 2px 10px rgba(61,71,245,0.08);color:#3D47F5") do
+                span(class: "flex w-[22px] h-[22px]") { render UI::Icon.new(:sparkles, class: "w-full h-full") }
+              end
+
+              p(style: "font-size:13.5px;font-weight:500;color:#{MUTED_TEXT};margin-bottom:4px") do
+                plain "Hi #{current_user_first_name},"
+              end
+              h1(style: "font-family:'Plus Jakarta Sans',sans-serif;font-size:26px;font-weight:700;" \
+                        "color:#{INK};letter-spacing:-0.03em;line-height:1.15;margin-bottom:8px") do
+                plain "What would you like to analyze?"
+              end
+              p(style: "font-size:13.5px;color:#{MUTED_TEXT};max-width:440px;line-height:1.5") do
+                plain "Monitor platform-wide volume, inspect provider health, review risk flags, or attach a CSV to audit."
+              end
             end
-          end
 
-          p(class: "text-[14px] font-medium mb-1.5",
-            style: "color:#9ca3af") { plain "Hi #{current_user_first_name}," }
-          p(class: "text-[28px] font-bold mb-2",
-            style: "color:#0f172a;letter-spacing:-0.03em;line-height:1.1") { plain "How can I help?" }
-          p(class: "text-[13.5px] mb-10 max-w-[340px] leading-relaxed",
-            style: "color:#a3aab8") do
-            plain "Analyze payments, monitor providers, review risk, and more."
-          end
+            # Suggested prompts 2-column grid
+            p(style: "font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;" \
+                     "color:#{SUBTLE_TEXT};margin-bottom:10px") do
+              plain "Suggested prompts"
+            end
 
-          div(class: "grid grid-cols-2 md:grid-cols-3 gap-2.5 max-w-[640px] w-full text-left") do
-            SUGGESTIONS.each do |s|
-              button(type: "button",
-                     class: "group flex flex-col px-4 py-4 rounded-2xl transition-all text-left " \
-                            "bg-white border border-gray-100/80 " \
-                            "hover:border-gray-200 hover:shadow-md hover:-translate-y-0.5 " \
-                            "active:translate-y-0 active:shadow-sm",
-                     style: "box-shadow:0 1px 3px rgba(0,0,0,0.04)",
-                     data: { action: "click->ai-page#suggest",
-                             ai_page_text_param: s[:label] }) do
-                div(class: "w-8 h-8 rounded-xl flex items-center justify-center mb-3",
-                    style: "background:#{s[:bg]}") do
-                  span(class: "flex w-[14px] h-[14px]",
-                       style: "color:#{s[:color]}") do
-                    render UI::Icon.new(s[:icon], class: "w-full h-full")
+            div(class: "grid grid-cols-1 md:grid-cols-2 gap-2.5 w-full text-left") do
+              SUGGESTIONS.each do |s|
+                button(type: "button",
+                       class: "ai-suggestion-chip group flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl transition-all text-left cursor-pointer",
+                       style: "border:1px solid #{BORDER};background:#{CARD_BG};color:#{INK}",
+                       data: { action: "click->ai-page#suggest",
+                               ai_page_text_param: s[:label] }) do
+                  div(class: "flex items-center gap-3 min-w-0") do
+                    div(class: "w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0",
+                        style: "background:#{SURFACE};border:1px solid #{BORDER};color:#3D47F5") do
+                      span(class: "flex w-[14px] h-[14px]") do
+                        render UI::Icon.new(s[:icon], class: "w-full h-full")
+                      end
+                    end
+                    div(class: "min-w-0") do
+                      p(style: "font-size:13px;font-weight:600;color:#{INK};line-height:1.25") { plain s[:label] }
+                      p(style: "font-size:11.5px;color:#{MUTED_TEXT};line-height:1.3;margin-top:2px",
+                        class: "truncate") { plain s[:desc] }
+                    end
+                  end
+                  span(class: "flex w-[13px] h-[13px] flex-shrink-0 opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all",
+                       style: "color:#{MUTED_TEXT}") do
+                    render UI::Icon.new(:arrow_right, class: "w-full h-full")
                   end
                 end
-                p(class: "text-[13px] font-semibold mb-0.5 leading-tight",
-                  style: "color:#0f172a") { plain s[:label] }
-                p(class: "text-[11.5px] leading-snug",
-                  style: "color:#9ca3af") { plain s[:desc] }
               end
             end
           end
@@ -177,69 +227,76 @@ module Ai
       end
 
       def input_bar
-        div(class: "flex-shrink-0 px-6 py-5",
-            style: "background:#f9fafb") do
-          div(class: "hidden mb-3 flex justify-center",
-              data: { ai_page_target: "fileChip" }) do
-            div(class: "flex items-center gap-2 px-3 py-1.5 rounded-[10px] w-fit",
-                style: "background:#f1f5f9;border:1px solid #e2e8f0") do
-              span(class: "flex-shrink-0 flex w-[11px] h-[11px]",
-                   style: "color:#94a3b8") { render UI::Icon.new(:file, class: "w-full h-full") }
-              span(class: "text-[11.5px] font-medium max-w-[220px] truncate",
-                   style: "color:#475569",
-                   data: { ai_page_target: "fileLabel" }) { }
-              button(type: "button",
-                     class: "flex-shrink-0 flex w-[11px] h-[11px] ml-1.5 hover:opacity-70 transition-opacity",
-                     style: "color:#94a3b8",
-                     data: { action: "click->ai-page#removeFile" }) do
-                render UI::Icon.new(:x, class: "w-full h-full")
-              end
-            end
-          end
-
-          form(data: { action: "submit->ai-page#send",
-                       ai_page_target: "form",
-                       turbo: false }) do
-            div(class: "max-w-[720px] mx-auto rounded-2xl overflow-hidden transition-all",
-                style: "background:#fff;" \
-                       "border:1.5px solid #e8eaed;" \
-                       "box-shadow:0 4px 20px rgba(0,0,0,0.06),0 1px 4px rgba(0,0,0,0.04)") do
-              div(class: "flex items-end px-4 py-3 gap-3") do
-                textarea(name: "message",
-                         rows: 1,
-                         placeholder: "Ask about payments, providers, risk, or settlements…",
-                         class: "flex-1 resize-none border-0 bg-transparent text-[14px] " \
-                                "text-gray-800 leading-relaxed placeholder-gray-400 outline-none " \
-                                "max-h-[140px] py-0.5",
-                         data: { ai_page_target: "input",
-                                 action: "keydown->ai-page#keydown input->ai-page#autoResizeInput" })
-                div(class: "flex items-center gap-1.5 flex-shrink-0 pb-0.5") do
-                  button(type: "button",
-                         class: "w-8 h-8 rounded-xl flex items-center justify-center " \
-                                "transition-colors hover:bg-gray-100",
-                         style: "color:#9ca3af",
-                         title: "Attach CSV",
-                         data: { action: "click->ai-page#attach" }) do
-                    span(class: "flex w-[14px] h-[14px]") { render UI::Icon.new(:file, class: "w-full h-full") }
-                  end
-                  button(type: "submit",
-                         class: "h-8 w-8 rounded-xl flex items-center justify-center " \
-                                "text-white transition-all " \
-                                "disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90 active:scale-95",
-                         style: "background:#3D47F5",
-                         data: { ai_page_target: "submit" }) do
-                    span(class: "flex w-[14px] h-[14px]") do
-                      render UI::Icon.new(:paper_plane, class: "w-full h-full")
-                    end
-                  end
+        div(class: "flex-shrink-0 px-6 pb-6 pt-2",
+            style: "background:var(--page-bg)") do
+          div(class: "max-w-[720px] mx-auto") do
+            # CSV file chip
+            div(class: "hidden mb-2.5",
+                data: { ai_page_target: "fileChip" }) do
+              div(class: "flex items-center gap-2 px-3 py-1.5 rounded-[10px] w-fit",
+                  style: "background:#{CARD_BG};border:1px solid #{BORDER_MED}") do
+                span(class: "flex-shrink-0 flex w-[12px] h-[12px]",
+                     style: "color:#3D47F5") { render UI::Icon.new(:paperclip, class: "w-full h-full") }
+                span(class: "text-[11.5px] font-medium max-w-[260px] truncate",
+                     style: "color:#{BODY_TEXT}",
+                     data: { ai_page_target: "fileLabel" }) { }
+                button(type: "button",
+                       class: "flex-shrink-0 flex w-[12px] h-[12px] ml-1 hover:opacity-75 cursor-pointer",
+                       style: "color:#{MUTED_TEXT};background:none;border:0;padding:0",
+                       data: { action: "click->ai-page#removeFile" }) do
+                  render UI::Icon.new(:x, class: "w-full h-full")
                 end
               end
             end
 
-            input(type: "file", accept: ".csv,text/csv",
-                  class: "hidden",
-                  data: { ai_page_target: "fileInput",
-                          action: "change->ai-page#fileChange" })
+            form(data: { action: "submit->ai-page#send",
+                         ai_page_target: "form",
+                         turbo: false }) do
+              div(class: "ai-input-wrap flex flex-col rounded-2xl transition-all",
+                  style: "border:1px solid #{BORDER_MED};background:#{CARD_BG};" \
+                         "box-shadow:0 4px 16px rgba(0,0,0,0.04);padding:12px 14px 10px") do
+                textarea(name: "message",
+                         rows: 1,
+                         placeholder: "Ask Yagye AI about payments, providers, risk, or settlements…",
+                         class: "w-full resize-none border-0 bg-transparent text-[14px] " \
+                                "leading-relaxed placeholder-gray-400 outline-none max-h-[140px]",
+                         style: "color:#{INK}",
+                         data: { ai_page_target: "input",
+                                 action: "keydown->ai-page#keydown input->ai-page#autoResizeInput" })
+
+                div(class: "flex items-center justify-between pt-2.5 mt-1") do
+                  div(class: "flex items-center gap-1") do
+                    button(type: "button",
+                           class: "topbar-icon-btn inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-[12px] font-medium",
+                           style: "color:#{MUTED_TEXT}",
+                           title: "Attach CSV data",
+                           data: { action: "click->ai-page#attach" }) do
+                      span(class: "flex w-[13px] h-[13px]") { render UI::Icon.new(:paperclip, class: "w-full h-full") }
+                      span { plain "Attach CSV" }
+                    end
+                  end
+
+                  div(class: "flex items-center gap-2.5") do
+                    span(style: "font-size:11px;color:#{SUBTLE_TEXT};font-weight:500") { plain "Enter ↵" }
+                    button(type: "submit",
+                           class: "w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer " \
+                                  "disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90",
+                           style: "background:#3D47F5;color:#fff;border:0",
+                           title: "Send message",
+                           data: { ai_page_target: "submit" }) do
+                      span(class: "flex w-[14px] h-[14px]") do
+                        render UI::Icon.new(:arrow_up, class: "w-full h-full")
+                      end
+                    end
+                  end
+                end
+              end
+
+              input(type: "file", accept: ".csv,text/csv",
+                    class: "hidden",
+                    data: { ai_page_target: "fileInput",
+                            action: "change->ai-page#fileChange" })
+            end
           end
         end
       end
@@ -248,8 +305,8 @@ module Ai
         current_user&.full_name.to_s.split.first.presence || "there"
       end
 
-      def user_initials
-        current_user&.full_name.to_s.split.map { |w| w[0] }.first(2).join.upcase.presence || "?"
+      def user_initials(user)
+        user.full_name.to_s.split.map { |w| w[0] }.first(2).join.upcase.presence || "?"
       end
     end
   end

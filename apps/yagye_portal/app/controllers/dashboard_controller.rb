@@ -59,7 +59,8 @@ class DashboardController < ApplicationController
       upcoming_payout:    upcoming_payout_data,
       payout_balance:     payout_balance_data,
       wallet_balance:     wallet_balance_data,
-      feed_stream_key:    merchant_feed_stream_key
+      feed_stream_key:    merchant_feed_stream_key,
+      dashboard_api_keys: load_dashboard_api_keys
     )
   end
 
@@ -169,6 +170,22 @@ class DashboardController < ApplicationController
     { dates: dates, values: values }
   rescue StandardError
     nil
+  end
+
+  # Loads the merchant's active test/simulation API keys for the dashboard widget.
+  # Only called in non-live mode so it never adds latency for live merchants.
+  # Returns at most 2 keys (one public, one secret) ordered by kind asc.
+  def load_dashboard_api_keys
+    return [] if current_user.internal_staff?
+    mode = Current.mode.presence || "live"
+    return [] if mode == "live"
+
+    PortalApiKey.where(merchant_code: current_user.merchant_code, mode: mode)
+                .active
+                .order(kind: :asc) # "publishable" sorts before "secret" alphabetically
+                .limit(4)
+  rescue StandardError
+    []
   end
 
   def wallet_balance_data

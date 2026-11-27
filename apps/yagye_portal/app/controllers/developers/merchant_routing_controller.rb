@@ -3,15 +3,19 @@
 module Developers
   class MerchantRoutingController < ApplicationController
     before_action :require_approved_merchant!
+    skip_before_action :require_approved_merchant!, only: :index
 
     def index
       authorize :developers, :manage_merchant_routing?
+      if kyb_locked?
+        return render Developers::MerchantRoutingIndexView.new(configurations: [], kyb_locked: true)
+      end
       result = core.list_routing_configurations(
         scope: "merchant",
         merchant_code: current_user.merchant_code
       )
       @configurations = result.success? ? (result.body["data"] || []) : []
-      render Developers::MerchantRoutingIndexView.new(configurations: @configurations)
+      render Developers::MerchantRoutingIndexView.new(configurations: @configurations, kyb_locked: false)
     end
 
     def new
@@ -152,6 +156,10 @@ module Developers
         "flutterwave"  => "#F5A623",
         "flutterwave_gh" => "#F5A623"
       }.fetch(code.to_s, "#6b7280")
+    end
+
+    def kyb_locked?
+      !current_user.internal_staff? && (current_user.merchant_tier || 0) < 2
     end
 
     def require_approved_merchant!

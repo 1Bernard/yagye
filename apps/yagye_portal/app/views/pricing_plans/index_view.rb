@@ -45,10 +45,10 @@ module PricingPlans
 
     def stat_band
       render UI::Grid.new(columns: 4) do
-        stat_cell("Total plans",   @stats[:total].to_s,    icon: :tag,          color: BRAND,  tint: TINT_BRAND)
-        stat_cell("Active",        @stats[:active].to_s,   icon: :check_circle, color: GREEN,  tint: TINT_GREEN)
-        stat_cell("Draft",         @stats[:draft].to_s,    icon: :clock,        color: AMBER,  tint: TINT_AMBER)
-        stat_cell("Archived",      @stats[:archived].to_s, icon: :archive,      color: PURPLE, tint: TINT_PURPLE)
+        stat_cell("Total plans", @stats[:total].to_s,    sub: "Configured pricing schedules")
+        stat_cell("Active",      @stats[:active].to_s,   sub: "Currently published and live")
+        stat_cell("Draft",       @stats[:draft].to_s,    sub: "Unpublished draft versions")
+        stat_cell("Archived",    @stats[:archived].to_s, sub: "Superseded historical plans")
       end
     end
 

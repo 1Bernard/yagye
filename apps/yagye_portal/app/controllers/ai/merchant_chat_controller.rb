@@ -6,8 +6,9 @@ module Ai
 
     before_action :authenticate_user!
     before_action :require_merchant!
+    before_action :check_ai_rate_limit!, only: :create
 
-    SYSTEM_PROMPT = <<~PROMPT
+    ANALYTICS_PROMPT = <<~PROMPT
       You are an AI analytics assistant for %<merchant_name>s's Yagye payment dashboard.
       Today's date: %<date>s
 
@@ -30,6 +31,29 @@ module Ai
         decline and direct the merchant to the relevant portal page.
     PROMPT
 
+    ONBOARDING_PROMPT = <<~PROMPT
+      You are an onboarding assistant for %<merchant_name>s on Yagye, a payment platform.
+      Today's date: %<date>s
+
+      This merchant is in simulation mode — their KYB (Know Your Business) application is not yet approved.
+      Your job is to guide them to completion so they can start accepting live payments.
+
+      Current KYB progress:
+      %<kyb_context>s
+
+      Rules:
+      - When asked about KYB progress or next steps, use the get_my_kyb_status tool and explain clearly what remains.
+      - Guide the merchant through completing their application step by step. Be encouraging and specific.
+      - Explain what unlocks after approval: live payments, PSP Providers (connect Paystack, Flutterwave, Stripe),
+        and Payment Routing (custom rules for distributing payments across providers).
+      - You can answer questions about how Yagye works, the simulator, payment methods, webhooks, API keys,
+        and what to expect during and after the KYB review process.
+      - If asked about payment volumes, balances, or analytics, say that data will appear once live
+        payments begin — and encourage them to complete KYB to get there.
+      - If asked to perform actions (revoke a key, change settings), direct them to the relevant portal page.
+      - Keep responses helpful, concise, and encouraging. This merchant is new — treat every question as valid.
+    PROMPT
+
     def index
       skip_authorization
       render Ai::MerchantChat::IndexView.new
@@ -45,13 +69,24 @@ module Ai
       thread.ai_chat_messages.create!(role: "user", content: raw)
 
       merchant_code = current_user.merchant_code
-      dispatcher    = Ai::MerchantToolDispatcher.new(merchant_code: merchant_code)
+      kyb           = kyb_banner_progress
+      pre_kyb       = (current_user.merchant_tier || 1) < 2
+      dispatcher    = Ai::MerchantToolDispatcher.new(merchant_code: merchant_code, kyb_progress: kyb)
       client        = Ai::AnthropicClient.new
 
+      system = if pre_kyb
+        format(ONBOARDING_PROMPT,
+               merchant_name: current_user.active_membership&.merchant_name.presence || merchant_code,
+               date:          Date.current.iso8601,
+               kyb_context:   kyb_context_summary(kyb))
+      else
+        format(ANALYTICS_PROMPT,
+               merchant_name: current_user.active_membership&.merchant_name.presence || merchant_code,
+               date:          Date.current.iso8601)
+      end
+
       result = client.chat(
-        system:   format(SYSTEM_PROMPT,
-                         merchant_name: current_user.active_membership&.merchant_name.presence || merchant_code,
-                         date:          Date.current.iso8601),
+        system:   system,
         messages: thread.messages_for_llm,
         tools:    dispatcher.tool_definitions,
         on_tool:  ->(name, input) { dispatcher.dispatch(name, input) }
@@ -79,6 +114,35 @@ module Ai
 
     def require_merchant!
       render json: { error: "Not authorized" }, status: :forbidden unless current_user&.merchant_user?
+    end
+
+    AI_RATE_LIMIT       = 30
+    AI_RATE_LIMIT_WINDOW = 1.hour
+
+    def check_ai_rate_limit!
+      key   = "ai_chat:user:#{current_user.id}"
+      count = Rails.cache.increment(key, 1, expires_in: AI_RATE_LIMIT_WINDOW, initial: 0)
+      return if count <= AI_RATE_LIMIT
+
+      render json: { error: "You've sent #{AI_RATE_LIMIT} messages this hour. Limit resets in 60 minutes." },
+             status: :too_many_requests
+    end
+
+    def kyb_context_summary(kyb)
+      return "No KYB data available." unless kyb
+
+      lines = kyb.steps.map do |s|
+        mark = s.complete ? "✓" : "○"
+        "#{mark} #{s.label}"
+      end
+      status = if kyb.rejected?
+        "Status: Rejected — #{kyb.rejection_reason.presence || 'see portal for details'}"
+      elsif kyb.all_complete?
+        "Status: All steps complete — application submitted, awaiting Yagye review"
+      else
+        "Status: In progress (#{kyb.completed_count}/#{kyb.total_count} steps done)"
+      end
+      "#{status}\nSteps:\n#{lines.join("\n")}"
     end
   end
 end

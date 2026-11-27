@@ -12,12 +12,14 @@ module Ai
       "30d"   => -> { 30.days.ago..Time.current }
     }.freeze
 
-    def initialize(merchant_code:)
+    def initialize(merchant_code:, kyb_progress: nil)
       @merchant_code = merchant_code
+      @kyb_progress  = kyb_progress
     end
 
     def dispatch(tool_name, input)
       case tool_name
+      when "get_my_kyb_status"          then get_my_kyb_status
       when "get_my_payment_volume"      then get_my_payment_volume(input)
       when "get_my_recent_payments"     then get_my_recent_payments(input)
       when "get_my_payout_balance"      then get_my_payout_balance
@@ -29,7 +31,15 @@ module Ai
     end
 
     def tool_definitions
-      [
+      kyb_tools = @kyb_progress ? [
+        {
+          name: "get_my_kyb_status",
+          description: "Returns the merchant's current KYB (Know Your Business) application status and step-by-step completion progress.",
+          input_schema: { type: "object", properties: {} }
+        }
+      ] : []
+
+      kyb_tools + [
         {
           name: "get_my_payment_volume",
           description: "Returns this merchant's payment volume, transaction count, and success rate for a given period.",
@@ -88,6 +98,23 @@ module Ai
     end
 
     private
+
+    def get_my_kyb_status
+      return { error: "KYB status unavailable" } unless @kyb_progress
+
+      steps = @kyb_progress.steps.map do |s|
+        { step: s.label, complete: s.complete, description: s.description }
+      end
+
+      {
+        overall_status:  @kyb_progress.rejected? ? "rejected" : @kyb_progress.all_complete? ? "submitted_for_review" : "in_progress",
+        completed_steps: @kyb_progress.completed_count,
+        total_steps:     @kyb_progress.total_count,
+        next_step:       @kyb_progress.all_complete? ? nil : @kyb_progress.current_step.label,
+        rejection_reason: @kyb_progress.rejection_reason,
+        steps:           steps
+      }
+    end
 
     def scoped_payments
       Payment.for_merchant(@merchant_code)

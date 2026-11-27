@@ -50,31 +50,46 @@ class ApplicationComponent < Phlex::HTML
     raw safe(content.to_s)
   end
 
-  def stat_cell(label, value, color: UI::Theme::INK, icon: nil, tint: nil, delta: nil)
-    tint_bg = tint || UI::Theme::TINT_GRAY
+  def stat_cell(label, value, color: UI::Theme::INK, icon: nil, tint: nil, delta: nil, sub: nil)
+    div(class: "bg-white border border-gray-100 rounded-2xl p-5 flex flex-col justify-between min-h-[118px]") do
+      div(class: "flex items-center justify-between gap-2") do
+        span(class: "text-[13px] font-medium text-gray-500 truncate") { plain label }
 
-    div(class: "bg-white border border-gray-100 rounded-2xl p-[22px]") do
-      if icon
-        div(class: "flex items-start justify-between mb-[16px]") do
-          div(class: "w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0",
-              style: "background:#{tint_bg}") do
-            span(class: "flex w-[18px] h-[18px]", style: "color:#{color}") do
-              render UI::Icon.new(icon, class: "w-full h-full")
-            end
-          end
-          if delta
-            positive = delta.to_f >= 0
-            dc = positive ? UI::Theme::GREEN : UI::Theme::RED
-            db = positive ? UI::Theme::TINT_GREEN : UI::Theme::TINT_RED
-            span(class: "inline-flex items-center gap-[3px] text-[11px] font-bold px-[8px] py-[3px] rounded-full",
-                 style: "color:#{dc};background:#{db}") do
-              plain "#{positive ? '↑' : '↓'} #{delta.to_f.abs}%"
-            end
+        if delta
+          positive = delta.to_f >= 0
+          dc = positive ? UI::Theme::GREEN : UI::Theme::RED
+          db = positive ? UI::Theme::TINT_GREEN : UI::Theme::TINT_RED
+          span(class: "inline-flex items-center text-[11px] font-semibold px-2 py-[2px] rounded-md tabular-nums flex-shrink-0",
+               style: "color:#{dc};background:#{db}") do
+            plain "#{positive ? '+' : '-'}#{delta.to_f.abs}%"
           end
         end
       end
-      p(class: "text-[11px] font-semibold text-gray-400 uppercase tracking-[0.09em] leading-none mb-[10px]") { plain label }
-      p(class: "font-display text-[30px] font-black tracking-[-0.025em] tabular-nums leading-none text-gray-900") { plain value }
+
+      div(class: "my-2") do
+        render_formatted_metric_value(value)
+      end
+
+      if sub
+        p(class: "#{UI::Theme::TYPE_CAPTION} truncate") { plain sub }
+      end
+    end
+  end
+
+  def render_formatted_metric_value(value)
+    str = value.to_s
+    if (m = str.match(/\A([A-Z]{3})\s+([\d,]+)(\.\d{2})\z/))
+      div(class: "flex items-baseline gap-1.5 min-w-0") do
+        span(class: "text-[13px] font-semibold text-gray-400 tracking-tight") { plain m[1] }
+        span(class: "font-display text-[26px] font-extrabold tracking-[-0.03em] tabular-nums leading-none text-gray-900") do
+          plain m[2]
+          span(class: "text-[17px] font-bold text-gray-400") { plain m[3] }
+        end
+      end
+    else
+      p(class: "font-display text-[26px] font-extrabold tracking-[-0.03em] tabular-nums leading-none text-gray-900") do
+        plain str
+      end
     end
   end
 

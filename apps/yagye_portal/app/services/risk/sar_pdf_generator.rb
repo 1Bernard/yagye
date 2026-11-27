@@ -49,6 +49,7 @@ module Risk
 
       rows = [
         [ "Payment ID",   @payment["public_id"] || "—" ],
+        [ "Merchant",     @payment["merchant_name"].presence || "—" ],
         [ "Merchant ID",  @payment["merchant_id"] || "—" ],
         [ "Amount",       format_amount ],
         [ "Currency",     @payment["currency"] || "GHS" ],
@@ -65,7 +66,7 @@ module Risk
 
       score = @payment["risk_score"]
       rows = [
-        [ "Risk Score",    score ? format("%.6f", score.to_f) : "—" ],
+        [ "Risk Score",    score ? format("%.2f", score.to_f) : "—" ],
         [ "Risk Decision", @payment["risk_decision"]&.capitalize || "—" ]
       ]
 

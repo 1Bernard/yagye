@@ -64,7 +64,18 @@ module Payments
           c.body(padding: false) do
             render UI::DetailList.new do |list|
               list.row("Request ID",    "##{@req.id}", mono: true)
-              list.row("Merchant code", @req.merchant_code, mono: true)
+              list.row("Merchant") do
+                code = @req.merchant_code.to_s
+                name = PortalMerchant.display_name_for(code)
+                if name.present? && name != code
+                  div(class: "flex flex-col items-end gap-0.5") do
+                    span(class: TYPE_BODY_MD) { plain name }
+                    span(class: "#{TYPE_CAPTION} font-mono") { plain code }
+                  end
+                else
+                  span(class: TYPE_MONO) { plain code.presence || "—" }
+                end
+              end
               list.row("Requested by",  @req.requested_by, mono: true)
               list.row("Amount",        @req.formatted_amount)
               list.row("Status")         { render UI::StatusBadge.new(status: @req.state) }

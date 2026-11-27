@@ -318,7 +318,7 @@ module Checkout
           input(
             type:        "text",
             name:        "customer_reference",
-            value:       @editing ? @invoice["customer_reference"].to_s : (@prefill ? @prefill["customer_reference"].to_s : DEMO[:customer]),
+            value:       @editing ? @invoice["customer_reference"].to_s : (@prefill ? @prefill["customer_reference"].to_s : ""),
             placeholder: "Company name or contact email",
             class:       panel_input_cls,
             data:        { action: "input->invoice-compose#syncPreview" }
@@ -410,14 +410,14 @@ module Checkout
               placeholder: "e.g. Thank you for your business.",
               class:       panel_textarea_cls,
               data:        { action: "input->invoice-compose#syncPreview" }
-            ) { plain @editing ? @invoice["notes"].to_s : (@prefill ? @prefill["notes"].to_s : DEMO[:notes]) }
+            ) { plain @editing ? @invoice["notes"].to_s : (@prefill ? @prefill["notes"].to_s : "") }
             textarea(
               name:        "terms",
               rows:        2,
               placeholder: "e.g. Payment due within 30 days.",
               class:       panel_textarea_cls,
               data:        { action: "input->invoice-compose#syncPreview" }
-            ) { plain @editing ? @invoice["terms"].to_s : (@prefill ? @prefill["terms"].to_s : DEMO[:terms]) }
+            ) { plain @editing ? @invoice["terms"].to_s : (@prefill ? @prefill["terms"].to_s : "") }
           end
         end
       end
@@ -800,9 +800,9 @@ module Checkout
               tax:         li["tax_rate_bps"].to_i
             }
           end
-          rows.any? ? rows : DEMO[:rows]
+          rows.any? ? rows : [ { description: "", qty: 1, unit: nil, tax: 0 } ]
         else
-          DEMO[:rows]
+          [ { description: "", qty: 1, unit: nil, tax: 0 } ]
         end
       end
 

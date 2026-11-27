@@ -32,14 +32,18 @@ module Developers
           t.header { toolbar_content }
 
           t.column("Merchant") do |d|
-            name = d.portal_merchant&.trading_name
-            if name.present?
+            code = d.merchant_code.to_s
+            name = d.portal_merchant&.trading_name.presence ||
+                   d.portal_merchant&.legal_name.presence ||
+                   PortalMerchant.display_name_for(code)
+            short = PortalMerchant.short_code(code)
+            if name.present? && name != code
               div do
                 span(class: "text-[13px] font-medium text-gray-800") { plain name }
-                span(class: "block text-[11px] text-gray-400 font-mono mt-px") { plain d.merchant_code }
+                span(class: "block text-[11px] text-gray-400 font-mono mt-px", title: code) { plain short }
               end
             else
-              span(class: TYPE_MONO) { plain d.merchant_code || "—" }
+              span(class: TYPE_MONO, title: code) { plain short.presence || "—" }
             end
           end
 
@@ -64,6 +68,8 @@ module Developers
               bg    = d.response_status.between?(200, 299) ? "#f0fdf4" : "#fef2f2"
               span(class: "text-[11.5px] font-semibold px-2 py-[2px] rounded-full font-mono",
                    style: "color:#{color};background:#{bg}") { plain d.response_status.to_s }
+            elsif (err_label = d.transport_error_summary)
+              span(class: "text-[11px] font-medium px-2 py-[2px] rounded-full text-red-600 bg-red-50") { plain err_label }
             else
               span(class: TYPE_CAPTION) { plain "—" }
             end

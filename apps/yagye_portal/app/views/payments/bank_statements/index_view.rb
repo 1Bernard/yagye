@@ -47,10 +47,10 @@ module Payments
         end
 
         render UI::Grid.new(columns: 4) do
-          stat_cell("Statements",       total.to_s,    icon: :file,         color: BRAND,  tint: TINT_BRAND)
-          stat_cell("Total lines",      lines.to_s,    icon: :list,         color: BRAND,  tint: TINT_BRAND)
-          stat_cell("Accounts tracked", accounts.to_s, icon: :layers,       color: AMBER,  tint: TINT_AMBER)
-          stat_cell("Last 30 days",     recent.to_s,   icon: :calendar,     color: GREEN,  tint: TINT_GREEN)
+          stat_cell("Statements",       total.to_s,    sub: "Imported statement files")
+          stat_cell("Total lines",      lines.to_s,    sub: "Transaction entries parsed")
+          stat_cell("Accounts tracked", accounts.to_s, sub: "Distinct bank accounts")
+          stat_cell("Last 30 days",     recent.to_s,   sub: "Statements imported recently")
         end
       end
 

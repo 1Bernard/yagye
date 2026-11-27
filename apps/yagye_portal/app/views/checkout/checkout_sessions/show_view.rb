@@ -194,11 +194,18 @@ module Checkout
       # ── Session details ───────────────────────────────────────────────────────
 
       def session_details_card
+        src = @s["source_type"] || (@s["payment_link_id"] ? "payment_link" : "direct")
         render UI::Card.new do |c|
           c.header("Session details")
           c.body(padding: false) do
             render UI::DetailList.new do |list|
               list.row("Session ID", @s["id"], mono: true, stacked: true)
+              list.row("Source") do
+                render UI::Chip.new(
+                  label:  IndexView::SOURCE_LABELS[src] || src.to_s.humanize,
+                  colors: IndexView::SOURCE_COLORS[src] || "bg-gray-100 text-gray-500"
+                )
+              end
               list.row("Status")       { state_pill(@s["state"]) }
               list.row("Payment link") { payment_link_ref } if @s["payment_link_id"].present?
               list.row("Completed at", fmt_datetime_utc(@s["completed_at"] ? Time.parse(@s["completed_at"]) : nil))

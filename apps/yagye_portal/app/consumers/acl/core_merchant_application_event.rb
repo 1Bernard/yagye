@@ -14,7 +14,7 @@ module Acl
     end
 
     def valid?
-      if event_type == "merchant.approved"
+      if event_type.in?(%w[merchant.approved merchant.registered])
         merchant_code.present?
       else
         application_code.present?

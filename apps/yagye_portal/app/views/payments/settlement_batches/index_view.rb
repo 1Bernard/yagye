@@ -107,19 +107,7 @@ module Payments
       end
 
       def summary_card(icon:, color:, tint:, label:, value:, sub: nil)
-        div(class: "#{SURFACE_CARD} p-5") do
-          div(class: "flex items-center gap-3 mb-3") do
-            div(class: "w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0",
-                style: "background:#{tint}") do
-              span(class: "flex w-4 h-4", style: "color:#{color}") do
-                render UI::Icon.new(icon, class: "w-full h-full")
-              end
-            end
-            span(class: "text-xs font-medium text-gray-500 uppercase tracking-wide") { plain label }
-          end
-          p(class: "text-xl font-bold text-gray-900 leading-tight") { plain value }
-          p(class: "text-xs text-gray-400 mt-0.5") { plain sub } if sub
-        end
+        stat_cell(label, value, sub: sub)
       end
 
       def pipeline_counts

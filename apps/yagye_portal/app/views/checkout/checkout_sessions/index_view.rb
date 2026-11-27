@@ -16,13 +16,13 @@ module Checkout
       SOURCE_COLORS = {
         "invoice"      => "bg-purple-50 text-purple-700",
         "payment_link" => "bg-blue-50 text-blue-700",
-        "direct"       => "bg-gray-100 text-gray-600"
+        "direct"       => "bg-indigo-50 text-indigo-700"
       }.freeze
 
       SOURCE_LABELS = {
         "invoice"      => "Invoice",
         "payment_link" => "Payment link",
-        "direct"       => "API (direct)"
+        "direct"       => "API integration"
       }.freeze
 
       def initialize(sessions:, pagy: nil, stats: {}, query: nil, tab: "all")
@@ -66,10 +66,10 @@ module Checkout
         rate      = total > 0 ? (completed * 100.0 / total).round : 0
 
         render UI::Grid.new(columns: 4) do
-          stat_cell("Total sessions",  total.to_s,      icon: :layers,       color: BRAND, tint: TINT_BRAND)
-          stat_cell("Completed",       completed.to_s,  icon: :check_circle, color: GREEN, tint: TINT_GREEN)
-          stat_cell("Abandoned",       expired.to_s,    icon: :alert_circle, color: RED,   tint: TINT_RED)
-          stat_cell("Conversion rate", "#{rate}%",      icon: :trending_up,  color: AMBER, tint: TINT_AMBER)
+          stat_cell("Total sessions",  total.to_s,     sub: "Initiated checkout attempts")
+          stat_cell("Completed",       completed.to_s, sub: "Successfully paid sessions")
+          stat_cell("Abandoned",       expired.to_s,   sub: "Expired before completion")
+          stat_cell("Conversion rate", "#{rate}%",     sub: "Completed vs total sessions")
         end
       end
 
