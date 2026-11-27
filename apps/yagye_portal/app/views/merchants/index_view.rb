@@ -5,7 +5,7 @@ module Merchants
     include UI::Theme
 
     def initialize(merchants: [], pagy: nil, status: nil, query: nil, country: nil,
-                   from: nil, to: nil, view: "list", stats: {}, mtd_volumes: {})
+                   from: nil, to: nil, mode: nil, view: "list", stats: {}, mtd_volumes: {})
       @merchants   = merchants
       @pagy        = pagy
       @status      = status
@@ -13,6 +13,7 @@ module Merchants
       @country     = country
       @from        = from
       @to          = to
+      @mode        = mode
       @view        = view
       @stats       = stats
       @mtd_volumes = mtd_volumes
@@ -26,6 +27,7 @@ module Merchants
       ) do
         render UI::PageHeader.new(title: "Merchants", subtitle: "All registered businesses on the platform.")
         stat_band
+        mode_tabs
         @view == "grid" ? merchants_grid_section : merchants_list_section
       end
     end
@@ -36,10 +38,21 @@ module Merchants
 
     def stat_band
       render UI::Grid.new(columns: 4) do
-        stat_cell("Active Merchants", @stats[:active].to_s,        icon: :check_circle, color: GREEN, tint: TINT_GREEN)
-        stat_cell("Pending KYB",      @stats[:pending_kyb].to_s,   icon: :clock,        color: AMBER, tint: TINT_AMBER)
-        stat_cell("Suspended",        @stats[:suspended].to_s,     icon: :alert_circle, color: RED,   tint: TINT_RED)
-        stat_cell("Onboarded (30d)",  @stats[:onboarded_30d].to_s, icon: :trending_up,  color: BRAND, tint: TINT_BRAND)
+        stat_cell("Active Merchants", @stats[:active].to_s,        sub: "Transacting on the platform")
+        stat_cell("Pending KYB",      @stats[:pending_kyb].to_s,   sub: "Awaiting compliance verification")
+        stat_cell("Suspended",        @stats[:suspended].to_s,     sub: @stats[:suspended].to_i.zero? ? "No suspended accounts" : "Restricted from live processing")
+        stat_cell("Onboarded (30d)",  @stats[:onboarded_30d].to_s, sub: "New businesses in last 30 days")
+      end
+    end
+
+    # ── Mode tabs ────────────────────────────────────────────────────────────────
+
+    def mode_tabs
+      base = { q: @query, view: @view }.reject { |_, v| v.blank? }
+      render UI::Tabs.new do |t|
+        t.tab "All",        href: merchants_path(base),                         active: @mode.nil?
+        t.tab "Live",       href: merchants_path(base.merge(mode: "live")),       active: @mode == "live"
+        t.tab "Simulation", href: merchants_path(base.merge(mode: "simulation")), active: @mode == "simulation"
       end
     end
 
@@ -51,6 +64,7 @@ module Merchants
       form(action: merchants_path, method: "get",
            data: { controller: "filter-form", filter_form_target: "form" }) do
         input(type: "hidden", name: "view", value: @view)
+        input(type: "hidden", name: "mode", value: @mode) if @mode
         div(class: FILTER_SEARCH_WRAP) do
           span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
             render UI::Icon.new(:search, class: "w-full h-full")
@@ -70,7 +84,7 @@ module Merchants
 
     def filter_btn(filter_count)
       a(href: filter_merchants_path(q: @query, status: @status, country: @country,
-                                    from: @from, to: @to, view: @view),
+                                    from: @from, to: @to, view: @view, mode: @mode),
         class: "inline-flex items-center gap-[5px] px-3 h-8 border rounded-[9px] " \
                "text-[12.5px] font-medium bg-white cursor-pointer transition-colors no-underline " \
                "#{filter_count > 0 ? 'border-gray-400 text-gray-900' : 'border-gray-200 text-gray-600'} " \
@@ -89,7 +103,7 @@ module Merchants
 
     def export_dropdown
       base = { q: @query, status: @status, country: @country,
-               from: @from, to: @to, view: @view }.reject { |_, v| v.blank? }
+               from: @from, to: @to, view: @view, mode: @mode }.reject { |_, v| v.blank? }
 
       div(class: "relative", data: { controller: "dropdown" }) do
         button(type: "button",
@@ -122,7 +136,7 @@ module Merchants
 
     def view_toggle
       base = { q: @query, status: @status, country: @country,
-               from: @from, to: @to }.reject { |_, v| v.blank? }
+               from: @from, to: @to, mode: @mode }.reject { |_, v| v.blank? }
 
       div(class: "flex items-center bg-gray-100 p-[3px] rounded-[10px] gap-[2px]") do
         [ [ :list, "list" ], [ :grid, "grid" ] ].each do |(icon_name, view_val)|

@@ -32,15 +32,8 @@ module Layout
         items: [
           { key: :payouts,            icon: :paper_plane, label: "Payouts",            path: :payouts_path },
           { key: :settlement_batches, icon: :layers,      label: "Settlement Batches", path: :settlement_batches_path },
-          { key: :reserves,           icon: :lock,        label: "Reserves",           path: :reserves_path }
-        ]
-      },
-      {
-        label: "ANALYTICS",
-        merchant_only: true,
-        items: [
-          { key: :analytics_fee_statement,        icon: :tag,          label: "Fee Statement",       path: :analytics_fee_statement_path },
-          { key: :analytics_provider_performance, icon: :trending_up,  label: "Channel Performance",  path: :analytics_provider_performance_path }
+          { key: :reserves,           icon: :lock,        label: "Reserves",           path: :reserves_path, live_only: true },
+          { key: :analytics,          icon: :trending_up, label: "Analytics",          path: :analytics_fee_statement_path }
         ]
       },
       {
@@ -75,15 +68,15 @@ module Layout
         merchant_only: true,
         items: [
           { key: :developers,       icon: :hash,   label: "Developers",   path: :developers_path },
-          { key: :psp_providers,    icon: :layers, label: "PSP Providers", path: :developers_providers_path },
-          { key: :merchant_routing, icon: :swap,   label: "My Routing",    path: :developers_merchant_routing_index_path }
+          { key: :psp_providers,    icon: :layers, label: "PSP Providers", path: :developers_providers_path, kyb_required: true },
+          { key: :merchant_routing, icon: :swap,   label: "My Routing",    path: :developers_merchant_routing_index_path, kyb_required: true }
         ]
       },
       {
         label: "ACCOUNT",
         items: [
           { key: :activity,         icon: :clock,    label: "Activity",       path: :activity_path },
-          { key: :ai_chat,          icon: :chart,    label: "AI Assistant",   path: :ai_merchant_chat_path,
+          { key: :ai_chat,          icon: :sparkles, label: "AI Assistant",   path: :ai_merchant_chat_path,
             staff_path: :ai_ops_chat_path },
           { key: :settings,         icon: :settings, label: "Settings",       path: :settings_path },
           { key: :settings_pricing, icon: :tag,      label: "Pricing & Fees", path: :settings_pricing_path,
@@ -93,8 +86,9 @@ module Layout
       }
     ].freeze
 
-    def initialize(active:)
-      @active = active
+    def initialize(active:, kyb_approved: false)
+      @active       = active
+      @kyb_approved = kyb_approved
     end
 
     def view_template
@@ -118,9 +112,7 @@ module Layout
             NAV_SECTIONS.each { |s| nav_section(s) }
           end
         end
-        tier_card if show_tier_card?
-        mode_toggle if show_mode_toggle?
-        user_row
+        sidebar_footer_dock
       end
     end
 
@@ -177,24 +169,51 @@ module Layout
     def nav_item(item)
       return if item[:internal_only] && !internal_staff?
       return if item[:merchant_only] && internal_staff?
+      return if item[:live_only] && Current.mode != "live"
 
-      active    = @active == item[:key]
-      path_key  = internal_staff? && item[:staff_path] ? item[:staff_path] : item[:path]
-      path      = begin
-                    send(path_key)
-                  rescue NameError, NoMethodError
-                    "#"
-                  end
-      base   = active ? NAV_ITEM_ON : NAV_ITEM
-      # sidebar-nav-item enables CSS targeting for collapsed centering + tooltip
-      cls    = "#{base} sidebar-nav-item"
+      locked = item[:kyb_required] && !@kyb_approved
 
-      a(href: path, class: cls, data: { nav_tooltip: item[:label] }) do
-        span(class: active ? NAV_ICON_ON : "#{NAV_ICON_OFF} flex-shrink-0") do
+      if locked
+        locked_nav_item(item)
+      else
+        active    = @active == item[:key]
+        path_key  = internal_staff? && item[:staff_path] ? item[:staff_path] : item[:path]
+        path      = begin
+                      send(path_key)
+                    rescue NameError, NoMethodError
+                      "#"
+                    end
+        base   = active ? NAV_ITEM_ON : NAV_ITEM
+        cls    = "#{base} sidebar-nav-item"
+
+        a(href: path, class: cls, data: { nav_tooltip: item[:label] }) do
+          span(class: active ? NAV_ICON_ON : "#{NAV_ICON_OFF} flex-shrink-0") do
+            render UI::Icon.new(item[:icon], class: ICON_NAV)
+          end
+          span(class: "sidebar-nav-label") { item[:label] }
+          risk_nav_badge if item[:key] == :risk
+        end
+      end
+    end
+
+    def locked_nav_item(item)
+      path = begin
+               send(item[:path])
+             rescue NameError, NoMethodError
+               "#"
+             end
+      cls = "#{NAV_ITEM} sidebar-nav-item opacity-50"
+
+      a(href: path, class: cls,
+        data: { nav_tooltip: "#{item[:label]} — complete KYB to unlock" }) do
+        span(class: "#{NAV_ICON_OFF} flex-shrink-0") do
           render UI::Icon.new(item[:icon], class: ICON_NAV)
         end
         span(class: "sidebar-nav-label") { item[:label] }
-        risk_nav_badge if item[:key] == :risk
+        span(class: "sidebar-nav-label ml-auto flex-shrink-0",
+             style: "display:flex;width:12px;height:12px;opacity:0.6") do
+          render UI::Icon.new(:lock, class: "w-full h-full")
+        end
       end
     end
 
@@ -212,207 +231,167 @@ module Layout
       span(id: "risk-nav-badge", style: "display:none;")
     end
 
-    # ── Merchant tier card ──────────────────────────────────────────────────────
+    # ── Sidebar footer dock (unified Environment + Tier status dock) ────────────
 
-    def show_tier_card?
+    def sidebar_footer_dock
+      if show_merchant_dock?
+        merchant_status_dock
+      elsif internal_staff?
+        staff_status_dock
+      end
+    end
+
+    def show_merchant_dock?
       Current.user&.merchant_user?
     rescue StandardError
       false
     end
 
-    def tier_card
-      user     = Current.user
-      tier     = begin
-                   user.merchant_tier
-                 rescue NoMethodError
-                   1
-                 end
-      cfg      = tier_config(tier)
-      done_pct = tier == 3 ? 100 : tier == 2 ? 60 : 15
-      deg      = (done_pct * 3.6).round(1)
-
-
-      div(class: "sidebar-tier-card",
-          style: "margin:0 10px 6px;border-radius:12px;padding:12px 13px;" \
-                 "background:#{cfg[:bg]};border:1px solid #{cfg[:border]};flex-shrink:0") do
-        # Top row: conic ring + title + badge
-        div(style: "display:flex;align-items:center;gap:9px;margin-bottom:9px") do
-          # Conic ring — compact version of the settings verification banner ring
-          div(style: "width:28px;height:28px;border-radius:50%;flex-shrink:0;" \
-                     "display:flex;align-items:center;justify-content:center;padding:3px;" \
-                     "background:conic-gradient(#{cfg[:accent]} #{deg}deg, rgba(128,128,128,0.15) #{deg}deg)") do
-            div(style: "width:100%;height:100%;border-radius:50%;background:white;" \
-                       "display:flex;align-items:center;justify-content:center") do
-              span(style: "font-size:8.5px;font-weight:800;color:#{cfg[:accent]};line-height:1") do
-                plain "T#{tier}"
-              end
-            end
-          end
-
-          div(style: "flex:1;min-width:0") do
-            div(style: "display:flex;align-items:center;justify-content:space-between;gap:4px") do
-              p(style: "font-size:11.5px;font-weight:700;color:#{cfg[:title_color]};line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis") do
-                plain cfg[:title]
-              end
-              span(class: "sidebar-nav-label",
-                   style: "font-size:9px;font-weight:700;padding:2px 6px;border-radius:20px;letter-spacing:0.03em;flex-shrink:0;" \
-                          "background:#{cfg[:badge_bg]};color:#{cfg[:accent]}") do
-                plain "Tier #{tier}"
-              end
-            end
-          end
-        end
-
-        # Limit
-        p(class: "sidebar-nav-label",
-          style: "font-size:11px;font-weight:500;color:#{cfg[:limit_color]};" \
-                 "margin-bottom:#{tier < 3 ? '9px' : '0'};line-height:1.3") do
-          plain t("tier.limits.tier_#{tier}")
-        end
-
-        # CTA
-        if tier < 3
-          div(style: "height:1px;background:#{cfg[:divider]};margin-bottom:8px")
-          a(href: settings_path(tab: "verification"),
-            style: "display:flex;align-items:center;justify-content:space-between;text-decoration:none") do
-            span(class: "sidebar-nav-label",
-                 style: "font-size:11px;font-weight:600;color:#{cfg[:cta_color]}") do
-              plain t("tier.upgrade_cta")
-            end
-            span(style: "display:flex;width:11px;height:11px;color:#{cfg[:cta_color]};flex-shrink:0") do
-              render UI::Icon.new(:arrow_right, class: "w-full h-full")
-            end
-          end
-        end
-      end
-    end
-
-    def tier_config(tier)
-      case tier
-      when 3
-        {
-          accent: "#16a34a",
-          bg: "rgba(22,163,74,0.05)",     border: "rgba(22,163,74,0.14)",
-          glow: "rgba(22,163,74,0.18)",   muted_border: "rgba(22,163,74,0.25)",
-          title_color: "#15803d",         limit_color: "#16a34a",
-          badge_bg: "rgba(22,163,74,0.12)", cta_color: "#16a34a",
-          divider: "rgba(22,163,74,0.10)",
-          title: t("tier.tier_3"),
-          icon: :check_circle,            icon_color: "#16a34a",
-          label_color: "#15803d",         badge_text: "#15803d"
-        }
-      when 2
-        {
-          accent: "#3D47F5",
-          bg: "rgba(61,71,245,0.05)",     border: "rgba(61,71,245,0.12)",
-          glow: "rgba(61,71,245,0.18)",   muted_border: "rgba(61,71,245,0.20)",
-          title_color: "#3730a3",         limit_color: "#6366f1",
-          badge_bg: "rgba(61,71,245,0.10)", cta_color: "#3D47F5",
-          divider: "rgba(61,71,245,0.10)",
-          title: t("tier.tier_2"),
-          icon: :clock,                   icon_color: "#3D47F5",
-          label_color: "#3730a3",         badge_text: "#3D47F5"
-        }
-      else
-        {
-          accent: "#d97706",
-          bg: "rgba(217,119,6,0.05)",     border: "rgba(217,119,6,0.14)",
-          glow: "rgba(217,119,6,0.18)",   muted_border: "rgba(217,119,6,0.22)",
-          title_color: "#92400e",         limit_color: "#b45309",
-          badge_bg: "rgba(217,119,6,0.12)", cta_color: "#d97706",
-          divider: "rgba(217,119,6,0.10)",
-          title: t("tier.tier_1"),
-          icon: :alert_circle,            icon_color: "#d97706",
-          label_color: "#92400e",         badge_text: "#b45309"
-        }
-      end
-    end
-
-    # ── Mode toggle ─────────────────────────────────────────────────────────────
-
-    def show_mode_toggle?
-      Current.user&.merchant_user?
-    rescue StandardError
-      false
-    end
-
-    def mode_toggle
+    def merchant_status_dock
+      user    = Current.user
+      tier    = begin
+                  user.merchant_tier
+                rescue NoMethodError
+                  1
+                end
       live    = Current.mode == "live"
       enabled = live_mode_enabled?
+      dot     = live ? "#16a34a" : "#d97706"
 
-      # Switching back to test is always allowed; switching to live requires enablement.
-      if !live && !enabled
-        mode_toggle_locked
-      else
-        mode_toggle_active(live)
+      div(style: "padding:10px 12px 12px;border-top:1px solid #{BORDER};flex-shrink:0") do
+        #Collapsed-only status dot
+        div(class: "sidebar-dock-collapsed",
+            style: "align-items:center;justify-content:center;padding:6px 0",
+            title: "#{live ? 'Live mode' : 'Test mode'} · Tier #{tier}") do
+          span(style: "width:8px;height:8px;border-radius:50%;background:#{dot};" \
+                      "box-shadow:0 0 0 3px #{live ? 'rgba(22,163,74,0.16)' : 'rgba(217,119,6,0.16)'}")
+        end
+
+        # Expanded unified card
+        div(class: "sidebar-tier-card",
+            style: "border-radius:12px;border:1px solid #{BORDER};background:#{SURFACE};overflow:hidden") do
+          # Row 1: Environment toggle / status
+          if !live && !enabled
+            dock_mode_locked_row
+          else
+            dock_mode_active_row(live)
+          end
+
+          # Hairline divider
+          div(style: "height:1px;background:#{BORDER}")
+
+          # Row 2: Tier & limit / upgrade link
+          dock_tier_row(tier)
+        end
       end
     end
 
-    def mode_toggle_active(live)
-      label  = live ? "LIVE" : "TEST"
-      target = live ? "test" : "live"
-      dot    = live ? "#16a34a" : "#d97706"
-      color  = live ? "#15803d" : "#92400e"
-      bg     = live ? "rgba(22,163,74,0.07)" : "rgba(245,158,11,0.07)"
-      border = live ? "rgba(22,163,74,0.20)" : "rgba(245,158,11,0.20)"
-      hint   = live ? "Switch to test" : "Switch to live"
+    def dock_mode_active_row(live)
+      label   = live ? "Live mode" : "Test mode"
+      env_sub = live ? "Production rail" : (portal_sandbox_enabled? ? "Sandbox rail" : "Simulation rail")
+      target  = live ? "test" : "live"
+      dot     = live ? "#16a34a" : "#d97706"
+      hint    = live ? "Switch to test" : "Switch to live"
 
-      div(style: "margin:0 10px 8px;flex-shrink:0") do
-        form(action: portal_mode_path, method: :post, data: { turbo: false }) do
-          input(type: "hidden", name: "_method",            value: "post")
-          input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
-          input(type: "hidden", name: "mode",               value: target)
+      form(action: portal_mode_path, method: :post, data: { turbo: false }) do
+        input(type: "hidden", name: "_method",            value: "post")
+        input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
+        input(type: "hidden", name: "mode",               value: target)
 
-          button(type: "submit",
-                 title: hint,
-                 style: "width:100%;display:flex;align-items:center;justify-content:space-between;" \
-                        "padding:6px 10px 6px 11px;border-radius:9px;border:1px solid #{border};" \
-                        "background:#{bg};cursor:pointer;gap:8px") do
-            div(style: "display:flex;align-items:center;gap:7px") do
-              span(style: "width:6px;height:6px;border-radius:50%;background:#{dot};flex-shrink:0;" \
-                          "#{"box-shadow:0 0 0 2.5px rgba(22,163,74,0.20)" if live}")
-              span(class: "sidebar-nav-label",
-                   style: "font-size:10.5px;font-weight:700;letter-spacing:0.09em;color:#{color}") { plain label }
-            end
-            div(class: "sidebar-nav-label",
-                style: "display:flex;align-items:center;gap:3px") do
-              span(style: "font-size:10px;color:#{color};opacity:0.6") { plain hint }
-              span(style: "display:flex;width:9px;height:9px;color:#{color};opacity:0.5;flex-shrink:0") do
-                render UI::Icon.new(:arrow_right, class: "w-full h-full")
+        button(type: "submit",
+               title: hint,
+               class: "sidebar-dock-row",
+               style: "width:100%;display:flex;align-items:center;justify-content:space-between;" \
+                      "padding:10px 12px;background:transparent;border:0;cursor:pointer;gap:10px;text-align:left") do
+          div(style: "display:flex;align-items:center;gap:9px;min-width:0") do
+            span(style: "width:7px;height:7px;border-radius:50%;background:#{dot};flex-shrink:0;" \
+                        "box-shadow:0 0 0 2.5px #{live ? 'rgba(22,163,74,0.16)' : 'rgba(217,119,6,0.16)'}")
+            div(style: "display:flex;flex-direction:column;gap:2px;min-width:0") do
+              p(style: "font-size:12px;font-weight:600;color:#{INK};line-height:1.2;margin:0;white-space:nowrap") do
+                plain label
+              end
+              p(style: "font-size:10.5px;font-weight:500;color:#{MUTED_TEXT};line-height:1.2;margin:0;white-space:nowrap") do
+                plain env_sub
               end
             end
           end
-        end
-
-        unless live
-          p(class: "sidebar-nav-label",
-            style: "font-size:9.5px;font-weight:500;color:#92400e;opacity:0.6;" \
-                   "margin-top:4px;padding:0 3px;letter-spacing:0.01em") do
-            plain test_environment_label
+          span(style: "font-size:11px;font-weight:600;color:#{MUTED_TEXT};white-space:nowrap;flex-shrink:0") do
+            plain hint
           end
         end
       end
     end
 
-    def mode_toggle_locked
-      div(style: "margin:0 10px 8px;flex-shrink:0") do
-        a(href: settings_path(tab: "verification"),
-          style: "display:flex;align-items:center;justify-content:space-between;" \
-                 "padding:6px 10px 6px 11px;border-radius:9px;" \
-                 "border:1px solid rgba(245,158,11,0.18);" \
-                 "background:rgba(245,158,11,0.06);text-decoration:none;gap:8px") do
-          div(style: "display:flex;align-items:center;gap:7px") do
-            span(style: "width:6px;height:6px;border-radius:50%;background:#d97706;flex-shrink:0")
-            span(class: "sidebar-nav-label",
-                 style: "font-size:10.5px;font-weight:700;letter-spacing:0.09em;color:#92400e") { plain "TEST" }
-          end
-          div(class: "sidebar-nav-label",
-              style: "display:flex;align-items:center;gap:3px") do
-            span(style: "font-size:10px;color:#b45309;opacity:0.7") { plain "Go live" }
-            span(style: "display:flex;width:9px;height:9px;color:#b45309;opacity:0.5;flex-shrink:0") do
-              render UI::Icon.new(:arrow_right, class: "w-full h-full")
+    def dock_mode_locked_row
+      env_sub = portal_sandbox_enabled? ? "Sandbox rail" : "Simulation rail"
+
+      a(href: settings_path(tab: "verification"),
+        class: "sidebar-dock-row",
+        style: "display:flex;align-items:center;justify-content:space-between;" \
+               "padding:10px 12px;text-decoration:none;gap:10px") do
+        div(style: "display:flex;align-items:center;gap:9px;min-width:0") do
+          span(style: "width:7px;height:7px;border-radius:50%;background:#d97706;flex-shrink:0;" \
+                      "box-shadow:0 0 0 2.5px rgba(217,119,6,0.16)")
+          div(style: "display:flex;flex-direction:column;gap:2px;min-width:0") do
+            p(style: "font-size:12px;font-weight:600;color:#{INK};line-height:1.2;margin:0;white-space:nowrap") do
+              plain "Test mode"
+            end
+            p(style: "font-size:10.5px;font-weight:500;color:#{MUTED_TEXT};line-height:1.2;margin:0;white-space:nowrap") do
+              plain env_sub
             end
           end
+        end
+        span(style: "font-size:11px;font-weight:600;color:#3D47F5;white-space:nowrap;flex-shrink:0") do
+          plain "Go live →"
+        end
+      end
+    end
+
+    def dock_tier_row(tier)
+      tier_accent = case tier
+      when 3 then "#16a34a"
+      when 2 then "#3D47F5"
+      else        "#6b7280"
+      end
+
+      a(href: settings_path(tab: "verification"),
+        class: "sidebar-dock-row",
+        style: "display:flex;align-items:center;justify-content:space-between;" \
+               "padding:8.5px 12px;text-decoration:none;gap:8px") do
+        div(style: "display:flex;align-items:center;gap:7px;min-width:0") do
+          span(style: "font-size:10px;font-weight:700;padding:2px 6.5px;border-radius:5px;" \
+                      "background:#{CARD_BG};border:1px solid #{BORDER_MED};color:#{tier_accent};flex-shrink:0") do
+            plain "Tier #{tier}"
+          end
+          span(style: "font-size:11px;font-weight:500;color:#{MUTED_TEXT};white-space:nowrap;overflow:hidden;text-overflow:ellipsis") do
+            plain tier == 3 ? "Verified account" : (tier == 2 ? "KYB in review" : "KYB required")
+          end
+        end
+        if tier < 3
+          span(style: "display:flex;width:12px;height:12px;color:#{SUBTLE_TEXT};flex-shrink:0") do
+            render UI::Icon.new(:chev_right, class: "w-full h-full")
+          end
+        end
+      end
+    end
+
+    def staff_status_dock
+      div(style: "padding:10px 12px 12px;border-top:1px solid #{BORDER};flex-shrink:0") do
+        div(class: "sidebar-dock-collapsed",
+            style: "align-items:center;justify-content:center;padding:6px 0",
+            title: "Internal Operations · Live") do
+          span(style: "width:8px;height:8px;border-radius:50%;background:#3D47F5;" \
+                      "box-shadow:0 0 0 3px rgba(61,71,245,0.16)")
+        end
+
+        div(class: "sidebar-tier-card",
+            style: "display:flex;align-items:center;justify-content:space-between;" \
+                   "padding:8px 11px;border-radius:10px;border:1px solid #{BORDER};background:#{SURFACE}") do
+          div(style: "display:flex;align-items:center;gap:7px") do
+            span(style: "width:6.5px;height:6.5px;border-radius:50%;background:#3D47F5;flex-shrink:0")
+            span(style: "font-size:11.5px;font-weight:600;color:#{INK}") { plain "Internal Ops" }
+          end
+          span(style: "font-size:10.5px;font-weight:500;color:#{MUTED_TEXT}") { plain "Live rail" }
         end
       end
     end
@@ -429,38 +408,6 @@ module Layout
       PortalMerchant.find_for(Current.user.merchant_code)&.sandbox_enabled? || false
     rescue StandardError
       false
-    end
-
-    def test_environment_label
-      portal_sandbox_enabled? ? "Environment: Sandbox" : "Environment: Simulation"
-    end
-
-    # ── User row ────────────────────────────────────────────────────────────────
-
-    def user_row
-      user = Current.user
-      return unless user
-
-      div(style: "display:flex;align-items:center;gap:10px;padding:12px 16px;" \
-                 "border-top:1px solid #{BORDER};flex-shrink:0;overflow:hidden") do
-        render UI::Avatar.new(initials(user), size: :md)
-        div(class: "sidebar-nav-label",
-            style: "display:flex;flex-direction:column;gap:1px;min-width:0;overflow:hidden") do
-          p(style: "font-size:12.5px;font-weight:600;color:#{INK};white-space:nowrap;line-height:1.2;" \
-                   "overflow:hidden;text-overflow:ellipsis") { plain user.full_name }
-          p(style: "font-size:11px;color:#{MUTED_TEXT};white-space:nowrap;line-height:1.2;" \
-                   "overflow:hidden;text-overflow:ellipsis") { plain sidebar_role_label(user) }
-        end
-      end
-    end
-
-    def initials(user)
-      user.full_name.split.map { |w| w[0] }.first(2).join.upcase
-    end
-
-    def sidebar_role_label(user)
-      return "Yagye Staff" if user.internal_staff?
-      user.roles.first&.name&.tr("_", " ")&.split&.map(&:capitalize)&.join(" ") || "Merchant"
     end
 
     def internal_staff?

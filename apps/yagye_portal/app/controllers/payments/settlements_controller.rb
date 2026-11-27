@@ -5,8 +5,9 @@ module Payments
     def index
       authorize PortalSettlement, :index?
       base_scope = Payments::SettlementsQuery.with_merchant_name(policy_scope(PortalSettlement))
-      filtered   = Payments::SettlementsQuery.new(base_scope).call(
-        state: params[:state], from: params[:from], to: params[:to]
+      mode_filter  = params[:mode].presence_in(%w[live simulation])
+      filtered     = Payments::SettlementsQuery.new(base_scope).call(
+        state: params[:state], from: params[:from], to: params[:to], mode: mode_filter
       )
       pagy, settlements = pagy(filtered, limit: 25)
       core_result  = CoreApiClient.new.get_ops_settlement_dashboard
@@ -15,6 +16,7 @@ module Payments
         settlements:   settlements,
         pagy:          pagy,
         state_filter:  params[:state],
+        mode_filter:   mode_filter,
         query:         params[:q],
         from:          params[:from],
         to:            params[:to],

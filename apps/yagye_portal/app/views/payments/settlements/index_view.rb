@@ -5,11 +5,12 @@ module Payments
     class IndexView < ApplicationComponent
       include UI::Theme
 
-      def initialize(settlements:, pagy:, state_filter: nil, query: nil, from: nil, to: nil,
-                     stats: {}, ops_dashboard: {})
+      def initialize(settlements:, pagy:, state_filter: nil, mode_filter: nil,
+                     query: nil, from: nil, to: nil, stats: {}, ops_dashboard: {})
         @settlements   = settlements
         @pagy          = pagy
         @state_filter  = state_filter
+        @mode_filter   = mode_filter
         @query         = query
         @from          = from
         @to            = to
@@ -29,6 +30,7 @@ module Payments
         ) do
           render UI::PageHeader.new(title: "Settlements", subtitle: subtitle)
           ops_strip if @ops_dashboard.any?
+          mode_tabs if current_user&.internal_staff?
           state_tabs
           settlements_table
         end
@@ -94,18 +96,17 @@ module Payments
       end
 
       def ops_kpi_card(label:, value:, icon:, color:, tint:, sub: nil)
-        div(class: "bg-white border border-gray-100 rounded-2xl p-[22px]") do
-          div(class: "flex items-start justify-between mb-4") do
-            div(class: "w-9 h-9 rounded-xl flex items-center justify-center",
-                style: "background:#{tint}") do
-              span(class: "flex w-[17px] h-[17px]", style: "color:#{color}") do
-                render UI::Icon.new(icon, class: "w-full h-full")
-              end
-            end
-          end
-          p(class: TYPE_HEADING) { plain label }
-          p(class: "#{TYPE_STAT} mt-2", style: "color:#{color}") { plain value }
-          p(class: "#{TYPE_MICRO} mt-1.5 text-gray-400") { plain sub } if sub
+        stat_cell(label, value, sub: sub)
+      end
+
+      # ── Mode tabs (ops only) ─────────────────────────────────────────────────────
+
+      def mode_tabs
+        base = { q: @query, state: @state_filter }.reject { |_, v| v.blank? }
+        render UI::Tabs.new do |t|
+          t.tab "All",        href: settlements_path(base),                          active: @mode_filter.nil?
+          t.tab "Live",       href: settlements_path(base.merge(mode: "live")),        active: @mode_filter == "live"
+          t.tab "Simulation", href: settlements_path(base.merge(mode: "simulation")),  active: @mode_filter == "simulation"
         end
       end
 
@@ -120,14 +121,17 @@ module Payments
             plain((offset + i + 1).to_s)
           end
           t.column("Merchant") do |s|
-            name = s.merchant_name.to_s
-            code = s.merchant_code.to_s
-            uuid_like = code.match?(/\A[0-9a-f]{8}-[0-9a-f]{4}-/i)
-            display_name = name.presence || (uuid_like ? "#{code.first(8)}…" : code)
+            code     = s.merchant_code.to_s
+            raw_name = s.respond_to?(:merchant_name) ? s.merchant_name.to_s : ""
+            name     = (raw_name.present? && raw_name != code) ? raw_name : PortalMerchant.display_name_for(code)
+            short    = PortalMerchant.short_code(code)
             div do
-              span(class: "text-[13px] font-medium text-gray-800") { plain display_name }
-              if name.present? && name != code
-                span(class: "block text-[11px] text-gray-400 font-mono mt-px") { plain code }
+              if name.present?
+                span(class: "text-[13px] font-medium text-gray-800") { plain name }
+                span(class: "block text-[11px] text-gray-400 font-mono mt-px", title: code) { plain short }
+              else
+                span(class: "text-[13px] font-medium text-gray-500 italic") { plain "Unknown merchant" }
+                span(class: "block text-[11px] text-gray-400 font-mono mt-px", title: code) { plain short }
               end
             end
           end
@@ -186,6 +190,7 @@ module Payments
 
         form(action: settlements_path, method: "get",
              data: { controller: "filter-form", filter_form_target: "form" }) do
+          input(type: "hidden", name: "mode", value: @mode_filter) if @mode_filter
           div(class: FILTER_SEARCH_WRAP) do
             span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
               render UI::Icon.new(:search, class: "w-full h-full")
@@ -207,23 +212,24 @@ module Payments
         reconciled = @stats[:reconciled].to_i
         disputed   = @stats[:disputed].to_i
 
+        base = { q: @query, mode: @mode_filter }.reject { |_, v| v.blank? }
         render UI::Tabs.new do |t|
-          t.tab "All",        href: settlements_path(q: @query),
+          t.tab "All",        href: settlements_path(base),
                               active: @state_filter.nil?
-          t.tab "Pending",    href: settlements_path(state: "pending",    q: @query),
+          t.tab "Pending",    href: settlements_path(base.merge(state: "pending")),
                               active: @state_filter == "pending",
                               count: pending > 0 ? pending : nil
-          t.tab "Reconciled", href: settlements_path(state: "reconciled", q: @query),
+          t.tab "Reconciled", href: settlements_path(base.merge(state: "reconciled")),
                               active: @state_filter == "reconciled",
                               count: reconciled > 0 ? reconciled : nil
-          t.tab "Disputed",   href: settlements_path(state: "disputed",   q: @query),
+          t.tab "Disputed",   href: settlements_path(base.merge(state: "disputed")),
                               active: @state_filter == "disputed",
                               count: disputed > 0 ? disputed : nil
         end
       end
 
       def export_dropdown
-        base = { q: @query, state: @state_filter, from: @from, to: @to }.reject { |_, v| v.blank? }
+        base = { q: @query, state: @state_filter, from: @from, to: @to, mode: @mode_filter }.reject { |_, v| v.blank? }
 
         div(class: "relative", data: { controller: "dropdown" }) do
           button(type: "button",
@@ -255,7 +261,7 @@ module Payments
       end
 
       def filter_btn(filter_count)
-        a(href: filter_settlements_path(q: @query, state: @state_filter, from: @from, to: @to),
+        a(href: filter_settlements_path(q: @query, state: @state_filter, from: @from, to: @to, mode: @mode_filter),
           class: "inline-flex items-center gap-[5px] px-3 h-8 border rounded-[9px] " \
                  "text-[12.5px] font-medium bg-white cursor-pointer transition-colors no-underline " \
                  "#{filter_count > 0 ? 'border-gray-400 text-gray-900' : 'border-gray-200 text-gray-600'} " \

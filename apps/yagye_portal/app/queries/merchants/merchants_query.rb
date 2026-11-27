@@ -10,15 +10,22 @@ module Merchants
     end
 
     def call(filters = {})
-      scoped = @relation
+      scoped = @relation.joins(
+        "LEFT JOIN portal_merchants ON portal_merchants.merchant_code = portal_merchant_applications.merchant_code"
+      )
+      scoped = case filters[:mode]
+               when "live"       then scoped.where("portal_merchants.live_mode_enabled = TRUE")
+               when "simulation" then scoped.where("portal_merchants.live_mode_enabled IS NULL OR portal_merchants.live_mode_enabled = FALSE")
+               else scoped
+               end
       scoped = scoped.by_status(filters[:status]) if filters[:status].present?
-      scoped = scoped.where(country: filters[:country]) if filters[:country].present?
+      scoped = scoped.where("portal_merchant_applications.country", filters[:country]) if filters[:country].present?
       if filters[:q].present?
         q      = "%#{ActiveRecord::Base.sanitize_sql_like(filters[:q])}%"
-        scoped = scoped.where("legal_name ILIKE ? OR merchant_code ILIKE ?", q, q)
+        scoped = scoped.where("portal_merchant_applications.legal_name ILIKE ? OR portal_merchant_applications.merchant_code ILIKE ?", q, q)
       end
-      scoped = scoped.where("last_applied_at >= ?", filters[:from]) if filters[:from].present?
-      scoped = scoped.where("last_applied_at <= ?", filters[:to])   if filters[:to].present?
+      scoped = scoped.where("portal_merchant_applications.last_applied_at >= ?", filters[:from]) if filters[:from].present?
+      scoped = scoped.where("portal_merchant_applications.last_applied_at <= ?", filters[:to])   if filters[:to].present?
       scoped.recent
     end
   end

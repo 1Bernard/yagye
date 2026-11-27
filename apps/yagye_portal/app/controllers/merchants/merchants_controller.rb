@@ -10,6 +10,7 @@ module Merchants
         merchants: merchants, pagy: pagy,
         status: params[:status], query: params[:q], country: params[:country],
         from: params[:from], to: params[:to],
+        mode: params[:mode].presence_in(%w[live simulation]),
         view: params[:view].presence_in(%w[list grid]) || "list",
         stats: merchant_stats,
         mtd_volumes: mtd_volumes(merchants)
@@ -230,7 +231,7 @@ module Merchants
     end
 
     def filters
-      params.permit(:status, :q, :country, :from, :to).to_h.symbolize_keys
+      params.permit(:status, :q, :country, :from, :to, :mode).to_h.symbolize_keys
     end
 
     def mtd_volumes(merchants)
