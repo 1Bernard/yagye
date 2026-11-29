@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 import structlog
 
 from yagye_data.config import settings
-from yagye_data.pipeline.silver import merchants, payments, reconciliation, settlements
+from yagye_data.pipeline.silver import merchants, payments, reconciliation, risk_flags, settlements
 from yagye_data.shared.logging import configure_logging, get_logger
 
 logger = get_logger(__name__)
@@ -36,21 +36,34 @@ def run(lookback_hours: int | None = None) -> None:
         lookback_hours=hours,
     )
 
-    for module in (payments, settlements, merchants, reconciliation):
-        t_mod = time.monotonic()
-        mod_name = module.__name__.split(".")[-1]
-        try:
-            module.run(window_start, window_end)
-        except Exception as exc:
-            if "No files found" in str(exc):
-                logger.info("silver_etl.module_skipped", module=mod_name, reason="no_bronze_data")
-            else:
-                logger.warning("silver_etl.module_error", module=mod_name, error=str(exc))
-        logger.info(
-            "silver_etl.module_done",
-            module=mod_name,
-            duration_s=round(time.monotonic() - t_mod, 2),
-        )
+    # Determine all distinct calendar dates spanned by [window_start, window_end]
+    # and run each Silver module for the full day partition (00:00:00Z to 24:00:00Z)
+    # so writing dt=YYYY-MM-DD/part.parquet never wipes earlier hours of that day.
+    dates: list[datetime] = []
+    cur_date = window_start.replace(hour=0, minute=0, second=0, microsecond=0)
+    end_date = window_end.replace(hour=0, minute=0, second=0, microsecond=0)
+    while cur_date <= end_date:
+        dates.append(cur_date)
+        cur_date += timedelta(days=1)
+
+    for day_start in dates:
+        day_end = day_start + timedelta(days=1)
+        for module in (payments, settlements, merchants, reconciliation, risk_flags):
+            t_mod = time.monotonic()
+            mod_name = module.__name__.split(".")[-1]
+            try:
+                module.run(day_start, day_end)
+            except Exception as exc:
+                if "No files found" in str(exc):
+                    logger.info("silver_etl.module_skipped", module=mod_name, date=day_start.strftime("%Y-%m-%d"), reason="no_bronze_data")
+                else:
+                    logger.warning("silver_etl.module_error", module=mod_name, date=day_start.strftime("%Y-%m-%d"), error=str(exc))
+            logger.info(
+                "silver_etl.module_done",
+                module=mod_name,
+                date=day_start.strftime("%Y-%m-%d"),
+                duration_s=round(time.monotonic() - t_mod, 2),
+            )
 
     logger.info("silver_etl.done", duration_s=round(time.monotonic() - t0, 2))
     structlog.contextvars.unbind_contextvars("run_id", "etl")

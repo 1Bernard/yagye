@@ -149,20 +149,15 @@ Erlang clustering, switch to `Phoenix.PubSub.Redis` adapter.
 Only one job runs at a time, so the guard check and batch insert are effectively
 serialised.
 
-**Multi-node: race exists.** When two nodes each start a `SettlementSchedulerWorker`
+**Multi-node: race handled in `unwrap_batch_result/1`.** When two nodes each start a `SettlementSchedulerWorker`
 for the same `{merchant_id, provider_id, currency, mode}` combination, both can
 pass the `guard_no_open_batch` check (a `SELECT EXISTS` read) before either
 inserts. The node that inserts second hits the unique constraint on
 `settlement_batches` and returns `{:error, :batch, %Ecto.Changeset{}, _}`.
 
-The current `unwrap_batch_result/1` does not match this tuple — it falls
-through to a `FunctionClauseError`. `dispatch_batch/4` then crashes with an
-unhandled error, and Oban retries the job unnecessarily.
-
-**Fix — 15 minutes, must apply before deploying a second Core node:**
-
-In `apps/yagye_core/lib/yagye_core/settlement/settlement.ex`, add one clause
-to `unwrap_batch_result/1` **above** the generic changeset clause:
+**Implemented in `apps/yagye_core/lib/yagye_core/settlement/settlement.ex`:**
+`unwrap_batch_result/1` explicitly pattern-matches `{:error, :batch, %Ecto.Changeset{} = cs, _}`
+and translates unique constraint violations on `period_start` into `{:error, :batch_already_open}`:
 
 ```elixir
 # Multi-node: unique constraint violation on period_start means another node
@@ -176,8 +171,7 @@ defp unwrap_batch_result({:error, :batch, %Ecto.Changeset{} = cs, _}) do
 end
 ```
 
-`dispatch_batch/4` already handles `{:error, :batch_already_open}` by
-returning `:skip`, so no further changes are needed.
+`dispatch_batch/4` handles `{:error, :batch_already_open}` by returning `:skip`.
 
 **Optional — Oban `:global` engine for cron deduplication:**
 

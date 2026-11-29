@@ -103,14 +103,28 @@ class BaseMLModel(ABC):
         """Fallback prediction when ONNX model is not loaded."""
 
     def predict(self, features: dict[str, Any]) -> float:
+        clean_features = {k: v for k, v in features.items() if v is not None}
         if self.is_loaded:
             try:
-                x = self._build_feature_vector(features)
-                return self._run_onnx(x)
+                x = self._build_feature_vector(clean_features)
+                val = float(self._run_onnx(x))
+                if not np.isnan(val) and not np.isinf(val):
+                    return float(np.clip(val, 0.0, 1.0))
             except Exception as exc:
                 logger.warning(
                     "onnx_inference_failed_falling_back",
                     model=self.model_name,
                     error=str(exc),
                 )
-        return self.rule_based_predict(features)
+        try:
+            val = float(self.rule_based_predict(clean_features))
+            if np.isnan(val) or np.isinf(val):
+                return 0.5
+            return float(np.clip(val, 0.0, 1.0))
+        except Exception as exc:
+            logger.warning(
+                "rule_based_predict_failed",
+                model=self.model_name,
+                error=str(exc),
+            )
+            return 0.5

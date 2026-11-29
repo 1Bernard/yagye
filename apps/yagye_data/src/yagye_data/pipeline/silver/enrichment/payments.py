@@ -23,7 +23,7 @@ from yagye_data.shared.logging import get_logger
 logger = get_logger(__name__)
 
 _BATCH_SIZE = 30
-_MODEL = "claude-haiku-5-5"
+_MODEL = "claude-haiku-4-5"
 
 _SYSTEM_PROMPT = """You are a PSP fraud analysis system for Yagye Payments (Ghana).
 Given a list of flagged payment events, return a JSON array where each element has:

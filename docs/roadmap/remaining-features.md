@@ -1,6 +1,6 @@
 # Remaining Features — Build Catalog
 
-**Last updated:** 2026-11-22 (P19 done; P20 done; §0.4, §0.6, §0.7, §1.1–1.5 built; portal risk section built; Models 1 & 4 trained)
+**Last updated:** 2026-11-27 (P19–P21 done; §0.4, §0.6, §0.7, §1.1–1.5, §2.1, §2.2, §3.1, §3.2, §4.2 built; LedgerIntegrityWorker + compensating fee/transit reversals implemented; Models 1 & 4 trained)
 
 Every feature that is documented in the DBML but not yet migrated or built.
 For each feature: what it is, why it matters in a PSP context, the phase it
@@ -177,10 +177,7 @@ at lines 71-72 of `apps/yagye_core/lib/yagye_core/escrow/escrow.ex`. Verified.
 | ~~0.6 Silver data quality checks~~ | ~~High~~ | **Done** | — |
 | ~~0.7 Escrow auto-release verify~~ | ~~High~~ | **Done** | — |
 
-There is also one fix that is not needed for single-node launch but must be
-applied before the second Core node is added: the settlement batch race
-condition handler in `settlement.ex`. See
-`docs/architecture/scaling-playbook.md § 2e` for details.
+The multi-node settlement batch race condition handler (`unwrap_batch_result/1` in `settlement.ex`) is also implemented and tested. See `docs/architecture/scaling-playbook.md § 2e` for details.
 
 ---
 
@@ -205,7 +202,9 @@ on the immediate horizon.
 
 ---
 
-### 2.1 `portal_refunds` — Refund Management UI
+### ~~2.1 `portal_refunds` — Refund Management UI~~ — **DONE**
+
+Implemented end-to-end across Core (`Disputes.create_refund/2`, `Disputes.approve_refund/3`, `RefundDispatchWorker`, `Ledger.post_refund/2` + `Ledger.post_fee_reversal/2`), Simulator (`POST /sim/v1/refunds` + async webhook callback), and Portal (`Payments::RefundsController`, payment refund modal, customer receipt refund breakdown, and `CorePaymentEvent` net cleared MTD volume adjustment).
 
 **What it is**
 A portal read model and UI for tracking merchant-initiated refunds. Merchants
@@ -249,7 +248,9 @@ ledger reversal, and full portal UI.
 
 ---
 
-### 2.2 `portal_provider_connections` — Orchestration Console
+### ~~2.2 `portal_provider_connections` — Orchestration Console~~ — **DONE**
+
+Implemented across Core (`YagyeCore.Providers` / `merchant_provider_connections`) and Portal (`Settings::ProviderConnectionsController`, KYB-gated feature preview for test-mode merchants, and live connection configuration UI).
 
 **What it is**
 A portal UI for enterprise merchants (Model B) to view and manage their
@@ -429,7 +430,9 @@ straightforward.
 
 ---
 
-### 4.2 `portal_breaks` + `break_notes` — Reconciliation Break Queue
+### ~~4.2 `portal_breaks` + `break_notes` — Reconciliation Break Queue~~ — **DONE**
+
+Implemented across Core (`YagyeCore.Reconciliation`, `ReconciliationBreak`, `Ledger.post_reconciliation_correction/3`) and Portal (`ReconciliationController`, `ReconciliationBreak`, `BreakNote`).
 
 **What it is**
 `portal_breaks` is the ops analyst's primary work queue: a denormalised read

@@ -28,17 +28,17 @@ def build_features(
         )
         SELECT
             provider_code,
-            hour_bucket,
+            hour AS hour_bucket,
             success_rate,
             p50_latency_ms,
             p95_latency_ms,
-            attempt_count,
+            total_count AS attempt_count,
             AVG(success_rate) OVER (
                 PARTITION BY provider_code
-                ORDER BY hour_bucket
+                ORDER BY hour
                 ROWS BETWEEN 23 PRECEDING AND CURRENT ROW
             ) AS rolling_24h_success_rate,
             dt
         FROM base
-        ORDER BY provider_code, hour_bucket
+        ORDER BY provider_code, hour
     """)

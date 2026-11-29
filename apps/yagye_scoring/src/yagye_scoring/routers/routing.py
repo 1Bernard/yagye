@@ -5,6 +5,7 @@ merchant entitlements applied). The scoring service only scores the candidates
 it receives — it never makes cross-network substitutions.
 """
 
+import math
 from fastapi import APIRouter
 
 from yagye_scoring.config import settings
@@ -58,7 +59,7 @@ async def score_routing(req: RoutingScoringRequest, registry: Registry) -> Routi
             "provider_kind_enc":   float(PROVIDER_KIND_ENC.get(candidate.provider_kind, 0)),
             "payment_method_enc":  payment_method_enc,
             "network_code_enc":    network_code_enc,
-            "amount_bucket":       req.amount_minor // 10_000,
+            "amount_bucket":       round(math.log10(max(req.amount_minor, 0) + 1) * 2.0) / 2.0,
             "hour_of_day":         req.hour_of_day,
             "day_of_week":         req.day_of_week,
             "candidate_count":     float(n_candidates),

@@ -130,10 +130,14 @@ Initialiser: `config/initializers/opentelemetry.rb`. Endpoint and propagator
 are configured via `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_PROPAGATORS`
 environment variables.
 
-Request-level structured JSON logging: `config/initializers/request_logging.rb`
-wraps every controller action to emit a JSON log line with `method`, `path`,
-`status`, `duration_ms`, `trace_id`, and `request_id`. The `trace_id` is sourced
-from `CorrelationId.current` which reads the OTel context.
+Request-level structured JSON logging: `ApplicationController#log_request_json`
+and `config/initializers/structured_logging.rb` emit a unified JSON log line matching
+the Elixir services (`YagyeCore.Logger.JsonFormatter`): top-level `time`, `severity`,
+`message`, `trace`, `span`, and nested `metadata` (`service`, `environment`, `release`,
+`host`, `request_id`, `method`, `path`, `status`, `duration_ms`, `controller`,
+`action`, `merchant_code`, `mode`). W3C `traceparent` context is also captured when
+enqueuing Oban jobs (`PaymentDispatchWorker`, `RefundDispatchWorker`) and injected into
+outbound `PspHttp` requests so a single Tempo trace spans Portal → Core → Oban → Simulator.
 
 ### Core (Elixir)
 

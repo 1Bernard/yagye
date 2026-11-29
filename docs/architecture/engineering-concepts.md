@@ -448,22 +448,26 @@ The double-entry structure is the audit trail.
 ### Account types in Yagye
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                      LEDGER ACCOUNTS                         │
-├────────────────────┬────────────────────────────────────────┤
-│  float_account     │  Yagye's MoMo/bank float holdings      │
-│  merchant_payable  │  Funds owed to a specific merchant     │
-│                    │  (post-fee deduction)                  │
-│  fee_payable       │  Yagye's accrued platform fees         │
-│  reserve_account   │  Withheld rolling reserve (risk buffer)│
-│  bank_payable      │  Funds staged for bank wire transfer   │
-│  provider_payable  │  Amounts owed back to providers        │
-│  suspense          │  Unreconciled amounts (temporary only) │
-└────────────────────┴────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────┐
+│                    LEDGER ACCOUNTS (YagyeCore.Ledger.Account)           │
+├─────────────────────────┬───────────────────────────────────────────────┤
+│  settlement_pending     │  Funds confirmed by PSP awaiting settlement   │
+│  merchant_payable       │  Liability owed to a specific merchant        │
+│                         │  (net of platform fees and reserves)          │
+│  settlement_approved    │  Transit account for an SoD-approved          │
+│                         │  settlement batch awaiting bank wire dispatch │
+│  processing_revenue     │  Yagye's platform fee revenue                 │
+│  payout_transit         │  Transit account for an in-flight payout      │
+│  yagye_float            │  Yagye's external PSP/bank float position     │
+│  merchant_reserve       │  Withheld rolling reserve (risk buffer)       │
+│  reserve_recovery       │  Offset account for reserve holds/releases    │
+│  escrow_held            │  Funds locked during an open dispute          │
+│  reconciliation_suspense│  Temporary holding for reconciliation breaks  │
+└─────────────────────────┴───────────────────────────────────────────────┘
 ```
 
-Each posting records: account, direction (debit/credit), amount (bigint),
-currency, timestamp, and the originating transaction reference.
+Each posting records: `entry_id`, `account_id`, `direction` (`debit` | `credit`),
+`amount` (`bigint > 0`), and `merchant_id`.
 
 ### A payment: how money flows through the ledger
 
@@ -472,35 +476,43 @@ When a customer pays GHS 100 to a merchant (Yagye's fee: GHS 2.80):
 ```
 Event: payment.succeeded — GHS 100.00 (10000 pesewas)
 
-Phase 1: MoMo callback confirms funds received
-  DEBIT   suspense            10000
-  CREDIT  float_account       10000
-  [MoMo settlement is not instant — suspense holds until confirmed]
+Entry 1: payment_received (source_type: "payment")
+  DEBIT   settlement_pending   10000
+  CREDIT  merchant_payable     10000
 
-Phase 2: Funds allocated
-  DEBIT   float_account       10000
-  CREDIT  merchant_payable     9720   (GHS 97.20 net to merchant)
-  CREDIT  fee_payable           280   (GHS 2.80 Yagye fee)
+Entry 2: fee_charged (source_type: "fee_record")
+  DEBIT   merchant_payable       280
+  CREDIT  processing_revenue     280
 
-Sum check:  DEBITS (10000 + 10000) = CREDITS (10000 + 9720 + 280) ✓
+Sum check:  DEBITS (10000 + 280) = CREDITS (10000 + 280) ✓
+Net merchant_payable credit: 10000 - 280 = 9720 (GHS 97.20)
 ```
 
-### Settlement: merchant_payable → bank
+### Settlement: merchant_payable → settlement_approved → settlement_pending
 
 ```
-Event: settlement_batch.sweep_initiated
-  DEBIT   merchant_payable    9720
-  CREDIT  bank_payable        9720   (staged for bank wire)
+Event: settlement.batch.approved (SoD approval, uses batch.net_amount)
+  DEBIT   merchant_payable      9720
+  CREDIT  settlement_approved   9720   (staged in transit for bank wire)
 
-Event: settlement_batch.disbursed
-  DEBIT   bank_payable        9720
-  CREDIT  float_account       9720   (float reduced by payout)
+Event: settlement.batch.dispatched (bank wire confirmed)
+  DEBIT   settlement_approved   9720
+  CREDIT  settlement_pending    9720   (transit cleared to 0, receivable cleared)
 
-Running total after full cycle:
-  float_account:      +10000 - 10000 - 9720 + 9720 = 0  (net zero)
-  merchant_payable:   +9720  - 9720                 = 0
-  fee_payable:        +280                           = +280 (Yagye's revenue)
+Alternative — if an approved batch is rejected or bank dispatch exhausts retries:
+Event: batch_reversed (reverses_entry_id → batch_approved entry)
+  DEBIT   settlement_approved   9720
+  CREDIT  merchant_payable      9720   (transit cleared to 0, payable restored)
 ```
+
+### Continuous Invariant & Transit Watchdog (`LedgerIntegrityWorker`)
+
+Every 15 minutes, `YagyeCore.Ledger.Workers.LedgerIntegrityWorker` invokes
+`Ledger.verify_integrity/1`, running four database-wide SQL audits:
+1. **Unbalanced entries**: verifies `SUM(debits) == SUM(credits)` for every `entry_id`.
+2. **Cache drift**: verifies `ledger_balances.balance` equals `SUM(CASE WHEN direction = 'debit' THEN amount ELSE -amount END)` across `ledger_postings` for every account.
+3. **Non-negative violations**: verifies no account with `allows_negative = false` (`merchant_payable`, `merchant_reserve`, `escrow_held`, `payout_transit`, `settlement_approved`) has crossed into a net-debit balance (`balance > 0`).
+4. **Stuck transit accounts**: verifies no `payout_transit` or `settlement_approved` account remains non-zero past the staleness cutoff without being cleared by completion or a compensating reversal (`payout_reversed`, `batch_reversed`).
 
 ### The sum-zero invariant trigger
 

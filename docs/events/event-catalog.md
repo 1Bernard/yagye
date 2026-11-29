@@ -91,6 +91,18 @@ and the payload fields. All envelopes share the common wrapper:
 **Data:** Adds `failure_code`, `failure_message`.
 **Webhook:** Delivered to merchant endpoint if subscribed to `payment.failed`.
 
+### `payment.partially_refunded`
+**Context:** `YagyeCore.Disputes`
+**Trigger:** A partial refund (`refunded_amount < amount`) is created (or approved via dual-control) against a succeeded payment.
+**Data:** `public_id`, `state: "partially_refunded"`, `amount`, `refunded_amount`, `refund_amount`, `currency`, `merchant_code`, `mode`.
+**Projections updated:** `portal_payments`, `portal_merchant_balances`, `portal_daily_metrics`.
+
+### `payment.refunded`
+**Context:** `YagyeCore.Disputes`
+**Trigger:** A full refund (or final partial refund bringing `refunded_amount == amount`) is created or approved against a payment.
+**Data:** `public_id`, `state: "refunded"`, `amount`, `refunded_amount`, `refund_amount`, `currency`, `merchant_code`, `mode`.
+**Projections updated:** `portal_payments` (transitions state to `refunded`, excluded from net cleared MTD volume), `portal_merchant_balances`, `portal_daily_metrics`.
+
 ---
 
 ## Disputes
@@ -172,6 +184,14 @@ and the payload fields. All envelopes share the common wrapper:
 **Context:** `YagyeCore.Settlement`
 **Trigger:** Funds transferred to merchant bank account.
 
+### `settlement.batch.dispatch_rejected`
+**Context:** `YagyeCore.Settlement`
+**Trigger:** An ops user rejects an approved or pending settlement batch (`Settlement.reject_batch_dispatch/3`). Reverses any `settlement_approved` transit ledger posting back to `merchant_payable` (`batch_reversed`) and unstamps `settlement_batch_id` on the batch's payments.
+
+### `settlement.batch.dispatch_exhausted`
+**Context:** `YagyeCore.Settlement.Workers.BankDispatchWorker`
+**Trigger:** Bank dispatch exhausts all Oban retry attempts (`max_attempts`). Reverses the `settlement_approved` transit ledger posting back to `merchant_payable` (`batch_reversed`), unstamps the batch's payments so they can be re-swept, and transitions the batch to `failed`.
+
 ---
 
 ## Merchants / Compliance
@@ -210,9 +230,14 @@ and the payload fields. All envelopes share the common wrapper:
 
 ### `payout.failed`
 **Context:** `YagyeCore.Payouts`
-**Trigger:** Provider reports payout failure.
-**Data:** Adds `failure_code`.
+**Trigger:** Provider reports payout failure (`Payouts.mark_failed/2`). Atomically posts a `payout_reversed` ledger entry (`Debit payout_transit`, `Credit merchant_payable`) to return committed funds to the merchant's payable balance.
+**Data:** Adds `failure_code`, `failure_reason`.
 **Webhook:** `payout.failed`.
+
+### `payout.returned`
+**Context:** `YagyeCore.Payouts`
+**Trigger:** A submitted payout is returned by the receiving bank/rail (`Payouts.mark_returned/2`). Atomically posts a `payout_reversed` ledger entry (`Debit payout_transit`, `Credit merchant_payable`) to restore the merchant's payable balance.
+**Data:** Adds `return_reason`, `returned_at`.
 
 ---
 

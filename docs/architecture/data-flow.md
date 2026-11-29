@@ -113,12 +113,15 @@ display. It does not read from core_db.
 
 | Portal table | Populated by | Source event(s) |
 |---|---|---|
-| `payments` | `PaymentProjectionWorker` | `payment.*` |
-| `portal_merchant_applications` | `MerchantProjectionWorker` | `merchant.*` |
+| `portal_payments` | `PaymentsConsumer` / `CorePaymentEvent` | `payment.*` (`created`, `succeeded`, `failed`, `partially_refunded`, `refunded`) |
+| `portal_merchants` & `portal_merchant_applications` | `MerchantsConsumer` / `ComplianceConsumer` | `merchant.*`, `compliance.*` |
+| `portal_settlements` | `SettlementsConsumer` | `settlement.batch.*` |
+| `portal_payouts` | `PayoutsConsumer` | `payout.*` |
+| `portal_disputes` | `DisputesConsumer` | `dispute.*`, `refund.*` |
 | `portal_webhook_endpoints` | `WebhookEventsConsumer` (Karafka) | `webhook.endpoint.*` |
 | `portal_webhook_deliveries` | `WebhookEventsConsumer` (Karafka) | `webhook.delivery.attempted` |
-| `proj_merchant_balances` | `MerchantBalanceProjection` | `payment.succeeded`, `payout.completed` |
-| `proj_daily_merchant_metrics` | `DailyMetricsWorker` (hourly recompute) | Reads from `payments` directly |
+| `portal_merchant_balances` | `PaymentsConsumer` / `SettlementsConsumer` | `payment.succeeded`, `payment.refunded`, `payment.partially_refunded`, `payout.completed` |
+| `portal_daily_metrics` | `PaymentsConsumer` / `DailyMetricsWorker` | Aggregated cleared net volume and transaction counts per `(merchant_code, mode, date)` |
 
 ### Projection idempotency
 
@@ -213,9 +216,9 @@ changes:
 
 | Mode | Provider target | Ledger entries | Settlement |
 |---|---|---|---|
-| `simulation` | gateway_simulator | Yes (in-memory) | No |
-| `sandbox` | Provider sandbox APIs | Yes | No |
-| `live` | Provider production APIs | Yes | Yes |
+| `simulation` | `yagye_simulator` | Yes (PostgreSQL, scoped by `mode = 'simulation'`) | Yes (simulated settlement batches & payouts; filtered in Ops via `[Live · Simulation · All modes]`) |
+| `sandbox` | Provider sandbox APIs | Yes (PostgreSQL, scoped by `mode = 'sandbox'`) | No |
+| `live` | Provider production APIs | Yes (PostgreSQL, scoped by `mode = 'live'`) | Yes (live bank wire dispatch) |
 
 The `VerifyMode` plug in the `:v1` pipeline ensures the API key's mode matches
 the request. Cross-mode data access (e.g. reading live payments with a sandbox

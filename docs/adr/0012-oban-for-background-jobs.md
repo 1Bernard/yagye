@@ -40,8 +40,12 @@ where async work is needed).
 - Jobs that must be atomic with a state change are inserted inside the same
   `Ecto.Multi` or `Repo.transaction` block as the state change, using
   `Oban.insert/1` or `Multi.insert/2`.
-- Queues are declared in `config.exs` and added as needed:
-  `payments`, `events`, `projections`.
+- Queues are declared in `config.exs` across all bounded contexts:
+  `payments`, `events`, `projections`, `webhooks`, `settlement`, `reconciliation`,
+  `reserves`, `payouts`, `compliance`, `data_lake`, and `risk`.
+- Periodic cron jobs run via `Oban.Plugins.Cron`, including `SettlementSweepWorker`,
+  `ReconciliationWorker`, `ReserveReleaseWorker`, `DataLakeIngestionWorker`, and
+  `LedgerIntegrityWorker` (`*/15 * * * *`, auditing double-entry invariants and transit accounts).
 - In tests, Oban is set to `testing: :manual` so jobs are never run unless
   explicitly drained with `Oban.drain_queue/1`.
 

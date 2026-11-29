@@ -71,8 +71,10 @@ async def score_risk(req: RiskScoringRequest, registry: Registry) -> RiskScoring
 
 
 def _compute_amount_z_score(amount: int, merchant_features: dict) -> float:
-    avg = merchant_features.get("avg_payment_amount", 0.0)
-    std = merchant_features.get("payment_amount_std", 1.0)
-    if std == 0.0:
+    avg_raw = merchant_features.get("avg_payment_amount")
+    std_raw = merchant_features.get("payment_amount_std")
+    avg = float(avg_raw) if avg_raw is not None else 0.0
+    std = float(std_raw) if std_raw is not None else 1.0
+    if std <= 0.0:
         return 0.0
     return (float(amount) - avg) / std

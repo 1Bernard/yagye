@@ -1,169 +1,174 @@
 # Double-Entry Ledger: Posting Flow
 
-Last updated: 2026-10-18
+Last updated: 2026-11-27
 
 ```
 DOUBLE-ENTRY LEDGER: POSTING FLOW DIAGRAMS
 ==========================================
-Last updated: 2026-10-18
+Last updated: 2026-11-27
 
-ACCOUNT TYPES
-─────────────
+ACCOUNT TYPES (YagyeCore.Ledger.Account)
+────────────────────────────────────────
 
-  float_account     — Yagye's MoMo/bank float. Increases when funds arrive
-                      from the provider. Decreases on settlement payout.
+  settlement_pending      — Funds confirmed by PSP awaiting settlement sweep.
+  merchant_payable        — Liability to a specific merchant (net of fees/reserves).
+  settlement_approved     — Transit account for an SoD-approved settlement batch
+                            awaiting bank wire confirmation.
+  processing_revenue      — Yagye's platform fee revenue account.
+  payout_transit          — Transit account for an in-flight merchant payout.
+  yagye_float             — Yagye's external PSP/bank float position.
+  merchant_reserve        — Withheld rolling reserve (risk buffer).
+  reserve_recovery        — Offset account for rolling reserve holds/releases.
+  escrow_held             — Funds locked during an open chargeback/dispute.
+  reconciliation_suspense — Temporary holding for reconciliation breaks.
 
-  merchant_payable  — Liability to a specific merchant. Increases when a
-                      payment succeeds (net of fee). Decreases on settlement.
-
-  fee_payable       — Yagye's accrued revenue. Increases on every payment.
-                      Decreases when Yagye withdraws its own earnings.
-
-  reserve_account   — Withheld rolling reserve (risk buffer). Increases
-                      when reserve is withheld. Decreases on reserve release.
-
-  bank_payable      — Staging account: funds moved here before bank wire.
-                      Increases at sweep. Decreases when wire is sent.
-
-  suspense          — Temporary holding. Used when funds arrive before
-                      they can be definitively attributed.
-
-KEY INVARIANT: At every COMMIT, SUM(all debits) = SUM(all credits).
-              Enforced by a DEFERRABLE INITIALLY DEFERRED trigger.
-
-──────────────────────────────────────────────────────────────────────────────
-
-SCENARIO 1: SUCCESSFUL MOBILE MONEY PAYMENT
-  Merchant: Kofi's Shop    Amount: GHS 100.00 (10000 pesewas)    Fee: 2.50%
-
-STEP 1 — MoMo callback received (funds arrived in Yagye's float):
-
-  Entry:  payment_receipt
-  ┌─────────────────────┬───────────┬───────────┐
-  │ Account             │ Debit     │ Credit    │
-  ├─────────────────────┼───────────┼───────────┤
-  │ suspense            │ 10,000    │           │   ← holding until confirmed
-  │ float_account       │           │ 10,000    │   ← funds landed
-  └─────────────────────┴───────────┴───────────┘
-  Sum: 10,000 = 10,000 ✓
-
-STEP 2 — Funds allocated to merchant (net of fee):
-
-  Entry:  fee_and_allocation
-  ┌─────────────────────┬───────────┬───────────┐
-  │ Account             │ Debit     │ Credit    │
-  ├─────────────────────┼───────────┼───────────┤
-  │ float_account       │ 10,000    │           │   ← float reduced
-  │ merchant_payable    │           │  9,750    │   ← GHS 97.50 net
-  │ fee_payable         │           │    250    │   ← GHS 2.50 Yagye fee
-  └─────────────────────┴───────────┴───────────┘
-  Sum: 10,000 = 10,000 ✓
-
-Running balance after payment.succeeded:
-  float_account:    +10,000 - 10,000 =      0 (net zero on float — allocated)
-  merchant_payable:           +9,750 = +9,750 (owes merchant)
-  fee_payable:                  +250 =   +250 (Yagye earned)
-  suspense:        +10,000            +10,000 (will clear in recon)
+KEY INVARIANTS:
+  1. At every COMMIT, SUM(debits) = SUM(credits) per entry_id
+     (enforced by Ledger.post_double_entry/1 + DEFERRABLE DB trigger).
+  2. Every entry is idempotent on (source_type, source_id, entry_type);
+     retrying an existing entry never duplicates postings or balance updates.
+  3. Transit accounts (payout_transit, settlement_approved) must return to 0
+     once a flow completes or is reversed. LedgerIntegrityWorker audits all
+     4 ledger invariants every 15 minutes.
 
 ──────────────────────────────────────────────────────────────────────────────
 
-SCENARIO 2: SETTLEMENT SWEEP (daily)
-  Merchant payable: GHS 97.50 (9,750 pesewas) — accumulated across all payments
+SCENARIO 1: SUCCESSFUL PAYMENT + PLATFORM FEE + ROLLING RESERVE
+  Merchant: Kofi's Shop    Amount: GHS 100.00 (10,000 pesewas)    Fee: 2.50% (250)
 
-STEP 3 — Sweep: merchant_payable → bank_payable:
+STEP 1 — Payment confirmed (Ledger.post_payment_succeeded/1):
 
-  Entry:  settlement_sweep
+  Entry:  payment_received  (source_type: "payment")
   ┌─────────────────────┬───────────┬───────────┐
   │ Account             │ Debit     │ Credit    │
   ├─────────────────────┼───────────┼───────────┤
-  │ merchant_payable    │  9,750    │           │   ← liability cleared
-  │ bank_payable        │           │  9,750    │   ← staged for wire
-  └─────────────────────┴───────────┴───────────┘
-  Sum: 9,750 = 9,750 ✓
-
-STEP 4 — Bank wire dispatched:
-
-  Entry:  bank_disbursement
-  ┌─────────────────────┬───────────┬───────────┐
-  │ Account             │ Debit     │ Credit    │
-  ├─────────────────────┼───────────┼───────────┤
-  │ bank_payable        │  9,750    │           │   ← staging cleared
-  │ float_account       │           │  9,750    │   ← float reduced by payout
-  └─────────────────────┴───────────┴───────────┘
-  Sum: 9,750 = 9,750 ✓
-
-Running balance after settlement:
-  float_account:    0 + 0 - 9,750 = -9,750   (Yagye paid out from float)
-  merchant_payable: 9,750 - 9,750 =      0   (liability cleared)
-  bank_payable:     9,750 - 9,750 =      0   (staging cleared)
-  fee_payable:                     =   +250   (Yagye keeps the fee)
-
-  Net across ALL accounts: -9,750 + 0 + 0 + 250 + ... ← still balanced
-
-──────────────────────────────────────────────────────────────────────────────
-
-SCENARIO 3: ROLLING RESERVE WITHHOLDING
-  Reserve rate: 5% for 30 days   Amount: GHS 5.00 (500 pesewas) on GHS 100 payment
-
-STEP 2 (modified) — Allocation with reserve:
-
-  Entry:  fee_and_allocation_with_reserve
-  ┌─────────────────────┬───────────┬───────────┐
-  │ Account             │ Debit     │ Credit    │
-  ├─────────────────────┼───────────┼───────────┤
-  │ float_account       │ 10,000    │           │
-  │ merchant_payable    │           │  9,250    │   ← net after fee and reserve
-  │ fee_payable         │           │    250    │   ← 2.5% fee
-  │ reserve_account     │           │    500    │   ← 5% reserve
+  │ settlement_pending  │ 10,000    │           │   ← receivable from PSP
+  │ merchant_payable    │           │ 10,000    │   ← gross credited to merchant
   └─────────────────────┴───────────┴───────────┘
   Sum: 10,000 = 10,000 ✓
 
-AFTER 30 DAYS — Reserve release:
+STEP 2 — Platform fee deducted (Ledger.post_fee/2):
 
-  Entry:  reserve_release
+  Entry:  fee_charged  (source_type: "fee_record")
   ┌─────────────────────┬───────────┬───────────┐
   │ Account             │ Debit     │ Credit    │
   ├─────────────────────┼───────────┼───────────┤
-  │ reserve_account     │    500    │           │   ← reserve cleared
-  │ merchant_payable    │           │    500    │   ← returned to merchant
+  │ merchant_payable    │    250    │           │   ← fee deducted from payable
+  │ processing_revenue  │           │    250    │   ← Yagye earned GHS 2.50
+  └─────────────────────┴───────────┴───────────┘
+  Sum: 250 = 250 ✓
+
+STEP 3 (optional) — Rolling reserve withheld (Ledger.post_reserve_hold/2, 5% = 500):
+
+  Entry:  reserve_hold  (source_type: "reserve_hold")
+  ┌─────────────────────┬───────────┬───────────┐
+  │ Account             │ Debit     │ Credit    │
+  ├─────────────────────┼───────────┼───────────┤
+  │ reserve_recovery    │    500    │           │
+  │ merchant_reserve    │           │    500    │   ← held in reserve for 30d
   └─────────────────────┴───────────┴───────────┘
   Sum: 500 = 500 ✓
 
 ──────────────────────────────────────────────────────────────────────────────
 
-SCENARIO 4: CORRECTION VIA REVERSING ENTRY
-  An incorrect fee was posted. The original entry must not be deleted.
-  All corrections use REVERSING ENTRIES — the audit trail is never modified.
+SCENARIO 2: SETTLEMENT BATCH LIFECYCLE (APPROVAL → DISPATCH OR REVERSAL)
+  Merchant payable ready for settlement: GHS 97.50 (9,750 pesewas)
 
-ORIGINAL (wrong fee — 5% instead of 2.5%):
+STEP 1 — SoD Approval (Ledger.post_batch_approved/1, uses batch.net_amount):
 
-  Entry:  wrong_allocation  (entry_id = abc-123)
+  Entry:  batch_approved  (source_type: "settlement_batch")
   ┌─────────────────────┬───────────┬───────────┐
-  │ float_account       │ 10,000    │           │
-  │ merchant_payable    │           │  9,500    │   ← WRONG (should be 9,750)
-  │ fee_payable         │           │    500    │   ← WRONG (should be 250)
+  │ Account             │ Debit     │ Credit    │
+  ├─────────────────────┼───────────┼───────────┤
+  │ merchant_payable    │  9,750    │           │   ← liability moved to transit
+  │ settlement_approved │           │  9,750    │   ← staged for bank wire
+  └─────────────────────┴───────────┴───────────┘
+  Sum: 9,750 = 9,750 ✓
+
+STEP 2A — Bank wire dispatched (Ledger.post_batch_dispatched/1):
+
+  Entry:  batch_dispatched  (source_type: "settlement_batch")
+  ┌─────────────────────┬───────────┬───────────┐
+  │ Account             │ Debit     │ Credit    │
+  ├─────────────────────┼───────────┼───────────┤
+  │ settlement_approved │  9,750    │           │   ← transit cleared to 0
+  │ settlement_pending  │           │  9,750    │   ← receivable cleared
+  └─────────────────────┴───────────┴───────────┘
+  Sum: 9,750 = 9,750 ✓
+
+STEP 2B (Alternative) — Approved batch rejected or bank dispatch exhausted
+                        (Ledger.post_batch_reversed/1):
+
+  Entry:  batch_reversed  (source_type: "settlement_batch", reverses_entry_id set)
+  ┌─────────────────────┬───────────┬───────────┐
+  │ Account             │ Debit     │ Credit    │
+  ├─────────────────────┼───────────┼───────────┤
+  │ settlement_approved │  9,750    │           │   ← transit cleared to 0
+  │ merchant_payable    │           │  9,750    │   ← liability restored to merchant
+  └─────────────────────┴───────────┴───────────┘
+  Sum: 9,750 = 9,750 ✓
+
+──────────────────────────────────────────────────────────────────────────────
+
+SCENARIO 3: MERCHANT PAYOUT LIFECYCLE (COMMIT → COMPLETE OR REVERSE)
+  Payout amount: GHS 50.00 (5,000 pesewas)
+
+STEP 1 — Payout committed (Ledger.post_payout_committed/1):
+
+  Entry:  payout_committed  (source_type: "payout")
+  ┌─────────────────────┬───────────┬───────────┐
+  │ Account             │ Debit     │ Credit    │
+  ├─────────────────────┼───────────┼───────────┤
+  │ merchant_payable    │  5,000    │           │   ← deducted from payable
+  │ payout_transit      │           │  5,000    │   ← held in payout_transit
   └─────────────────────┴───────────┴───────────┘
 
-REVERSAL (inverts the original):
+STEP 2A — Payout confirmed by provider (Ledger.post_payout_completed/1):
 
-  Entry:  reversal_of_abc-123  (reverses_entry_id = abc-123)
+  Entry:  payout_completed  (source_type: "payout")
   ┌─────────────────────┬───────────┬───────────┐
-  │ float_account       │           │ 10,000    │   ← mirror image
-  │ merchant_payable    │  9,500    │           │
-  │ fee_payable         │    500    │           │
+  │ Account             │ Debit     │ Credit    │
+  ├─────────────────────┼───────────┼───────────┤
+  │ payout_transit      │  5,000    │           │   ← transit cleared to 0
+  │ yagye_float         │           │  5,000    │   ← funds left Yagye float
   └─────────────────────┴───────────┴───────────┘
 
-CORRECTION (correct amounts):
+STEP 2B (Alternative) — Payout failed or returned (Ledger.post_payout_reversed/1):
 
-  Entry:  corrected_allocation
+  Entry:  payout_reversed  (source_type: "payout", reverses_entry_id set)
   ┌─────────────────────┬───────────┬───────────┐
-  │ float_account       │ 10,000    │           │
-  │ merchant_payable    │           │  9,750    │
-  │ fee_payable         │           │    250    │
+  │ Account             │ Debit     │ Credit    │
+  ├─────────────────────┼───────────┼───────────┤
+  │ payout_transit      │  5,000    │           │   ← transit cleared to 0
+  │ merchant_payable    │           │  5,000    │   ← funds restored to merchant
   └─────────────────────┴───────────┴───────────┘
 
-All three entries remain in ledger_postings. The net effect is correct.
-The original entry is preserved for audit.
+──────────────────────────────────────────────────────────────────────────────
+
+SCENARIO 4: REFUND + PROPORTIONAL FEE REVERSAL
+  Full refund of GHS 100.00 payment (fee was GHS 2.50)
+  (Note: if refund requires dual-control approval, ledger postings are deferred
+   until Disputes.approve_refund/3 approves the refund.)
+
+STEP 1 — Refund principal reversal (Ledger.post_refund/2):
+
+  Entry:  refund_issued  (source_type: "refund")
+  ┌─────────────────────┬───────────┬───────────┐
+  │ Account             │ Debit     │ Credit    │
+  ├─────────────────────┼───────────┼───────────┤
+  │ merchant_payable    │ 10,000    │           │   ← gross reversed from payable
+  │ settlement_pending  │           │ 10,000    │   ← offset against PSP pending
+  └─────────────────────┴───────────┴───────────┘
+
+STEP 2 — Proportional fee reversal (Ledger.post_fee_reversal/2):
+
+  Entry:  fee_reversal  (source_type: "fee_record")
+  ┌─────────────────────┬───────────┬───────────┐
+  │ Account             │ Debit     │ Credit    │
+  ├─────────────────────┼───────────┼───────────┤
+  │ processing_revenue  │    250    │           │   ← Yagye returns the 2.5% fee
+  │ merchant_payable    │           │    250    │   ← merchant payable restored to 0
+  └─────────────────────┴───────────┴───────────┘
 
 ──────────────────────────────────────────────────────────────────────────────
 
@@ -172,10 +177,10 @@ DATABASE SCHEMA (simplified):
   ledger_entries
   ├── id (uuid)
   ├── source_type + source_id      ← "payment", "pay_018e..."
-  ├── entry_type                   ← "payment_receipt", "fee_and_allocation"
+  ├── entry_type                   ← "payment_received", "fee_charged", "fee_reversal", ...
   ├── effective_at (domain date)   ← when it happened
   ├── recorded_at (system date)    ← when DB row was inserted
-  └── reverses_entry_id            ← if this is a correction
+  └── reverses_entry_id            ← links compensating entry to original entry
 
   ledger_postings  (bigserial PK — not UUID, for watermarking)
   ├── id bigserial                 ← dense, ordered, used as watermark
@@ -185,8 +190,8 @@ DATABASE SCHEMA (simplified):
   ├── amount      bigint > 0       ← always positive; direction carries sign
   └── merchant_id                  ← denormalized for fast balance queries
 
-  ledger_balances  (cache, not truth)
+  ledger_balances  (materialized cache, verified every 15m by LedgerIntegrityWorker)
   ├── account_id
-  ├── balance bigint
+  ├── balance bigint               ← debit = +amount, credit = -amount
   └── last_posting_id              ← watermark: balance is correct for id <= this
 ```

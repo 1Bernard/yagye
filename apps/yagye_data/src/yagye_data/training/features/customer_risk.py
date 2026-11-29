@@ -26,17 +26,17 @@ def build_features(
             WHERE dt >= CURRENT_DATE - INTERVAL '{training_window_days} days'
         )
         SELECT
-            msisdn,
+            msisdn_hash AS msisdn,
             hour_bucket,
             merchant_count,
             attempt_count,
             failure_rate,
             AVG(failure_rate) OVER (
-                PARTITION BY msisdn
+                PARTITION BY msisdn_hash
                 ORDER BY hour_bucket
                 ROWS BETWEEN 23 PRECEDING AND CURRENT ROW
             ) AS rolling_24h_failure_rate,
             dt
         FROM base
-        ORDER BY msisdn, hour_bucket
+        ORDER BY msisdn_hash, hour_bucket
     """)

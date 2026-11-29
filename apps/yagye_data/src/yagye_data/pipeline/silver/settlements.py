@@ -36,7 +36,13 @@ def run(window_start: datetime, window_end: datetime) -> None:
         SELECT COUNT(*) FROM read_ndjson_auto('{bronze_glob}', union_by_name = true, ignore_errors = true)
         WHERE occurred_at::TIMESTAMPTZ >= TIMESTAMPTZ '{window_start.isoformat()}'
           AND occurred_at::TIMESTAMPTZ <  TIMESTAMPTZ '{window_end.isoformat()}'
-          AND event_type IN ('settlement.batch.created', 'settlement.batch.dispatched')
+          AND event_type IN (
+                'settlement.batch.created',
+                'settlement.batch.dispatched',
+                'settlement.batch.dispatch_approved',
+                'settlement.batch.dispatch_rejected',
+                'settlement.batch.dispatch_exhausted'
+              )
     """).fetchone()
     source_rows = source_count_row[0] if source_count_row else 0
 
@@ -49,7 +55,10 @@ def run(window_start: datetime, window_end: datetime) -> None:
                   AND occurred_at::TIMESTAMPTZ <  TIMESTAMPTZ '{window_end.isoformat()}'
                   AND event_type IN (
                         'settlement.batch.created',
-                        'settlement.batch.dispatched'
+                        'settlement.batch.dispatched',
+                        'settlement.batch.dispatch_approved',
+                        'settlement.batch.dispatch_rejected',
+                        'settlement.batch.dispatch_exhausted'
                       )
             ),
             deduped AS (
@@ -62,7 +71,11 @@ def run(window_start: datetime, window_end: datetime) -> None:
                 event_type,
                 occurred_at::TIMESTAMPTZ                                AS occurred_at,
                 merchant_id::UUID                                       AS merchant_id,
-                json_extract_string(payload, '$.batch_id')::UUID        AS batch_id,
+                COALESCE(
+                    TRY_CAST(json_extract_string(payload, '$.batch_id') AS UUID),
+                    TRY_CAST(json_extract_string(payload, '$.settlement_code') AS UUID),
+                    TRY_CAST(aggregate_id AS UUID)
+                )                                                       AS batch_id,
                 TRY_CAST(json_extract(payload, '$.gross_amount') AS BIGINT)
                                                                         AS gross_amount_minor,
                 TRY_CAST(json_extract(payload, '$.platform_fees') AS BIGINT)

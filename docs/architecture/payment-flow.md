@@ -97,14 +97,18 @@ ProviderWebhookController.receive/2
     │   Ecto.Multi:
     │   ├─ UPDATE payments SET state = "succeeded", provider_reference = "..."
     │   ├─ UPDATE payment_attempts SET state = "succeeded"
-    │   ├─ Ledger.record_payment_success(payment)
-    │   │   ├─ INSERT INTO ledger_entries (type: "payment")
-    │   │   ├─ INSERT INTO ledger_postings × 4:
-    │   │   │   DR  customer_float_account    (amount)
-    │   │   │   CR  merchant_float_account    (amount - fee)
-    │   │   │   CR  yagye_fee_account         (fee)
-    │   │   │   DR  yagye_fee_account         (0 net, tax split if applicable)
-    │   │   └─ UPDATE ledger_balances (running balance cache)
+    │   ├─ Ledger.post_payment_succeeded(payment)
+    │   │   ├─ INSERT INTO ledger_entries (entry_type: "payment_received")
+    │   │   ├─ INSERT INTO ledger_postings × 2:
+    │   │   │   DR  settlement_pending        (amount)
+    │   │   │   CR  merchant_payable          (amount)
+    │   │   └─ UPSERT ledger_balances (materialized balance cache)
+    │   ├─ Pricing.calculate_and_record_fee(payment) + Ledger.post_fee(payment, fee_record)
+    │   │   ├─ INSERT INTO ledger_entries (entry_type: "fee_charged")
+    │   │   └─ INSERT INTO ledger_postings × 2:
+    │   │       DR  merchant_payable          (fee_amount)
+    │   │       CR  processing_revenue        (fee_amount)
+    │   ├─ Reserves.apply_hold_if_configured(payment) + Ledger.post_reserve_hold(payment, hold)
     │   ├─ INSERT INTO outbox_messages (event_type: "payment.succeeded", ...)
     │   └─ Webhooks.enqueue_delivery(merchant_id, "payment.succeeded", payload)
     │       └─ INSERT INTO outbox_messages (type: "webhook.delivery", ...)
@@ -217,19 +221,19 @@ double-charging on Oban retries.
 
 ## Ledger entries produced by a successful payment
 
-Every successful payment produces exactly 4 postings in a single
-`ledger_entries` row. The double-entry invariant (sum of all postings = 0) is
-enforced by `Ledger.assert_balanced!/1` before inserting.
+Every successful payment produces two atomic double-entry pairs (plus an optional rolling reserve pair if configured for the merchant). The double-entry invariant (`SUM(debits) == SUM(credits)`) is enforced by `Ledger.post_double_entry/1` and a `DEFERRABLE INITIALLY DEFERRED` PostgreSQL constraint trigger:
 
-| Account | Direction | Amount | Why |
-|---|---|---|---|
-| `customer_float` | DR | full amount | Customer's balance decreases |
-| `merchant_float` | CR | amount − fee | Merchant receives net amount |
-| `yagye_revenue` | CR | fee | Yagye earns the spread |
-| `yagye_revenue` | DR | 0 (tax split handled separately) | Tax liability |
+1. **`payment_received`** (`source_type: "payment"`):
+   - **DR** `settlement_pending` (`amount`) — funds confirmed by PSP awaiting settlement sweep.
+   - **CR** `merchant_payable` (`amount`) — gross payment credited to the merchant's payable balance.
+2. **`fee_charged`** (`source_type: "fee_record"`):
+   - **DR** `merchant_payable` (`fee_amount`) — platform fee deducted from the merchant's payable balance.
+   - **CR** `processing_revenue` (`fee_amount`) — Yagye earns the platform processing fee.
+3. **`reserve_hold`** (optional, `source_type: "reserve_hold"`):
+   - **DR** `reserve_recovery` (`reserve_amount`)
+   - **CR** `merchant_reserve` (`reserve_amount`)
 
-The fee is computed by `Pricing.compute_fee(provider_id, amount, currency)` and
-stored on the payment row at dispatch time. It never changes after the fact.
+If the payment is later refunded (`Disputes.create_refund/2` or `Disputes.approve_refund/3`), `Ledger.post_refund/2` reverses the principal (`DR merchant_payable`, `CR settlement_pending`) and `Ledger.post_fee_reversal/2` reverses the proportional fee (`DR processing_revenue`, `CR merchant_payable`).
 
 ---
 

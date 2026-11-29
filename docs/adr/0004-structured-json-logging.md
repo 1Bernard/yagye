@@ -26,11 +26,11 @@ For Option B, two libraries exist in the Elixir ecosystem:
 
 ## Decision
 
-We use **`logger_json ~> 7.0`** with `LoggerJSON.Formatters.Basic` as the
-`:default_handler` formatter. A custom plug (`YagyeCoreWeb.Plugs.CorrelationId`)
-reads the `x-request-id` response header set by `Plug.RequestId` and writes it
-into `Logger.metadata(request_id: value)` so every log line emitted during a
-request carries the request's correlation ID.
+We use **`logger_json ~> 7.0`** in Elixir (`yagye_core`, `yagye_simulator`, `yagye_checkout`) with a custom formatter (`YagyeCore.Logger.JsonFormatter` / `YagyeSimulator.Logger.JsonFormatter` / `YagyeCheckout.Logger.JsonFormatter`) and a matching structured JSON logger in Rails (`yagye_portal`), enforcing a **unified JSON log schema across all 4 services**:
+
+- **Top-level fields**: `time` (ISO-8601 UTC), `severity` (`info`, `warning`, `error`), `message`, `trace` (32-hex W3C OpenTelemetry trace ID), `span` (16-hex OpenTelemetry span ID), and `metadata`.
+- **Nested `metadata` object**: `service` (`yagye_core`, `yagye_portal`, `yagye_simulator`, `yagye_checkout`), `environment`, `release`, `host`, `request_id`, `method`, `path`, `status`, `duration_ms`, `controller`, `action`, `merchant_code`, `mode`, plus domain-specific attributes.
+- A custom plug (`YagyeCoreWeb.Plugs.CorrelationId` / `CorrelationIdMiddleware` in Rails) reads the `x-request-id` header and active OpenTelemetry span context (`trace_id`, `span_id`) into `Logger.metadata`, and W3C `traceparent` headers are propagated across synchronous HTTP calls and asynchronous Oban jobs (`PaymentDispatchWorker`, `RefundDispatchWorker`) to downstream services (`PspHttp` → `yagye_simulator`).
 
 ## Consequences
 

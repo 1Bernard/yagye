@@ -138,22 +138,26 @@ FULL LEDGER TRACE FOR ONE SETTLEMENT:
   ┌────────────────────────────┬──────────────────────────────────────────┐
   │ Event                      │ Ledger Postings                          │
   ├────────────────────────────┼──────────────────────────────────────────┤
-  │ 10 × payment.succeeded     │ DR float_acct    100,000                 │
-  │                            │ CR merch_payable  97,500                 │
-  │                            │ CR fee_payable     2,500                 │
+  │ 10 × payment.succeeded     │ DR settlement_pending  100,000           │
+  │                            │ CR merchant_payable    100,000           │
+  │ 10 × fee_charged           │ DR merchant_payable      2,500           │
+  │                            │ CR processing_revenue    2,500           │
   ├────────────────────────────┼──────────────────────────────────────────┤
-  │ settlement_batch.sweep     │ DR merch_payable  97,500                 │
-  │                            │ CR bank_payable   97,500                 │
+  │ settlement.batch.approved  │ DR merchant_payable     97,500           │
+  │  (uses batch.net_amount)   │ CR settlement_approved  97,500           │
   ├────────────────────────────┼──────────────────────────────────────────┤
-  │ settlement_batch.dispatched│ DR bank_payable   97,500                 │
-  │                            │ CR float_acct     97,500                 │
+  │ settlement.batch.dispatched│ DR settlement_approved  97,500           │
+  │                            │ CR settlement_pending   97,500           │
+  ├────────────────────────────┼──────────────────────────────────────────┤
+  │ (if rejected or exhausted) │ DR settlement_approved  97,500           │
+  │  batch_reversed            │ CR merchant_payable     97,500           │
   └────────────────────────────┴──────────────────────────────────────────┘
 
   NET POSITIONS AFTER FULL SETTLEMENT CYCLE:
-    float_account:     +100,000 - 100,000 - 97,500 + 97,500 = 0  (net zero)
-    merchant_payable:  +97,500  - 97,500                     = 0  (cleared)
-    fee_payable:       +2,500                                = +2,500 (Yagye revenue)
-    bank_payable:      +97,500  - 97,500                     = 0  (cleared)
+    settlement_pending:  +100,000 - 97,500 = +2,500 (Yagye's retained fee share)
+    merchant_payable:    +100,000 - 2,500 - 97,500 = 0 (cleared)
+    processing_revenue:  +2,500 (Yagye revenue)
+    settlement_approved: +97,500 - 97,500 = 0 (transit cleared)
 
   Sum of all accounts = 2,500 = Yagye's earned revenue. ✓
 

@@ -30,20 +30,29 @@ Double-entry bookkeeping has been the standard for financial accounting since th
 
 ## Decision
 
-All financial state in Yagye is stored in a **double-entry ledger**:
+All financial state in Yagye is stored in a **double-entry ledger** (`YagyeCore.Ledger`) backed by four tables (`ledger_accounts`, `ledger_entries`, `ledger_postings`, and `ledger_balances`):
 
-- Every transaction produces one or more **journal entries** (debit/credit pairs).
-- Each entry records: account, direction (debit/credit), amount, currency,
-  timestamp, and a reference to the originating transaction.
-- **Balances are never stored** — they are always computed as `SUM(credits) - SUM(debits)`
-  over the relevant entries.
-- The `journal_entries` table is append-only. No row is ever updated or deleted.
-- Account types follow standard accounting conventions:
-  - Asset and expense accounts: debit increases, credit decreases.
-  - Liability, equity, and revenue accounts: credit increases, debit decreases.
-
-This model will be implemented in `yagye_core` starting in Phase 1 (Merchants &
-Onboarding) and extended through Phase 4 (Settlements) and Phase 5 (Reconciliation).
+- Every financial event creates an immutable header row in **`ledger_entries`** (`source_type`, `source_id`, `entry_type`, `effective_at`, `recorded_at`, `reverses_entry_id`) and two or more balanced rows in **`ledger_postings`** (`entry_id`, `account_id`, `direction` in `'debit' | 'credit'`, `amount > 0`, `merchant_id`).
+- Both `ledger_entries` and `ledger_postings` are **strictly append-only**. A database trigger rejects `UPDATE` and `DELETE` on `ledger_postings`, and a `DEFERRABLE INITIALLY DEFERRED` constraint trigger asserts `SUM(debits) == SUM(credits)` per `entry_id` at `COMMIT` time.
+- **Account types** in `ledger_accounts` (`account_type`):
+  - `settlement_pending` — funds confirmed by PSP awaiting settlement sweep (`allows_negative: true` while clearing against float).
+  - `merchant_payable` — net liability owed to a specific merchant (`allows_negative: false`).
+  - `settlement_approved` — transit account holding funds for a settlement batch approved under Segregation of Duties (SoD) while `BankDispatchWorker` dispatches the bank wire (`allows_negative: false`).
+  - `processing_revenue` — Yagye's platform fee revenue (`allows_negative: true`).
+  - `payout_transit` — transit account holding funds committed to an in-flight merchant payout (`allows_negative: false`).
+  - `yagye_float` — Yagye's external PSP/bank float position (`allows_negative: true`).
+  - `merchant_reserve` — rolling reserve held back from merchant payouts (`allows_negative: false`).
+  - `reserve_recovery` — offset account for reserve holds and releases (`allows_negative: true`).
+  - `escrow_held` — funds locked in escrow for an active chargeback/dispute (`allows_negative: false`).
+  - `reconciliation_suspense` — temporary holding account for reconciliation discrepancies (`allows_negative: true`).
+- **Materialised balance cache (`ledger_balances`)**:
+  - While `ledger_postings` is the authoritative source of truth, `ledger_balances` maintains a materialised running balance (`balance`, `last_posting_id` watermark) updated atomically inside the same `Ecto.Multi` transaction via `INSERT ... ON CONFLICT (account_id) DO UPDATE`.
+  - Sign convention in `ledger_balances`: `debit` adds `+amount` and `credit` adds `-amount` (so a credit-normal account like `merchant_payable` with GHS 100 owed has raw `balance = -10000`, surfaced as `+10000` by `Ledger.get_merchant_payable_balance/2`).
+- **Idempotency & Compensating Reversals**:
+  - Every double-entry function routes through `Ledger.post_double_entry/1`, which enforces idempotency on `(source_type, source_id, entry_type)` and skips posting insertion + balance updates if postings already exist for that entry.
+  - Failures or refunds never mutate historical rows; they append compensating entries (`refund_issued`, `fee_reversal`, `payout_reversed`, `batch_reversed`, `reconciliation_correction`) with `reverses_entry_id` linking back to the original entry where applicable.
+- **Continuous Invariant & Transit Watchdog (`LedgerIntegrityWorker`)**:
+  - An Oban cron worker runs every 15 minutes (`Ledger.verify_integrity/1`) to verify 4 invariants across the database: (1) zero unbalanced entries, (2) zero drift between `ledger_balances.balance` and `SUM(ledger_postings)`, (3) zero non-negative violations on `allows_negative = false` accounts, and (4) zero transit accounts (`payout_transit`, `settlement_approved`) stuck non-zero past the staleness cutoff.
 
 ## Consequences
 
