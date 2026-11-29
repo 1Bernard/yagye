@@ -111,7 +111,9 @@ config :yagye_core, Oban,
        # Customer velocity features → Redis every 5 min (feeds yagye_scoring risk model)
        {"*/5 * * * *", YagyeCore.Risk.Workers.CustomerRiskWorker},
        # Merchant risk features → Redis every 5 min (feeds yagye_scoring risk model)
-       {"*/5 * * * *", YagyeCore.Risk.Workers.MerchantRiskWorker}
+       {"*/5 * * * *", YagyeCore.Risk.Workers.MerchantRiskWorker},
+       # Continuous ledger invariant & stuck-transit audit every 15 minutes
+       {"*/15 * * * *", YagyeCore.Ledger.Workers.LedgerIntegrityWorker}
      ]}
   ],
   queues: [

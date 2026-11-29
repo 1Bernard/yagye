@@ -133,5 +133,13 @@ defmodule YagyeCoreWeb.FallbackController do
         "Payout destination has not been verified"
       )
 
+  def call(conn, {:error, :merchant_suspended}),
+    do:
+      Response.unprocessable(
+        conn,
+        "merchant_suspended",
+        "Merchant account is currently suspended"
+      )
+
   def call(conn, {:error, changeset}), do: Response.validation_error(conn, changeset)
 end

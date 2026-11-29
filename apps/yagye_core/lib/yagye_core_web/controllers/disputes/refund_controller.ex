@@ -23,14 +23,20 @@ defmodule YagyeCoreWeb.Controllers.Disputes.RefundController do
     attrs = Map.from_struct(conn.body_params)
 
     with {:ok, payment} <- Payments.get_payment(payment_id),
+         :ok <- ensure_owner(conn, payment),
          {:ok, {refund, _payment}} <- Disputes.create_refund(payment, attrs) do
       Response.created(conn, RefundJSON.data(refund))
     end
   end
 
   def show(conn, %{id: id}) do
-    with {:ok, refund} <- Disputes.get_refund(id) do
+    with {:ok, refund} <- Disputes.get_refund(id),
+         :ok <- ensure_owner(conn, refund) do
       Response.ok(conn, RefundJSON.data(refund))
     end
+  end
+
+  defp ensure_owner(conn, %{merchant_id: merchant_id}) do
+    if merchant_id == conn.assigns.merchant_id, do: :ok, else: {:error, :not_found}
   end
 end

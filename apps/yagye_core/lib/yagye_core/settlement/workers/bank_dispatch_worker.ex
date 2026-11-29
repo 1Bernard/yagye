@@ -51,8 +51,21 @@ defmodule YagyeCore.Settlement.Workers.BankDispatchWorker do
   # ── Private ──────────────────────────────────────────────────────────────────
 
   defp escalate_dispatch_failure(%SettlementBatch{} = batch, reason) do
+    import Ecto.Query
+
     Multi.new()
     |> Multi.update(:batch, SettlementBatch.transition_changeset(batch, "failed"))
+    |> Multi.run(:ledger, fn _repo, %{batch: b} ->
+      Ledger.post_batch_reversed(b)
+    end)
+    |> Multi.run(:unstamp, fn _repo, %{batch: b} ->
+      Repo.update_all(
+        from(p in YagyeCore.Payments.Schemas.Payment, where: p.settlement_batch_id == ^b.id),
+        set: [settlement_batch_id: nil]
+      )
+
+      {:ok, :unstamped}
+    end)
     |> Multi.insert(:outbox, fn %{batch: b} ->
       Outbox.build_changeset(b, "settlement.batch.dispatch_exhausted", %{
         batch_id: b.id,

@@ -45,21 +45,30 @@ defmodule YagyeCoreWeb.Controllers.Invoices.InvoiceController do
   end
 
   def show(conn, %{id: id}) do
-    with {:ok, invoice} <- Invoices.get_invoice(id) do
+    with {:ok, invoice} <- Invoices.get_invoice(id),
+         :ok <- ensure_owner(conn, invoice) do
       Response.ok(conn, InvoiceJSON.data(invoice))
     end
   end
 
   def issue(conn, %{id: id}) do
-    with {:ok, invoice} <- Invoices.issue_invoice(id) do
-      Response.ok(conn, InvoiceJSON.data(invoice))
+    with {:ok, invoice} <- Invoices.get_invoice(id),
+         :ok <- ensure_owner(conn, invoice),
+         {:ok, issued} <- Invoices.issue_invoice(id) do
+      Response.ok(conn, InvoiceJSON.data(issued))
     end
   end
 
   def void(conn, %{id: id}) do
-    with {:ok, invoice} <- Invoices.void_invoice(id) do
-      Response.ok(conn, InvoiceJSON.data(invoice))
+    with {:ok, invoice} <- Invoices.get_invoice(id),
+         :ok <- ensure_owner(conn, invoice),
+         {:ok, voided} <- Invoices.void_invoice(id) do
+      Response.ok(conn, InvoiceJSON.data(voided))
     end
+  end
+
+  defp ensure_owner(conn, %{merchant_id: merchant_id}) do
+    if merchant_id == conn.assigns.merchant_id, do: :ok, else: {:error, :not_found}
   end
 
   defp cursor_opts(params) do

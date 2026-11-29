@@ -84,7 +84,7 @@ defmodule YagyeCore.Escrow do
   Buyer confirms receipt — releases escrow to the merchant.
   Transitions hold to released, payment to escrow_released, posts ledger entries.
   """
-  def confirm_release(hold_public_id, %PaymentAttempt{} = attempt) do
+  def confirm_release(hold_public_id, %PaymentAttempt{} = _attempt) do
     with {:ok, hold} <- get_hold_for_update(hold_public_id, "held") do
       payment = Repo.get!(Payment, hold.payment_id)
 
@@ -102,9 +102,6 @@ defmodule YagyeCore.Escrow do
       end)
       |> Multi.run(:escrow_ledger, fn _repo, %{hold: h} ->
         Ledger.post_escrow_release(payment, h.id)
-      end)
-      |> Multi.run(:settle_ledger, fn _repo, _ ->
-        Ledger.post_payment_settled(payment, attempt)
       end)
       |> Multi.run(:event, fn _repo, %{hold: h} ->
         insert_event(payment, h, "escrow.released")
@@ -133,7 +130,7 @@ defmodule YagyeCore.Escrow do
   @doc """
   Auto-releases an escrow hold when the auto_release timer fires.
   """
-  def auto_release(hold_id, %PaymentAttempt{} = attempt) do
+  def auto_release(hold_id, %PaymentAttempt{} = _attempt) do
     hold = Repo.get!(EscrowHold, hold_id)
 
     if hold.state != "held" do
@@ -154,9 +151,6 @@ defmodule YagyeCore.Escrow do
       end)
       |> Multi.run(:escrow_ledger, fn _repo, %{hold: h} ->
         Ledger.post_escrow_release(payment, h.id)
-      end)
-      |> Multi.run(:settle_ledger, fn _repo, _ ->
-        Ledger.post_payment_settled(payment, attempt)
       end)
       |> Multi.run(:event, fn _repo, %{hold: h} ->
         insert_event(payment, h, "escrow.auto_released")
@@ -301,6 +295,19 @@ defmodule YagyeCore.Escrow do
   @doc """
   Fetches an escrow hold by public_id.
   """
+  def get_hold("pay_" <> _ = payment_public_id) do
+    case Repo.get_by(Payment, public_id: payment_public_id) do
+      nil ->
+        {:error, :not_found}
+
+      payment ->
+        case Repo.get_by(EscrowHold, payment_id: payment.id) do
+          nil -> {:error, :not_found}
+          hold -> {:ok, hold}
+        end
+    end
+  end
+
   def get_hold(public_id) do
     case Repo.get_by(EscrowHold, public_id: public_id) do
       nil -> {:error, :not_found}
@@ -354,9 +361,8 @@ defmodule YagyeCore.Escrow do
   defp validate_outcome("refund"), do: {:ok, :refund}
   defp validate_outcome(_), do: {:error, :invalid_outcome}
 
-  defp post_resolution_ledger(:release, payment, attempt, hold_id) do
-    with {:ok, _} <- Ledger.post_escrow_release(payment, hold_id),
-         {:ok, _} <- Ledger.post_payment_settled(payment, attempt) do
+  defp post_resolution_ledger(:release, payment, _attempt, hold_id) do
+    with {:ok, _} <- Ledger.post_escrow_release(payment, hold_id) do
       {:ok, :released}
     end
   end

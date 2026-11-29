@@ -80,9 +80,70 @@ defmodule YagyeCore.Disputes do
   def approve_refund(refund, approved_by, reason \\ nil)
 
   def approve_refund(%Refund{state: "pending_approval"} = refund, approved_by, reason) do
+    payment = Repo.get!(Payment, refund.payment_id)
+    prior_state = payment.state
+    is_partial = refund.amount + payment.refunded_amount < payment.amount
+    next_payment_state = if is_partial, do: "partially_refunded", else: "refunded"
+    event_type = if is_partial, do: "payment.partially_refunded", else: "payment.refunded"
+
     Multi.new()
     |> Multi.update(:refund, Refund.approve_changeset(refund, approved_by, reason))
     |> Multi.update(:dispatch_state, fn %{refund: r} -> Refund.dispatch_changeset(r) end)
+    |> Multi.run(:dispute_or_nil, fn _repo, _changes ->
+      dispute = if prior_state == "disputed", do: open_dispute_for(payment), else: nil
+      {:ok, dispute}
+    end)
+    |> Multi.run(:retract_dispute, fn _repo, %{dispute_or_nil: dispute} ->
+      maybe_retract_dispute(dispute)
+    end)
+    |> Multi.run(:payment, fn _repo, _changes ->
+      if prior_state in ["refunded", "partially_refunded"] and prior_state == next_payment_state do
+        {:ok, payment}
+      else
+        transition_payment(payment, next_payment_state)
+      end
+    end)
+    |> Multi.run(:increment_refunded_amount, fn _repo, _changes ->
+      {1, _} =
+        Repo.update_all(
+          from(p in Payment, where: p.id == ^payment.id),
+          inc: [refunded_amount: refund.amount]
+        )
+
+      {:ok, :incremented}
+    end)
+    |> Multi.run(:event, fn _repo, %{payment: p} ->
+      insert_payment_event(p, event_type, prior_state, next_payment_state)
+    end)
+    |> Multi.run(:ledger, fn _repo, %{payment: p, refund: r} ->
+      post_ledger_reversal_if_settled(p, r, prior_state)
+    end)
+    |> Multi.run(:fee_reversal, fn _repo, %{refund: r, payment: p} ->
+      try_reverse_fee(p, r)
+    end)
+    |> Multi.run(:release_reserve, fn _repo, _changes ->
+      maybe_release_reserve_on_full_refund(payment.id, is_partial)
+    end)
+    |> Multi.insert(:outbox, fn %{payment: p} ->
+      Outbox.build_changeset(
+        p,
+        event_type,
+        %{
+          public_id: p.public_id,
+          state: p.state,
+          merchant_code: merchant_code(p.merchant_id),
+          amount: p.amount,
+          refund_amount: refund.amount,
+          refunded_amount: p.refunded_amount + refund.amount,
+          currency: p.currency,
+          method: p.method,
+          mode: p.mode,
+          prior_state: prior_state,
+          pending_approval: false
+        },
+        correlation_id: p.public_id
+      )
+    end)
     |> Multi.insert(:dispatch_job, fn %{refund: r} ->
       RefundDispatchWorker.new(%{"refund_id" => r.id})
     end)
@@ -231,7 +292,22 @@ defmodule YagyeCore.Disputes do
     do: {:ok, :already_in_state, state}
 
   def fail_refund(%Refund{state: "requested"} = refund, reason) do
-    refund |> Refund.fail_changeset(reason) |> Repo.update()
+    Multi.new()
+    |> Multi.update(:refund, Refund.fail_changeset(refund, reason))
+    |> Multi.run(:payment_restore, fn repo, %{refund: r} ->
+      restore_payment_after_failed_refund(repo, r)
+    end)
+    |> Multi.run(:ledger_rollback, fn _repo, %{refund: r, payment_restore: p} ->
+      rollback_refund_ledger(p, r)
+    end)
+    |> Multi.run(:fee_rollback, fn repo, %{refund: r, payment_restore: p} ->
+      rollback_refund_fee(repo, r, p)
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{refund: updated}} -> {:ok, updated}
+      {:error, _step, err, _} -> {:error, err}
+    end
   end
 
   def fail_refund(%Refund{state: state}, _reason), do: {:ok, :already_in_state, state}
@@ -348,7 +424,7 @@ defmodule YagyeCore.Disputes do
   defp do_create_refund(payment, attrs, config) do
     prior_state = payment.state
     amount = attrs[:amount] || payment.amount
-    is_partial = amount < payment.amount
+    is_partial = (payment.refunded_amount || 0) + amount < payment.amount
     needs_approval = requires_approval?(amount, config)
     # Authorised payments haven't been settled — window doesn't apply.
     window_check =
@@ -425,64 +501,74 @@ defmodule YagyeCore.Disputes do
       insert_refund(payment, dispute, Map.put(attrs, :state, initial_state))
     end)
     |> Multi.run(:retract_dispute, fn _repo, %{dispute_or_nil: dispute} ->
-      maybe_retract_dispute(dispute)
+      when_approved(needs_approval, fn -> maybe_retract_dispute(dispute) end)
     end)
     |> Multi.run(:payment, fn _repo, _changes ->
-      transition_payment(payment, next_payment_state)
+      if needs_approval or prior_state == next_payment_state,
+        do: {:ok, payment},
+        else: transition_payment(payment, next_payment_state)
     end)
     |> Multi.run(:increment_refunded_amount, fn _repo, _changes ->
-      {1, _} =
-        Repo.update_all(
-          from(p in Payment, where: p.id == ^payment.id),
-          inc: [refunded_amount: amount]
-        )
+      when_approved(needs_approval, fn ->
+        {1, _} =
+          Repo.update_all(
+            from(p in Payment, where: p.id == ^payment.id),
+            inc: [refunded_amount: amount]
+          )
 
-      {:ok, :incremented}
+        {:ok, :incremented}
+      end)
     end)
     |> Multi.run(:event, fn _repo, %{payment: p} ->
-      insert_payment_event(p, event_type, prior_state, next_payment_state)
+      when_approved(needs_approval, fn ->
+        insert_payment_event(p, event_type, prior_state, next_payment_state)
+      end)
     end)
     |> Multi.run(:ledger, fn _repo, %{payment: p, refund: r} ->
-      post_ledger_reversal_if_settled(p, r, prior_state)
+      when_approved(needs_approval, fn -> post_ledger_reversal_if_settled(p, r, prior_state) end)
     end)
     |> Multi.run(:fee_reversal, fn _repo, %{refund: refund, payment: p} ->
-      try_reverse_fee(p, refund)
+      when_approved(needs_approval, fn -> try_reverse_fee(p, refund) end)
     end)
     |> Multi.run(:release_reserve, fn _repo, _changes ->
-      maybe_release_reserve_on_full_refund(payment.id, is_partial)
+      when_approved(needs_approval, fn ->
+        maybe_release_reserve_on_full_refund(payment.id, is_partial)
+      end)
     end)
-    |> Multi.insert(:outbox, fn %{payment: p} ->
-      Outbox.build_changeset(
-        p,
-        event_type,
-        %{
-          public_id: p.public_id,
-          state: p.state,
-          merchant_code: merchant_code(p.merchant_id),
-          amount: p.amount,
-          refund_amount: amount,
-          refunded_amount: p.refunded_amount + amount,
-          currency: p.currency,
-          method: p.method,
-          mode: p.mode,
-          prior_state: prior_state,
-          pending_approval: needs_approval
-        },
-        correlation_id: p.public_id
-      )
+    |> Multi.run(:outbox, fn repo, %{payment: p} ->
+      when_approved(needs_approval, fn ->
+        cs =
+          Outbox.build_changeset(
+            p,
+            event_type,
+            %{
+              public_id: p.public_id,
+              state: p.state,
+              merchant_code: merchant_code(p.merchant_id),
+              amount: p.amount,
+              refund_amount: amount,
+              refunded_amount: p.refunded_amount + amount,
+              currency: p.currency,
+              method: p.method,
+              mode: p.mode,
+              prior_state: prior_state,
+              pending_approval: false
+            },
+            correlation_id: p.public_id
+          )
+
+        repo.insert(cs)
+      end)
     end)
     |> Multi.run(:dispatch, fn _repo, %{refund: r} ->
-      if needs_approval do
-        # No dispatch yet — waiting for ops approval.
-        {:ok, :pending_approval}
-      else
+      when_approved(needs_approval, fn ->
         %{
           "refund_id" => r.id,
           "trace" => Logger.metadata()[:trace]
         }
         |> RefundDispatchWorker.new()
         |> Oban.insert()
-      end
+      end)
     end)
     |> Repo.transaction()
     |> case do
@@ -496,14 +582,17 @@ defmodule YagyeCore.Disputes do
 
   # ── Validation ───────────────────────────────────────────────────────────────
 
-  defp validate_disputable(%Payment{state: "succeeded"}), do: :ok
+  defp validate_disputable(%Payment{state: state})
+       when state in ~w[succeeded partially_refunded escrow_released],
+       do: :ok
+
   defp validate_disputable(%Payment{state: state}), do: {:error, {:not_disputable, state}}
 
   defp validate_resolvable(%Dispute{stage: "resolved"}), do: {:error, :already_resolved}
   defp validate_resolvable(_), do: :ok
 
   defp validate_refundable(%Payment{state: state}, _config)
-       when state in ~w[succeeded authorised disputed partially_refunded],
+       when state in ~w[succeeded authorised disputed partially_refunded escrow_released],
        do: :ok
 
   defp validate_refundable(%Payment{state: state}, _config),
@@ -630,6 +719,46 @@ defmodule YagyeCore.Disputes do
 
   defp requires_approval?(_amount, _config), do: false
 
+  defp when_approved(true, _fun), do: {:ok, :deferred}
+  defp when_approved(false, fun), do: fun.()
+
+  defp restore_payment_after_failed_refund(repo, refund) do
+    payment = repo.one!(from p in Payment, where: p.id == ^refund.payment_id, lock: "FOR UPDATE")
+    new_refunded = max((payment.refunded_amount || 0) - refund.amount, 0)
+
+    target_state =
+      cond do
+        payment.state not in ["refunded", "partially_refunded"] -> payment.state
+        new_refunded > 0 -> "partially_refunded"
+        true -> "succeeded"
+      end
+
+    payment
+    |> Ecto.Changeset.change(refunded_amount: new_refunded, state: target_state)
+    |> repo.update()
+  end
+
+  defp rollback_refund_ledger(payment, refund) do
+    case find_succeeded_attempt(payment.id) do
+      {:ok, attempt} -> Ledger.post_refund_failed_reversal(payment, attempt, refund)
+      _ -> {:ok, :skipped}
+    end
+  end
+
+  defp rollback_refund_fee(repo, refund, payment) do
+    case repo.get_by(YagyeCore.Pricing.Schemas.FeeRecord,
+           source_type: "refund",
+           source_id: refund.id,
+           party: "platform"
+         ) do
+      %YagyeCore.Pricing.Schemas.FeeRecord{} = rev ->
+        Ledger.post_fee_reversal_rollback(payment, rev)
+
+      _ ->
+        {:ok, :no_fee_reversal}
+    end
+  end
+
   # ── Helpers ──────────────────────────────────────────────────────────────────
 
   defp insert_dispute(payment, attrs) do
@@ -699,6 +828,12 @@ defmodule YagyeCore.Disputes do
 
   defp attempt_fee_reversal(attempt, payment, refund) do
     case Pricing.reverse_fee(attempt.id, payment.merchant_id, refund.id, refund.amount) do
+      {:ok, %YagyeCore.Pricing.Schemas.FeeRecord{} = reversal_record} ->
+        case Ledger.post_fee_reversal(payment, reversal_record) do
+          {:ok, _} -> {:ok, reversal_record}
+          {:error, reason} -> {:error, reason}
+        end
+
       {:ok, _} = ok ->
         ok
 

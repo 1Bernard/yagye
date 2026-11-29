@@ -4,6 +4,8 @@ defmodule YagyeCore.Disputes.DisputesTest do
   alias YagyeCore.CheckoutSessions
   alias YagyeCore.Disputes
   alias YagyeCore.Fixtures
+  alias YagyeCore.Payments.Schemas.PaymentAttempt
+  alias YagyeCore.Pricing.Schemas.FeeRecord
   alias YagyeCore.Repo
 
   setup do
@@ -110,6 +112,70 @@ defmodule YagyeCore.Disputes.DisputesTest do
 
       assert {:error, {:not_refundable, "created"}} =
                Disputes.create_refund(payment, %{amount: 5_000, reason: "duplicate"})
+    end
+
+    test "refunding a fee-bearing payment reverses both payment_settled and fee_deduction in ledger",
+         %{merchant: merchant} do
+      payment = Fixtures.succeeded_payment_fixture(merchant, %{amount: 10_000})
+      provider = Fixtures.simulator_provider_fixture()
+
+      attempt =
+        Repo.insert!(
+          PaymentAttempt.changeset(
+            %PaymentAttempt{},
+            %{
+              payment_id: payment.id,
+              provider_id: provider.id,
+              attempt_number: 1,
+              state: "succeeded",
+              provider_reference: "chg_fee_#{System.unique_integer([:positive])}",
+              idempotency_token: Uniq.UUID.uuid7()
+            }
+          )
+        )
+
+      {:ok, _} = YagyeCore.Ledger.post_payment_settled(payment, attempt)
+
+      fee_record =
+        Repo.insert!(
+          FeeRecord.record_changeset(
+            %FeeRecord{},
+            %{
+              source_type: "payment_attempt",
+              source_id: attempt.id,
+              merchant_id: merchant.id,
+              mode: payment.mode,
+              party: "platform",
+              fee_kind: "psp_margin",
+              amount: 200,
+              currency: payment.currency,
+              computation: %{"gross_amount" => 10_000, "applied_fee" => 200}
+            }
+          )
+        )
+
+      {:ok, _} = YagyeCore.Ledger.post_fee_deduction(payment, fee_record)
+
+      # Merchant payable is 10_000 - 200 = 9_800 before refund
+      assert {:ok, 9_800} =
+               YagyeCore.Ledger.merchant_payable_balance(
+                 merchant.id,
+                 payment.currency,
+                 payment.mode
+               )
+
+      assert {:ok, {_refund, refunded_payment}} =
+               Disputes.create_refund(payment, %{amount: 10_000, reason: "requested_by_merchant"})
+
+      assert refunded_payment.state == "refunded"
+
+      # After full refund + fee reversal, merchant payable returns to exactly 0 (not -200!)
+      assert {:ok, 0} =
+               YagyeCore.Ledger.merchant_payable_balance(
+                 merchant.id,
+                 payment.currency,
+                 payment.mode
+               )
     end
   end
 
@@ -240,10 +306,12 @@ defmodule YagyeCore.Disputes.DisputesTest do
         default_locale: "en"
       })
 
-      assert {:ok, {refund, _}} =
+      assert {:ok, {refund, untouched_payment}} =
                Disputes.create_refund(payment, %{amount: 50_000, reason: "customer_request"})
 
       assert refund.state == "pending_approval"
+      assert untouched_payment.state == "succeeded"
+      assert Repo.reload!(payment).refunded_amount == 0
     end
 
     test "creates refund in requested state when amount < threshold", %{merchant: merchant} do
@@ -292,6 +360,10 @@ defmodule YagyeCore.Disputes.DisputesTest do
       assert {:ok, approved} = Disputes.approve_refund(refund, "ops_001")
       reloaded = Repo.reload!(approved)
       assert reloaded.state == "requested"
+
+      reloaded_payment = Repo.reload!(payment)
+      assert reloaded_payment.state == "refunded"
+      assert reloaded_payment.refunded_amount == 50_000
     end
 
     test "rejects approval of a refund not in pending_approval", %{merchant: merchant} do

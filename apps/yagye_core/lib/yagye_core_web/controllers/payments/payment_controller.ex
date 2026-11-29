@@ -34,16 +34,22 @@ defmodule YagyeCoreWeb.Controllers.Payments.PaymentController do
   end
 
   def show(conn, %{id: id}) do
-    with {:ok, payment} <- Payments.get_payment(id) do
+    with {:ok, payment} <- Payments.get_payment(id),
+         :ok <- ensure_owner(conn, payment) do
       Response.ok(conn, PaymentJSON.data(payment))
     end
   end
 
   def events(conn, %{id: id}) do
     with {:ok, payment} <- Payments.get_payment(id),
+         :ok <- ensure_owner(conn, payment),
          {:ok, events} <- Payments.list_events(payment.id) do
       Response.ok(conn, PaymentJSON.event_list(events))
     end
+  end
+
+  defp ensure_owner(conn, %{merchant_id: merchant_id}) do
+    if merchant_id == conn.assigns.merchant_id, do: :ok, else: {:error, :not_found}
   end
 
   defp maybe_complete_idempotency(conn, status, body, type, id) do

@@ -23,14 +23,20 @@ defmodule YagyeCoreWeb.Controllers.Disputes.DisputeController do
     attrs = Map.from_struct(conn.body_params)
 
     with {:ok, payment} <- Payments.get_payment(payment_id),
+         :ok <- ensure_owner(conn, payment),
          {:ok, {dispute, _payment}} <- Disputes.create_dispute(payment, attrs) do
       Response.created(conn, DisputeJSON.data(dispute))
     end
   end
 
   def show(conn, %{id: id}) do
-    with {:ok, dispute} <- Disputes.get_dispute(id) do
+    with {:ok, dispute} <- Disputes.get_dispute(id),
+         :ok <- ensure_owner(conn, dispute) do
       Response.ok(conn, DisputeJSON.data(dispute))
     end
+  end
+
+  defp ensure_owner(conn, %{merchant_id: merchant_id}) do
+    if merchant_id == conn.assigns.merchant_id, do: :ok, else: {:error, :not_found}
   end
 end

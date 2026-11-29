@@ -14,7 +14,7 @@ defmodule YagyeCore.Webhooks.Workers.WebhookProcessorWorker do
   alias YagyeCore.Webhooks
   alias YagyeCore.Webhooks.Schemas.WebhookEvent
 
-  @terminal_payment_states ~w(succeeded failed cancelled refunded partially_refunded)
+  @settled_payment_states ~w(succeeded cancelled refunded partially_refunded escrow_held escrow_released)
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"webhook_event_id" => id}}) do
@@ -290,32 +290,37 @@ defmodule YagyeCore.Webhooks.Workers.WebhookProcessorWorker do
   defp maybe_retract_dispute(_payment_id, _status), do: :ok
 
   defp process_payment_webhook(attempt, payment, result) do
-    if payment.state in @terminal_payment_states do
-      :ok
-    else
-      attempt = Repo.preload(attempt, :provider)
+    cond do
+      payment.state in @settled_payment_states ->
+        :ok
 
-      case result do
-        {:ok, _} ->
-          CircuitBreaker.record_success(attempt.provider_id)
+      payment.state == "failed" and not match?({:ok, _}, result) ->
+        :ok
 
-          if attempt.provider,
-            do: ProviderHealthWorker.update_one(attempt.provider_id, attempt.provider.code)
-
-        {:error, %{error_class: class}} when class in [:definite_failure, :retryable_error] ->
-          CircuitBreaker.record_failure(attempt.provider_id)
-
-          if attempt.provider,
-            do: ProviderHealthWorker.update_one(attempt.provider_id, attempt.provider.code)
-
-        _ ->
-          :ok
-      end
-
-      Payments.handle_provider_response(payment, attempt, result)
-      :ok
+      true ->
+        attempt = Repo.preload(attempt, :provider)
+        update_circuit_breaker(attempt, result)
+        Payments.handle_provider_response(payment, attempt, result)
+        :ok
     end
   end
+
+  defp update_circuit_breaker(attempt, {:ok, _}) do
+    CircuitBreaker.record_success(attempt.provider_id)
+
+    if attempt.provider,
+      do: ProviderHealthWorker.update_one(attempt.provider_id, attempt.provider.code)
+  end
+
+  defp update_circuit_breaker(attempt, {:error, %{error_class: class}})
+       when class in [:definite_failure, :retryable_error] do
+    CircuitBreaker.record_failure(attempt.provider_id)
+
+    if attempt.provider,
+      do: ProviderHealthWorker.update_one(attempt.provider_id, attempt.provider.code)
+  end
+
+  defp update_circuit_breaker(_attempt, _result), do: :ok
 
   defp retract_dispute_by_provider_ref(ref) do
     with {:ok, attempt} <- Payments.get_attempt_by_provider_ref(ref),

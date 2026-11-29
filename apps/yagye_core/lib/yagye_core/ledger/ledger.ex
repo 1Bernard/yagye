@@ -11,6 +11,7 @@ defmodule YagyeCore.Ledger do
   alias YagyeCore.Payouts.Schemas.Payout
   alias YagyeCore.Pricing.Schemas.FeeRecord
   alias YagyeCore.Providers.Schemas.Provider
+  alias YagyeCore.Reconciliation.Schemas.ReconciliationBreak
   alias YagyeCore.Repo
   alias YagyeCore.Reserves.Schemas.ReserveHold
   alias YagyeCore.Settlement.Schemas.SettlementBatch
@@ -22,7 +23,7 @@ defmodule YagyeCore.Ledger do
   # ledger write and the payment state change are atomic.
   #
   # Accounts created on demand (idempotent via ON CONFLICT DO NOTHING).
-  # Balance updated via INSERT ... ON CONFLICT DO UPDATE — atomic, no race.
+  # Balance updated via SELECT FOR UPDATE + atomic delta — no race.
   #
   # Debit  : settlement_pending — we are owed funds from the provider (asset ↑)
   # Credit : merchant_payable   — we owe the merchant net funds (liability ↑)
@@ -42,54 +43,31 @@ defmodule YagyeCore.Ledger do
 
   defp do_post_payment_settled(%Payment{} = payment, %PaymentAttempt{} = attempt) do
     OpenTelemetry.Tracer.with_span "ledger.post_settlement" do
-      with {:ok, settlement_account} <-
-             get_or_create_account(%{
-               account_type: "settlement_pending",
-               normal_balance: "debit",
-               scope_type: "provider",
-               scope_id: attempt.provider_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, merchant_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_payable",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payment.merchant_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_entry(payment),
-           {:ok, debit} <-
-             insert_posting(
-               entry,
-               settlement_account,
-               "debit",
-               payment.amount,
-               payment.merchant_id
-             ),
-           {:ok, credit} <-
-             insert_posting(
-               entry,
-               merchant_account,
-               "credit",
-               payment.amount,
-               payment.merchant_id
-             ) do
-        apply_balance(settlement_account.id, payment.amount, :debit, debit.id)
-        apply_balance(merchant_account.id, payment.amount, :credit, credit.id)
-        {:ok, entry}
-      end
+      post_double_entry(%{
+        entry: %{
+          mode: payment.mode,
+          currency: payment.currency,
+          entry_type: "payment_settled",
+          source_type: "payment",
+          source_id: payment.id,
+          description: "Payment settled: #{payment.public_id}",
+          correlation_id: payment.public_id
+        },
+        debit_account:
+          provider_settlement_pending_spec(attempt.provider_id, payment.currency, payment.mode),
+        credit_account:
+          merchant_payable_spec(payment.merchant_id, payment.currency, payment.mode),
+        amount: payment.amount,
+        debit_merchant_id: payment.merchant_id,
+        credit_merchant_id: payment.merchant_id
+      })
     end
   end
 
   @doc """
   Posts the "refund_issued" reversal entry when a refund is processed.
 
-  Must be called within the Disputes.create_refund transaction.
+  Must be called within the Disputes.create_refund (or approve_refund) transaction.
 
   Reverses the original payment_settled entry:
     Debit  : merchant_payable   — reduce what we owe the merchant (liability ↓)
@@ -97,40 +75,72 @@ defmodule YagyeCore.Ledger do
   """
   def post_refund(%Payment{} = payment, %PaymentAttempt{} = attempt, %Refund{} = refund) do
     OpenTelemetry.Tracer.with_span "ledger.post_refund" do
-      with {:ok, merchant_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_payable",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payment.merchant_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, settlement_account} <-
-             get_or_create_account(%{
-               account_type: "settlement_pending",
-               normal_balance: "debit",
-               scope_type: "provider",
-               scope_id: attempt.provider_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_refund_entry(payment, refund),
-           {:ok, debit} <-
-             insert_posting(entry, merchant_account, "debit", refund.amount, payment.merchant_id),
-           {:ok, credit} <-
-             insert_posting(
-               entry,
-               settlement_account,
-               "credit",
-               refund.amount,
-               payment.merchant_id
-             ) do
-        apply_balance(merchant_account.id, refund.amount, :debit, debit.id)
-        apply_balance(settlement_account.id, refund.amount, :credit, credit.id)
-        {:ok, entry}
+      post_double_entry(%{
+        entry: %{
+          mode: payment.mode,
+          currency: payment.currency,
+          entry_type: "refund_issued",
+          source_type: "refund",
+          source_id: refund.id,
+          description: "Refund issued: #{refund.public_id} for #{payment.public_id}",
+          correlation_id: payment.public_id
+        },
+        debit_account: merchant_payable_spec(payment.merchant_id, payment.currency, payment.mode),
+        credit_account:
+          provider_settlement_pending_spec(attempt.provider_id, payment.currency, payment.mode),
+        amount: refund.amount,
+        debit_merchant_id: payment.merchant_id,
+        credit_merchant_id: payment.merchant_id
+      })
+    end
+  end
+
+  @doc """
+  Posts the "refund_failed_reversal" entry when a provider refund fails after
+  `refund_issued` was already posted to the ledger.
+
+  Reverses `post_refund/3`:
+    Debit  : settlement_pending — restore receivable from provider
+    Credit : merchant_payable   — restore funds to the merchant's payable balance
+  """
+  def post_refund_failed_reversal(
+        %Payment{} = payment,
+        %PaymentAttempt{} = attempt,
+        %Refund{} = refund
+      ) do
+    OpenTelemetry.Tracer.with_span "ledger.post_refund_failed_reversal" do
+      case Repo.get_by(Entry,
+             source_type: "refund",
+             source_id: refund.id,
+             entry_type: "refund_issued"
+           ) do
+        nil ->
+          {:ok, :not_posted}
+
+        original_entry ->
+          post_double_entry(%{
+            entry: %{
+              mode: payment.mode,
+              currency: payment.currency,
+              entry_type: "refund_failed_reversal",
+              source_type: "refund",
+              source_id: refund.id,
+              reverses_entry_id: original_entry.id,
+              description: "Refund failed reversal: #{refund.public_id} for #{payment.public_id}",
+              correlation_id: payment.public_id
+            },
+            debit_account:
+              provider_settlement_pending_spec(
+                attempt.provider_id,
+                payment.currency,
+                payment.mode
+              ),
+            credit_account:
+              merchant_payable_spec(payment.merchant_id, payment.currency, payment.mode),
+            amount: refund.amount,
+            debit_merchant_id: payment.merchant_id,
+            credit_merchant_id: payment.merchant_id
+          })
       end
     end
   end
@@ -146,41 +156,23 @@ defmodule YagyeCore.Ledger do
   """
   def post_chargeback(%Payment{} = payment, %PaymentAttempt{} = attempt, %Dispute{} = dispute) do
     OpenTelemetry.Tracer.with_span "ledger.post_chargeback" do
-      with {:ok, merchant_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_payable",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payment.merchant_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, settlement_account} <-
-             get_or_create_account(%{
-               account_type: "settlement_pending",
-               normal_balance: "debit",
-               scope_type: "provider",
-               scope_id: attempt.provider_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_chargeback_entry(payment, dispute),
-           {:ok, debit} <-
-             insert_posting(entry, merchant_account, "debit", dispute.amount, payment.merchant_id),
-           {:ok, credit} <-
-             insert_posting(
-               entry,
-               settlement_account,
-               "credit",
-               dispute.amount,
-               payment.merchant_id
-             ) do
-        apply_balance(merchant_account.id, dispute.amount, :debit, debit.id)
-        apply_balance(settlement_account.id, dispute.amount, :credit, credit.id)
-        {:ok, entry}
-      end
+      post_double_entry(%{
+        entry: %{
+          mode: payment.mode,
+          currency: payment.currency,
+          entry_type: "chargeback_posted",
+          source_type: "dispute",
+          source_id: dispute.id,
+          description: "Chargeback posted: #{dispute.public_id} for #{payment.public_id}",
+          correlation_id: payment.public_id
+        },
+        debit_account: merchant_payable_spec(payment.merchant_id, payment.currency, payment.mode),
+        credit_account:
+          provider_settlement_pending_spec(attempt.provider_id, payment.currency, payment.mode),
+        amount: dispute.amount,
+        debit_merchant_id: payment.merchant_id,
+        credit_merchant_id: payment.merchant_id
+      })
     end
   end
 
@@ -190,55 +182,29 @@ defmodule YagyeCore.Ledger do
   Must be called within the SettlementProcessorWorker transaction so the ledger
   write and the batch state transition are atomic.
 
-  Debit  : merchant_payable   — reduce the merchant's outstanding payable (liability ↓)
+  Debit  : merchant_payable    — reduce the merchant's outstanding payable (liability ↓)
   Credit : settlement_approved — funds committed for wire transfer (liability ↑)
-
-  Once the wire is sent (Step 5 completion), a separate entry will debit
-  settlement_approved and credit settlement_pending to close the loop.
   """
   def post_batch_approved(%SettlementBatch{} = batch) do
+    amount = batch_ledger_amount(batch)
+
     OpenTelemetry.Tracer.with_span "ledger.post_batch_approved" do
-      with {:ok, payable_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_payable",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: batch.merchant_id,
-               currency: batch.currency,
-               mode: batch.mode,
-               allows_negative: false
-             }),
-           {:ok, approved_account} <-
-             get_or_create_account(%{
-               account_type: "settlement_approved",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: batch.merchant_id,
-               currency: batch.currency,
-               mode: batch.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_batch_entry(batch),
-           {:ok, debit} <-
-             insert_posting(
-               entry,
-               payable_account,
-               "debit",
-               batch.gross_amount,
-               batch.merchant_id
-             ),
-           {:ok, credit} <-
-             insert_posting(
-               entry,
-               approved_account,
-               "credit",
-               batch.gross_amount,
-               batch.merchant_id
-             ) do
-        apply_balance(payable_account.id, batch.gross_amount, :debit, debit.id)
-        apply_balance(approved_account.id, batch.gross_amount, :credit, credit.id)
-        {:ok, entry}
-      end
+      post_double_entry(%{
+        entry: %{
+          mode: batch.mode,
+          currency: batch.currency,
+          entry_type: "batch_approved",
+          source_type: "settlement_batch",
+          source_id: batch.id,
+          description: "Batch approved for settlement: #{batch.id}",
+          correlation_id: batch.id
+        },
+        debit_account: merchant_payable_spec(batch.merchant_id, batch.currency, batch.mode),
+        credit_account: settlement_approved_spec(batch.merchant_id, batch.currency, batch.mode),
+        amount: amount,
+        debit_merchant_id: batch.merchant_id,
+        credit_merchant_id: batch.merchant_id
+      })
     end
   end
 
@@ -250,47 +216,69 @@ defmodule YagyeCore.Ledger do
     Credit : settlement_pending  — reduce provider float we were owed (asset ↓)
   """
   def post_batch_dispatched(%SettlementBatch{} = batch) do
+    amount = batch_ledger_amount(batch)
+
     OpenTelemetry.Tracer.with_span "ledger.post_batch_dispatched" do
-      with {:ok, approved_account} <-
-             get_or_create_account(%{
-               account_type: "settlement_approved",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: batch.merchant_id,
-               currency: batch.currency,
-               mode: batch.mode,
-               allows_negative: false
-             }),
-           {:ok, pending_account} <-
-             get_or_create_account(%{
-               account_type: "settlement_pending",
-               normal_balance: "debit",
-               scope_type: "provider",
-               scope_id: batch.provider_id,
-               currency: batch.currency,
-               mode: batch.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_batch_dispatched_entry(batch),
-           {:ok, debit} <-
-             insert_posting(
-               entry,
-               approved_account,
-               "debit",
-               batch.gross_amount,
-               batch.merchant_id
-             ),
-           {:ok, credit} <-
-             insert_posting(
-               entry,
-               pending_account,
-               "credit",
-               batch.gross_amount,
-               batch.merchant_id
-             ) do
-        apply_balance(approved_account.id, batch.gross_amount, :debit, debit.id)
-        apply_balance(pending_account.id, batch.gross_amount, :credit, credit.id)
-        {:ok, entry}
+      post_double_entry(%{
+        entry: %{
+          mode: batch.mode,
+          currency: batch.currency,
+          entry_type: "batch_dispatched",
+          source_type: "settlement_batch",
+          source_id: batch.id,
+          description: "Batch wire dispatched: #{batch.id}",
+          correlation_id: batch.id
+        },
+        debit_account: settlement_approved_spec(batch.merchant_id, batch.currency, batch.mode),
+        credit_account:
+          provider_settlement_pending_spec(batch.provider_id, batch.currency, batch.mode),
+        amount: amount,
+        debit_merchant_id: batch.merchant_id,
+        credit_merchant_id: batch.merchant_id
+      })
+    end
+  end
+
+  @doc """
+  Posts the "batch_reversed" journal entry when an approved settlement batch is
+  rejected by an approver or permanently fails dispatch after exhausting retries.
+
+  Reverses `post_batch_approved/1` so `settlement_approved` returns to zero and
+  the merchant's payable balance is restored:
+    Debit  : settlement_approved — release committed wire staging (liability ↓)
+    Credit : merchant_payable    — restore merchant's payable balance (liability ↑)
+  """
+  def post_batch_reversed(%SettlementBatch{} = batch) do
+    OpenTelemetry.Tracer.with_span "ledger.post_batch_reversed" do
+      case Repo.get_by(Entry,
+             source_type: "settlement_batch",
+             source_id: batch.id,
+             entry_type: "batch_approved"
+           ) do
+        nil ->
+          {:ok, :not_committed}
+
+        approved_entry ->
+          amount = entry_posting_amount(approved_entry.id) || batch_ledger_amount(batch)
+
+          post_double_entry(%{
+            entry: %{
+              mode: batch.mode,
+              currency: batch.currency,
+              entry_type: "batch_reversed",
+              source_type: "settlement_batch",
+              source_id: batch.id,
+              reverses_entry_id: approved_entry.id,
+              description: "Batch dispatch reversed: #{batch.id}",
+              correlation_id: batch.id
+            },
+            debit_account:
+              settlement_approved_spec(batch.merchant_id, batch.currency, batch.mode),
+            credit_account: merchant_payable_spec(batch.merchant_id, batch.currency, batch.mode),
+            amount: amount,
+            debit_merchant_id: batch.merchant_id,
+            credit_merchant_id: batch.merchant_id
+          })
       end
     end
   end
@@ -338,49 +326,44 @@ defmodule YagyeCore.Ledger do
     - `"credit_merchant"` — provider owes merchant more (debit suspense, credit payable)
     - `"debit_merchant"` — merchant was overpaid (debit payable, credit suspense)
   """
-  def post_correction(break, opts) do
-    alias YagyeCore.Reconciliation.Schemas.ReconciliationBreak
-
-    %ReconciliationBreak{} = break
+  def post_correction(%ReconciliationBreak{} = break, opts) do
     amount = opts[:amount] || opts["amount"]
     direction = opts[:direction] || opts["direction"] || "credit_merchant"
 
-    OpenTelemetry.Tracer.with_span "ledger.post_correction" do
-      with {:ok, suspense_account} <-
-             get_or_create_account(%{
-               account_type: "reconciliation_suspense",
-               normal_balance: "debit",
-               scope_type: "merchant",
-               scope_id: break.merchant_id,
-               currency: break.currency,
-               mode: break.mode,
-               allows_negative: true
-             }),
-           {:ok, payable_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_payable",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: break.merchant_id,
-               currency: break.currency,
-               mode: break.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_correction_entry(break, amount) do
-        {debit_account, credit_account} =
-          if direction == "credit_merchant",
-            do: {suspense_account, payable_account},
-            else: {payable_account, suspense_account}
+    suspense_spec = %{
+      account_type: "reconciliation_suspense",
+      normal_balance: "debit",
+      scope_type: "merchant",
+      scope_id: break.merchant_id,
+      currency: break.currency,
+      mode: break.mode,
+      allows_negative: true
+    }
 
-        with {:ok, debit} <-
-               insert_posting(entry, debit_account, "debit", amount, break.merchant_id),
-             {:ok, credit} <-
-               insert_posting(entry, credit_account, "credit", amount, break.merchant_id) do
-          apply_balance(debit_account.id, amount, :debit, debit.id)
-          apply_balance(credit_account.id, amount, :credit, credit.id)
-          {:ok, entry}
-        end
-      end
+    payable_spec = merchant_payable_spec(break.merchant_id, break.currency, break.mode)
+
+    {debit_spec, credit_spec} =
+      if direction == "credit_merchant",
+        do: {suspense_spec, payable_spec},
+        else: {payable_spec, suspense_spec}
+
+    OpenTelemetry.Tracer.with_span "ledger.post_correction" do
+      post_double_entry(%{
+        entry: %{
+          mode: break.mode,
+          currency: break.currency,
+          entry_type: "reconciliation_correction",
+          source_type: "reconciliation_break",
+          source_id: break.id,
+          description: "Reconciliation correction: #{break.public_id}",
+          correlation_id: break.public_id
+        },
+        debit_account: debit_spec,
+        credit_account: credit_spec,
+        amount: amount,
+        debit_merchant_id: break.merchant_id,
+        credit_merchant_id: break.merchant_id
+      })
     end
   end
 
@@ -395,49 +378,102 @@ defmodule YagyeCore.Ledger do
   """
   def post_fee_deduction(%Payment{} = payment, %FeeRecord{} = fee_record) do
     OpenTelemetry.Tracer.with_span "ledger.post_fee_deduction" do
-      with {:ok, payable_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_payable",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payment.merchant_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, revenue_account} <-
-             get_or_create_account(%{
-               account_type: "processing_revenue",
-               normal_balance: "credit",
-               scope_type: "platform",
-               scope_id: nil,
-               currency: fee_record.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_fee_entry(payment, fee_record),
-           {:ok, debit} <-
-             insert_posting(
-               entry,
-               payable_account,
-               "debit",
-               fee_record.amount,
-               payment.merchant_id
-             ),
-           {:ok, credit} <-
-             insert_posting(
-               entry,
-               revenue_account,
-               "credit",
-               fee_record.amount,
-               payment.merchant_id
-             ) do
-        apply_balance(payable_account.id, fee_record.amount, :debit, debit.id)
-        apply_balance(revenue_account.id, fee_record.amount, :credit, credit.id)
-        {:ok, entry}
+      post_double_entry(%{
+        entry: %{
+          mode: payment.mode,
+          currency: fee_record.currency,
+          entry_type: "fee_deduction",
+          source_type: "fee_record",
+          source_id: fee_record.id,
+          description:
+            "Fee deduction: #{fee_record.amount} #{fee_record.currency} for #{payment.public_id}",
+          correlation_id: payment.public_id
+        },
+        debit_account: merchant_payable_spec(payment.merchant_id, payment.currency, payment.mode),
+        credit_account: processing_revenue_spec(fee_record.currency, payment.mode),
+        amount: fee_record.amount,
+        debit_merchant_id: payment.merchant_id,
+        credit_merchant_id: payment.merchant_id
+      })
+    end
+  end
+
+  @doc """
+  Posts the "fee_reversal" journal entry when a refund reverses a platform fee.
+
+  Reverses `post_fee_deduction/2`:
+    Debit  : processing_revenue — reduce Yagye's platform fee revenue (revenue ↓)
+    Credit : merchant_payable   — restore the refunded fee to the merchant (liability ↑)
+  """
+  def post_fee_reversal(%Payment{} = payment, %FeeRecord{amount: amount} = reversal_record)
+      when is_integer(amount) and amount > 0 do
+    OpenTelemetry.Tracer.with_span "ledger.post_fee_reversal" do
+      post_double_entry(%{
+        entry: %{
+          mode: payment.mode,
+          currency: reversal_record.currency,
+          entry_type: "fee_reversal",
+          source_type: "fee_record",
+          source_id: reversal_record.id,
+          description:
+            "Fee reversal: #{reversal_record.amount} #{reversal_record.currency} for #{payment.public_id}",
+          correlation_id: payment.public_id
+        },
+        debit_account: processing_revenue_spec(reversal_record.currency, payment.mode),
+        credit_account:
+          merchant_payable_spec(payment.merchant_id, payment.currency, payment.mode),
+        amount: reversal_record.amount,
+        debit_merchant_id: payment.merchant_id,
+        credit_merchant_id: payment.merchant_id
+      })
+    end
+  end
+
+  def post_fee_reversal(_payment, _reversal_record), do: {:ok, :zero_fee_reversal}
+
+  @doc """
+  Reverses a `fee_reversal` ledger entry when a provider refund fails after
+  the fee reversal had already been credited to the merchant.
+  """
+  def post_fee_reversal_rollback(
+        %Payment{} = payment,
+        %FeeRecord{amount: amount} = reversal_record
+      )
+      when is_integer(amount) and amount > 0 do
+    OpenTelemetry.Tracer.with_span "ledger.post_fee_reversal_rollback" do
+      case Repo.get_by(Entry,
+             source_type: "fee_record",
+             source_id: reversal_record.id,
+             entry_type: "fee_reversal"
+           ) do
+        nil ->
+          {:ok, :not_posted}
+
+        original_entry ->
+          post_double_entry(%{
+            entry: %{
+              mode: payment.mode,
+              currency: reversal_record.currency,
+              entry_type: "fee_reversal_rollback",
+              source_type: "fee_record",
+              source_id: reversal_record.id,
+              reverses_entry_id: original_entry.id,
+              description:
+                "Fee reversal rollback: #{reversal_record.amount} #{reversal_record.currency} for #{payment.public_id}",
+              correlation_id: payment.public_id
+            },
+            debit_account:
+              merchant_payable_spec(payment.merchant_id, payment.currency, payment.mode),
+            credit_account: processing_revenue_spec(reversal_record.currency, payment.mode),
+            amount: reversal_record.amount,
+            debit_merchant_id: payment.merchant_id,
+            credit_merchant_id: payment.merchant_id
+          })
       end
     end
   end
+
+  def post_fee_reversal_rollback(_payment, _reversal_record), do: {:ok, :zero_fee_reversal}
 
   @doc """
   Posts the "payout_committed" entry when a payout is being submitted to a provider.
@@ -447,35 +483,22 @@ defmodule YagyeCore.Ledger do
   """
   def post_payout_committed(%Payout{} = payout) do
     OpenTelemetry.Tracer.with_span "ledger.post_payout_committed" do
-      with {:ok, payable_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_payable",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payout.merchant_id,
-               currency: payout.currency,
-               mode: payout.mode,
-               allows_negative: false
-             }),
-           {:ok, transit_account} <-
-             get_or_create_account(%{
-               account_type: "payout_transit",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payout.merchant_id,
-               currency: payout.currency,
-               mode: payout.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_payout_committed_entry(payout),
-           {:ok, debit} <-
-             insert_posting(entry, payable_account, "debit", payout.amount, payout.merchant_id),
-           {:ok, credit} <-
-             insert_posting(entry, transit_account, "credit", payout.amount, payout.merchant_id) do
-        apply_balance(payable_account.id, payout.amount, :debit, debit.id)
-        apply_balance(transit_account.id, payout.amount, :credit, credit.id)
-        {:ok, entry}
-      end
+      post_double_entry(%{
+        entry: %{
+          mode: payout.mode,
+          currency: payout.currency,
+          entry_type: "payout_committed",
+          source_type: "payout",
+          source_id: payout.id,
+          description: "Payout committed: #{payout.public_id}",
+          correlation_id: payout.public_id
+        },
+        debit_account: merchant_payable_spec(payout.merchant_id, payout.currency, payout.mode),
+        credit_account: payout_transit_spec(payout.merchant_id, payout.currency, payout.mode),
+        amount: payout.amount,
+        debit_merchant_id: payout.merchant_id,
+        credit_merchant_id: payout.merchant_id
+      })
     end
   end
 
@@ -487,34 +510,73 @@ defmodule YagyeCore.Ledger do
   """
   def post_payout_completed(%Payout{} = payout) do
     OpenTelemetry.Tracer.with_span "ledger.post_payout_completed" do
-      with {:ok, transit_account} <-
-             get_or_create_account(%{
-               account_type: "payout_transit",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payout.merchant_id,
-               currency: payout.currency,
-               mode: payout.mode,
-               allows_negative: false
-             }),
-           {:ok, float_account} <-
-             get_or_create_account(%{
-               account_type: "yagye_float",
-               normal_balance: "debit",
-               scope_type: nil,
-               scope_id: nil,
-               currency: payout.currency,
-               mode: payout.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_payout_completed_entry(payout),
-           {:ok, debit} <-
-             insert_posting(entry, transit_account, "debit", payout.amount, payout.merchant_id),
-           {:ok, credit} <-
-             insert_posting(entry, float_account, "credit", payout.amount, payout.merchant_id) do
-        apply_balance(transit_account.id, payout.amount, :debit, debit.id)
-        apply_balance(float_account.id, payout.amount, :credit, credit.id)
-        {:ok, entry}
+      post_double_entry(%{
+        entry: %{
+          mode: payout.mode,
+          currency: payout.currency,
+          entry_type: "payout_completed",
+          source_type: "payout",
+          source_id: payout.id,
+          description: "Payout completed: #{payout.public_id}",
+          correlation_id: payout.public_id
+        },
+        debit_account: payout_transit_spec(payout.merchant_id, payout.currency, payout.mode),
+        credit_account: %{
+          account_type: "yagye_float",
+          normal_balance: "debit",
+          scope_type: nil,
+          scope_id: nil,
+          currency: payout.currency,
+          mode: payout.mode,
+          allows_negative: false
+        },
+        amount: payout.amount,
+        debit_merchant_id: payout.merchant_id,
+        credit_merchant_id: payout.merchant_id
+      })
+    end
+  end
+
+  @doc """
+  Posts the "payout_reversed" entry when a committed payout fails or is returned
+  by the bank/MoMo rail after funds were already moved into `payout_transit`.
+
+  If the payout failed before `payout_committed` was ever posted (e.g. during
+  `scheduled` or `validating`), returns `{:ok, :not_committed}` without writing
+  any ledger entry.
+
+  Debit  : payout_transit   — clear the in-flight transit balance (liability ↓)
+  Credit : merchant_payable — restore the funds to the merchant's payable balance (liability ↑)
+  """
+  def post_payout_reversed(%Payout{} = payout) do
+    OpenTelemetry.Tracer.with_span "ledger.post_payout_reversed" do
+      case Repo.get_by(Entry,
+             source_type: "payout",
+             source_id: payout.id,
+             entry_type: "payout_committed"
+           ) do
+        nil ->
+          {:ok, :not_committed}
+
+        committed_entry ->
+          post_double_entry(%{
+            entry: %{
+              mode: payout.mode,
+              currency: payout.currency,
+              entry_type: "payout_reversed",
+              source_type: "payout",
+              source_id: payout.id,
+              reverses_entry_id: committed_entry.id,
+              description: "Payout reversed: #{payout.public_id}",
+              correlation_id: payout.public_id
+            },
+            debit_account: payout_transit_spec(payout.merchant_id, payout.currency, payout.mode),
+            credit_account:
+              merchant_payable_spec(payout.merchant_id, payout.currency, payout.mode),
+            amount: payout.amount,
+            debit_merchant_id: payout.merchant_id,
+            credit_merchant_id: payout.merchant_id
+          })
       end
     end
   end
@@ -527,35 +589,22 @@ defmodule YagyeCore.Ledger do
   """
   def post_reserve_hold(%Payment{} = payment, %ReserveHold{} = hold) do
     OpenTelemetry.Tracer.with_span "ledger.post_reserve_hold" do
-      with {:ok, payable_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_payable",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payment.merchant_id,
-               currency: hold.currency,
-               mode: hold.mode,
-               allows_negative: false
-             }),
-           {:ok, reserve_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_reserve",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payment.merchant_id,
-               currency: hold.currency,
-               mode: hold.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_reserve_hold_entry(hold),
-           {:ok, debit} <-
-             insert_posting(entry, payable_account, "debit", hold.amount, payment.merchant_id),
-           {:ok, credit} <-
-             insert_posting(entry, reserve_account, "credit", hold.amount, payment.merchant_id) do
-        apply_balance(payable_account.id, hold.amount, :debit, debit.id)
-        apply_balance(reserve_account.id, hold.amount, :credit, credit.id)
-        {:ok, entry}
-      end
+      post_double_entry(%{
+        entry: %{
+          mode: hold.mode,
+          currency: hold.currency,
+          entry_type: "reserve_held",
+          source_type: "reserve_hold",
+          source_id: hold.id,
+          description: "Reserve held for payment #{hold.payment_id}",
+          correlation_id: hold.payment_id
+        },
+        debit_account: merchant_payable_spec(payment.merchant_id, hold.currency, hold.mode),
+        credit_account: merchant_reserve_spec(payment.merchant_id, hold.currency, hold.mode),
+        amount: hold.amount,
+        debit_merchant_id: payment.merchant_id,
+        credit_merchant_id: payment.merchant_id
+      })
     end
   end
 
@@ -567,35 +616,22 @@ defmodule YagyeCore.Ledger do
   """
   def post_reserve_release(%ReserveHold{} = hold) do
     OpenTelemetry.Tracer.with_span "ledger.post_reserve_release" do
-      with {:ok, reserve_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_reserve",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: hold.merchant_id,
-               currency: hold.currency,
-               mode: hold.mode,
-               allows_negative: false
-             }),
-           {:ok, payable_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_payable",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: hold.merchant_id,
-               currency: hold.currency,
-               mode: hold.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_reserve_release_entry(hold),
-           {:ok, debit} <-
-             insert_posting(entry, reserve_account, "debit", hold.amount, hold.merchant_id),
-           {:ok, credit} <-
-             insert_posting(entry, payable_account, "credit", hold.amount, hold.merchant_id) do
-        apply_balance(reserve_account.id, hold.amount, :debit, debit.id)
-        apply_balance(payable_account.id, hold.amount, :credit, credit.id)
-        {:ok, entry}
-      end
+      post_double_entry(%{
+        entry: %{
+          mode: hold.mode,
+          currency: hold.currency,
+          entry_type: "reserve_released",
+          source_type: "reserve_hold",
+          source_id: hold.id,
+          description: "Reserve released for payment #{hold.payment_id}",
+          correlation_id: hold.payment_id
+        },
+        debit_account: merchant_reserve_spec(hold.merchant_id, hold.currency, hold.mode),
+        credit_account: merchant_payable_spec(hold.merchant_id, hold.currency, hold.mode),
+        amount: hold.amount,
+        debit_merchant_id: hold.merchant_id,
+        credit_merchant_id: hold.merchant_id
+      })
     end
   end
 
@@ -607,35 +643,30 @@ defmodule YagyeCore.Ledger do
   """
   def post_reserve_draw(%ReserveHold{} = hold) do
     OpenTelemetry.Tracer.with_span "ledger.post_reserve_draw" do
-      with {:ok, reserve_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_reserve",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: hold.merchant_id,
-               currency: hold.currency,
-               mode: hold.mode,
-               allows_negative: false
-             }),
-           {:ok, recovery_account} <-
-             get_or_create_account(%{
-               account_type: "reserve_recovery",
-               normal_balance: "credit",
-               scope_type: "platform",
-               scope_id: nil,
-               currency: hold.currency,
-               mode: hold.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_reserve_draw_entry(hold),
-           {:ok, debit} <-
-             insert_posting(entry, reserve_account, "debit", hold.amount, hold.merchant_id),
-           {:ok, credit} <-
-             insert_posting(entry, recovery_account, "credit", hold.amount, hold.merchant_id) do
-        apply_balance(reserve_account.id, hold.amount, :debit, debit.id)
-        apply_balance(recovery_account.id, hold.amount, :credit, credit.id)
-        {:ok, entry}
-      end
+      post_double_entry(%{
+        entry: %{
+          mode: hold.mode,
+          currency: hold.currency,
+          entry_type: "reserve_drawn",
+          source_type: "reserve_hold",
+          source_id: hold.id,
+          description: "Reserve drawn for chargeback on payment #{hold.payment_id}",
+          correlation_id: hold.payment_id
+        },
+        debit_account: merchant_reserve_spec(hold.merchant_id, hold.currency, hold.mode),
+        credit_account: %{
+          account_type: "reserve_recovery",
+          normal_balance: "credit",
+          scope_type: "platform",
+          scope_id: nil,
+          currency: hold.currency,
+          mode: hold.mode,
+          allows_negative: false
+        },
+        amount: hold.amount,
+        debit_merchant_id: hold.merchant_id,
+        credit_merchant_id: hold.merchant_id
+      })
     end
   end
 
@@ -647,41 +678,23 @@ defmodule YagyeCore.Ledger do
   """
   def post_escrow_hold(%Payment{} = payment, %PaymentAttempt{} = attempt, hold_id) do
     OpenTelemetry.Tracer.with_span "ledger.post_escrow_hold" do
-      with {:ok, settlement_account} <-
-             get_or_create_account(%{
-               account_type: "settlement_pending",
-               normal_balance: "debit",
-               scope_type: "provider",
-               scope_id: attempt.provider_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, escrow_account} <-
-             get_or_create_account(%{
-               account_type: "escrow_held",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payment.merchant_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_escrow_hold_entry(payment, hold_id),
-           {:ok, debit} <-
-             insert_posting(
-               entry,
-               settlement_account,
-               "debit",
-               payment.amount,
-               payment.merchant_id
-             ),
-           {:ok, credit} <-
-             insert_posting(entry, escrow_account, "credit", payment.amount, payment.merchant_id) do
-        apply_balance(settlement_account.id, payment.amount, :debit, debit.id)
-        apply_balance(escrow_account.id, payment.amount, :credit, credit.id)
-        {:ok, entry}
-      end
+      post_double_entry(%{
+        entry: %{
+          mode: payment.mode,
+          currency: payment.currency,
+          entry_type: "escrow_hold",
+          source_type: "escrow_hold",
+          source_id: hold_id,
+          description: "Escrow hold created for #{payment.public_id}",
+          correlation_id: payment.public_id
+        },
+        debit_account:
+          provider_settlement_pending_spec(attempt.provider_id, payment.currency, payment.mode),
+        credit_account: escrow_held_spec(payment.merchant_id, payment.currency, payment.mode),
+        amount: payment.amount,
+        debit_merchant_id: payment.merchant_id,
+        credit_merchant_id: payment.merchant_id
+      })
     end
   end
 
@@ -693,35 +706,23 @@ defmodule YagyeCore.Ledger do
   """
   def post_escrow_release(%Payment{} = payment, hold_id) do
     OpenTelemetry.Tracer.with_span "ledger.post_escrow_release" do
-      with {:ok, escrow_account} <-
-             get_or_create_account(%{
-               account_type: "escrow_held",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payment.merchant_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, payable_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_payable",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payment.merchant_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_escrow_release_entry(payment, hold_id),
-           {:ok, debit} <-
-             insert_posting(entry, escrow_account, "debit", payment.amount, payment.merchant_id),
-           {:ok, credit} <-
-             insert_posting(entry, payable_account, "credit", payment.amount, payment.merchant_id) do
-        apply_balance(escrow_account.id, payment.amount, :debit, debit.id)
-        apply_balance(payable_account.id, payment.amount, :credit, credit.id)
-        {:ok, entry}
-      end
+      post_double_entry(%{
+        entry: %{
+          mode: payment.mode,
+          currency: payment.currency,
+          entry_type: "escrow_release",
+          source_type: "escrow_hold",
+          source_id: hold_id,
+          description: "Escrow released for #{payment.public_id}",
+          correlation_id: payment.public_id
+        },
+        debit_account: escrow_held_spec(payment.merchant_id, payment.currency, payment.mode),
+        credit_account:
+          merchant_payable_spec(payment.merchant_id, payment.currency, payment.mode),
+        amount: payment.amount,
+        debit_merchant_id: payment.merchant_id,
+        credit_merchant_id: payment.merchant_id
+      })
     end
   end
 
@@ -733,41 +734,23 @@ defmodule YagyeCore.Ledger do
   """
   def post_escrow_refund(%Payment{} = payment, %PaymentAttempt{} = attempt, hold_id) do
     OpenTelemetry.Tracer.with_span "ledger.post_escrow_refund" do
-      with {:ok, escrow_account} <-
-             get_or_create_account(%{
-               account_type: "escrow_held",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payment.merchant_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, settlement_account} <-
-             get_or_create_account(%{
-               account_type: "settlement_pending",
-               normal_balance: "debit",
-               scope_type: "provider",
-               scope_id: attempt.provider_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_escrow_refund_entry(payment, hold_id),
-           {:ok, debit} <-
-             insert_posting(entry, escrow_account, "debit", payment.amount, payment.merchant_id),
-           {:ok, credit} <-
-             insert_posting(
-               entry,
-               settlement_account,
-               "credit",
-               payment.amount,
-               payment.merchant_id
-             ) do
-        apply_balance(escrow_account.id, payment.amount, :debit, debit.id)
-        apply_balance(settlement_account.id, payment.amount, :credit, credit.id)
-        {:ok, entry}
-      end
+      post_double_entry(%{
+        entry: %{
+          mode: payment.mode,
+          currency: payment.currency,
+          entry_type: "escrow_refund",
+          source_type: "escrow_hold",
+          source_id: hold_id,
+          description: "Escrow refunded for #{payment.public_id}",
+          correlation_id: payment.public_id
+        },
+        debit_account: escrow_held_spec(payment.merchant_id, payment.currency, payment.mode),
+        credit_account:
+          provider_settlement_pending_spec(attempt.provider_id, payment.currency, payment.mode),
+        amount: payment.amount,
+        debit_merchant_id: payment.merchant_id,
+        credit_merchant_id: payment.merchant_id
+      })
     end
   end
 
@@ -777,43 +760,307 @@ defmodule YagyeCore.Ledger do
   Called per split record (one call per leg) by SplitDistributorWorker.
 
   Debit  : merchant_payable — reduce what we owe the merchant by the split amount
-  Credit : split_payable    — record the split obligation to the sub-merchant/leg
+  Credit : merchant_payable — record the split obligation to the sub-merchant/leg
   """
   def post_split_distribution(%Payment{} = payment, split_record_id, amount, sub_merchant_id) do
     OpenTelemetry.Tracer.with_span "ledger.post_split_distribution" do
-      with {:ok, owner_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_payable",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: payment.merchant_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, sub_merchant_account} <-
-             get_or_create_account(%{
-               account_type: "merchant_payable",
-               normal_balance: "credit",
-               scope_type: "merchant",
-               scope_id: sub_merchant_id,
-               currency: payment.currency,
-               mode: payment.mode,
-               allows_negative: false
-             }),
-           {:ok, entry} <- insert_split_distribution_entry(payment, split_record_id),
-           {:ok, debit} <-
-             insert_posting(entry, owner_account, "debit", amount, payment.merchant_id),
-           {:ok, credit} <-
-             insert_posting(entry, sub_merchant_account, "credit", amount, sub_merchant_id) do
-        apply_balance(owner_account.id, amount, :debit, debit.id)
-        apply_balance(sub_merchant_account.id, amount, :credit, credit.id)
-        {:ok, entry}
+      post_double_entry(%{
+        entry: %{
+          mode: payment.mode,
+          currency: payment.currency,
+          entry_type: "split_distributed",
+          source_type: "split_record",
+          source_id: split_record_id,
+          description: "Split distributed for #{payment.public_id}",
+          correlation_id: payment.public_id
+        },
+        debit_account: merchant_payable_spec(payment.merchant_id, payment.currency, payment.mode),
+        credit_account: merchant_payable_spec(sub_merchant_id, payment.currency, payment.mode),
+        amount: amount,
+        debit_merchant_id: payment.merchant_id,
+        credit_merchant_id: sub_merchant_id
+      })
+    end
+  end
+
+  # ── Ledger Integrity & Transit Watchdog Queries ──────────────────────────────
+
+  @doc """
+  Verifies all core ledger invariants and checks for stuck temporary/transit
+  balances past `stuck_hours` (defaults to 48 hours).
+
+  Returns a map containing:
+    - `unbalanced_entries`: entries whose debit postings do not equal credit postings
+    - `balance_drifts`: accounts where `ledger_balances.balance` differs from `SUM(ledger_postings)`
+    - `negative_violations`: accounts with `allows_negative == false` whose balance has the wrong sign
+    - `stuck_transit_accounts`: `payout_transit` or `settlement_approved` accounts with a non-zero balance older than `stuck_hours`
+  """
+  def verify_integrity(opts \\ []) do
+    stuck_hours = Keyword.get(opts, :stuck_hours, 48)
+    cutoff = DateTime.add(DateTime.utc_now(), -stuck_hours * 3600, :second)
+
+    %{
+      unbalanced_entries: find_unbalanced_entries(),
+      balance_drifts: find_balance_drifts(),
+      negative_violations: find_negative_balance_violations(),
+      stuck_transit_accounts: find_stuck_transit_accounts(cutoff)
+    }
+  end
+
+  defp find_unbalanced_entries do
+    from(p in Posting,
+      group_by: p.entry_id,
+      having:
+        sum(fragment("CASE WHEN ? = 'debit' THEN ? ELSE -? END", p.direction, p.amount, p.amount)) !=
+          0,
+      select: %{
+        entry_id: p.entry_id,
+        net_delta:
+          sum(
+            fragment("CASE WHEN ? = 'debit' THEN ? ELSE -? END", p.direction, p.amount, p.amount)
+          )
+      }
+    )
+    |> Repo.all()
+  end
+
+  defp find_balance_drifts do
+    computed =
+      from(p in Posting,
+        group_by: p.account_id,
+        select: %{
+          account_id: p.account_id,
+          expected_balance:
+            sum(
+              fragment(
+                "CASE WHEN ? = 'debit' THEN ? ELSE -? END",
+                p.direction,
+                p.amount,
+                p.amount
+              )
+            )
+        }
+      )
+
+    from(b in Balance,
+      join: a in Account,
+      on: a.id == b.account_id,
+      left_join: c in subquery(computed),
+      on: c.account_id == b.account_id,
+      where: b.balance != coalesce(c.expected_balance, 0),
+      select: %{
+        account_id: a.id,
+        account_code: a.code,
+        cached_balance: b.balance,
+        computed_balance: coalesce(c.expected_balance, 0),
+        drift: b.balance - coalesce(c.expected_balance, 0)
+      }
+    )
+    |> Repo.all()
+  end
+
+  defp find_negative_balance_violations do
+    from(a in Account,
+      join: b in Balance,
+      on: b.account_id == a.id,
+      where: a.allows_negative == false,
+      where:
+        (a.normal_balance == "credit" and b.balance > 0) or
+          (a.normal_balance == "debit" and b.balance < 0),
+      select: %{
+        account_id: a.id,
+        account_code: a.code,
+        account_type: a.account_type,
+        normal_balance: a.normal_balance,
+        raw_balance: b.balance
+      }
+    )
+    |> Repo.all()
+  end
+
+  defp find_stuck_transit_accounts(cutoff) do
+    from(a in Account,
+      join: b in Balance,
+      on: b.account_id == a.id,
+      where: a.account_type in ["payout_transit", "settlement_approved"],
+      where: b.balance != 0 and b.updated_at < ^cutoff,
+      select: %{
+        account_id: a.id,
+        account_code: a.code,
+        account_type: a.account_type,
+        raw_balance: b.balance,
+        updated_at: b.updated_at
+      }
+    )
+    |> Repo.all()
+  end
+
+  # ── Account Specification Builders (DRY) ─────────────────────────────────────
+
+  defp merchant_payable_spec(merchant_id, currency, mode) do
+    %{
+      account_type: "merchant_payable",
+      normal_balance: "credit",
+      scope_type: "merchant",
+      scope_id: merchant_id,
+      currency: currency,
+      mode: mode,
+      allows_negative: false
+    }
+  end
+
+  defp provider_settlement_pending_spec(provider_id, currency, mode) do
+    %{
+      account_type: "settlement_pending",
+      normal_balance: "debit",
+      scope_type: "provider",
+      scope_id: provider_id,
+      currency: currency,
+      mode: mode,
+      allows_negative: false
+    }
+  end
+
+  defp settlement_approved_spec(merchant_id, currency, mode) do
+    %{
+      account_type: "settlement_approved",
+      normal_balance: "credit",
+      scope_type: "merchant",
+      scope_id: merchant_id,
+      currency: currency,
+      mode: mode,
+      allows_negative: false
+    }
+  end
+
+  defp payout_transit_spec(merchant_id, currency, mode) do
+    %{
+      account_type: "payout_transit",
+      normal_balance: "credit",
+      scope_type: "merchant",
+      scope_id: merchant_id,
+      currency: currency,
+      mode: mode,
+      allows_negative: false
+    }
+  end
+
+  defp merchant_reserve_spec(merchant_id, currency, mode) do
+    %{
+      account_type: "merchant_reserve",
+      normal_balance: "credit",
+      scope_type: "merchant",
+      scope_id: merchant_id,
+      currency: currency,
+      mode: mode,
+      allows_negative: false
+    }
+  end
+
+  defp escrow_held_spec(merchant_id, currency, mode) do
+    %{
+      account_type: "escrow_held",
+      normal_balance: "credit",
+      scope_type: "merchant",
+      scope_id: merchant_id,
+      currency: currency,
+      mode: mode,
+      allows_negative: false
+    }
+  end
+
+  defp processing_revenue_spec(currency, mode) do
+    %{
+      account_type: "processing_revenue",
+      normal_balance: "credit",
+      scope_type: "platform",
+      scope_id: nil,
+      currency: currency,
+      mode: mode,
+      allows_negative: false
+    }
+  end
+
+  # ── Shared Idempotent Double-Entry Engine ────────────────────────────────────
+
+  defp post_double_entry(%{
+         entry: entry_attrs,
+         debit_account: debit_spec,
+         credit_account: credit_spec,
+         amount: amount,
+         debit_merchant_id: debit_mid,
+         credit_merchant_id: credit_mid
+       }) do
+    with {:ok, debit_account} <- get_or_create_account(debit_spec),
+         {:ok, credit_account} <- get_or_create_account(credit_spec),
+         {status, entry} <- find_or_create_entry(entry_attrs) do
+      case status do
+        :existing ->
+          {:ok, entry}
+
+        :new ->
+          post_entry_postings(entry, debit_account, credit_account, amount, debit_mid, credit_mid)
       end
     end
   end
 
-  # ── Private ──────────────────────────────────────────────────────────────────
+  defp find_or_create_entry(attrs) do
+    now = DateTime.utc_now()
+
+    full_attrs =
+      attrs
+      |> Map.put_new(:effective_at, now)
+      |> Map.put_new(:recorded_at, now)
+
+    Entry.changeset(%Entry{}, full_attrs)
+    |> Repo.insert(
+      on_conflict: :nothing,
+      conflict_target: [:source_type, :source_id, :entry_type]
+    )
+    |> case do
+      {:ok, _} ->
+        entry =
+          Repo.get_by!(Entry,
+            source_type: full_attrs.source_type,
+            source_id: full_attrs.source_id,
+            entry_type: full_attrs.entry_type
+          )
+
+        has_postings? =
+          Repo.exists?(from p in Posting, where: p.entry_id == ^entry.id)
+
+        if has_postings? do
+          {:existing, entry}
+        else
+          {:new, entry}
+        end
+
+      {:error, _} = err ->
+        err
+    end
+  end
+
+  defp post_entry_postings(entry, debit_account, credit_account, amount, debit_mid, credit_mid) do
+    with {:ok, debit} <- insert_posting(entry, debit_account, "debit", amount, debit_mid),
+         {:ok, credit} <- insert_posting(entry, credit_account, "credit", amount, credit_mid) do
+      apply_balance(debit_account.id, amount, :debit, debit.id)
+      apply_balance(credit_account.id, amount, :credit, credit.id)
+      {:ok, entry}
+    end
+  end
+
+  defp entry_posting_amount(entry_id) do
+    Repo.one(
+      from p in Posting,
+        where: p.entry_id == ^entry_id and p.direction == "debit",
+        limit: 1,
+        select: p.amount
+    )
+  end
+
+  defp batch_ledger_amount(%SettlementBatch{net_amount: net, gross_amount: gross}) do
+    if is_integer(net) and net > 0, do: net, else: gross
+  end
 
   defp get_or_create_account(attrs) do
     code = build_account_code(attrs)
@@ -828,393 +1075,6 @@ defmodule YagyeCore.Ledger do
          ) do
       {:ok, _} ->
         {:ok, Repo.get_by!(Account, code: code)}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_chargeback_entry(%Payment{} = payment, %Dispute{} = dispute) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: payment.mode,
-      currency: payment.currency,
-      entry_type: "chargeback_posted",
-      source_type: "dispute",
-      source_id: dispute.id,
-      description: "Chargeback posted: #{dispute.public_id} for #{payment.public_id}",
-      correlation_id: payment.public_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "dispute",
-           source_id: dispute.id,
-           entry_type: "chargeback_posted"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_refund_entry(%Payment{} = payment, %Refund{} = refund) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: payment.mode,
-      currency: payment.currency,
-      entry_type: "refund_issued",
-      source_type: "refund",
-      source_id: refund.id,
-      description: "Refund issued: #{refund.public_id} for #{payment.public_id}",
-      correlation_id: payment.public_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "refund",
-           source_id: refund.id,
-           entry_type: "refund_issued"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_entry(%Payment{} = payment) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: payment.mode,
-      currency: payment.currency,
-      entry_type: "payment_settled",
-      source_type: "payment",
-      source_id: payment.id,
-      description: "Payment settled: #{payment.public_id}",
-      correlation_id: payment.public_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        # Fetch from DB — Uniq.UUID generates IDs client-side so id: nil detection
-        # is unreliable when ON CONFLICT DO NOTHING skips the insert.
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "payment",
-           source_id: payment.id,
-           entry_type: "payment_settled"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_batch_entry(%SettlementBatch{} = batch) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: batch.mode,
-      currency: batch.currency,
-      entry_type: "batch_approved",
-      source_type: "settlement_batch",
-      source_id: batch.id,
-      description: "Batch approved for settlement: #{batch.id}",
-      correlation_id: batch.id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "settlement_batch",
-           source_id: batch.id,
-           entry_type: "batch_approved"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_batch_dispatched_entry(%SettlementBatch{} = batch) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: batch.mode,
-      currency: batch.currency,
-      entry_type: "batch_dispatched",
-      source_type: "settlement_batch",
-      source_id: batch.id,
-      description: "Batch wire dispatched: #{batch.id}",
-      correlation_id: batch.id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "settlement_batch",
-           source_id: batch.id,
-           entry_type: "batch_dispatched"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_fee_entry(%Payment{} = payment, %FeeRecord{} = fee_record) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: payment.mode,
-      currency: fee_record.currency,
-      entry_type: "fee_deduction",
-      source_type: "fee_record",
-      source_id: fee_record.id,
-      description:
-        "Fee deduction: #{fee_record.amount} #{fee_record.currency} for #{payment.public_id}",
-      correlation_id: payment.public_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "fee_record",
-           source_id: fee_record.id,
-           entry_type: "fee_deduction"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_correction_entry(break, _amount) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: break.mode,
-      currency: break.currency,
-      entry_type: "reconciliation_correction",
-      source_type: "reconciliation_break",
-      source_id: break.id,
-      description: "Reconciliation correction: #{break.public_id}",
-      correlation_id: break.public_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "reconciliation_break",
-           source_id: break.id,
-           entry_type: "reconciliation_correction"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_payout_committed_entry(%Payout{} = payout) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: payout.mode,
-      currency: payout.currency,
-      entry_type: "payout_committed",
-      source_type: "payout",
-      source_id: payout.id,
-      description: "Payout committed: #{payout.public_id}",
-      correlation_id: payout.public_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "payout",
-           source_id: payout.id,
-           entry_type: "payout_committed"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_payout_completed_entry(%Payout{} = payout) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: payout.mode,
-      currency: payout.currency,
-      entry_type: "payout_completed",
-      source_type: "payout",
-      source_id: payout.id,
-      description: "Payout completed: #{payout.public_id}",
-      correlation_id: payout.public_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "payout",
-           source_id: payout.id,
-           entry_type: "payout_completed"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_reserve_hold_entry(%ReserveHold{} = hold) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: hold.mode,
-      currency: hold.currency,
-      entry_type: "reserve_held",
-      source_type: "reserve_hold",
-      source_id: hold.id,
-      description: "Reserve held for payment #{hold.payment_id}",
-      correlation_id: hold.payment_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "reserve_hold",
-           source_id: hold.id,
-           entry_type: "reserve_held"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_reserve_release_entry(%ReserveHold{} = hold) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: hold.mode,
-      currency: hold.currency,
-      entry_type: "reserve_released",
-      source_type: "reserve_hold",
-      source_id: hold.id,
-      description: "Reserve released for payment #{hold.payment_id}",
-      correlation_id: hold.payment_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "reserve_hold",
-           source_id: hold.id,
-           entry_type: "reserve_released"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_reserve_draw_entry(%ReserveHold{} = hold) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: hold.mode,
-      currency: hold.currency,
-      entry_type: "reserve_drawn",
-      source_type: "reserve_hold",
-      source_id: hold.id,
-      description: "Reserve drawn for chargeback on payment #{hold.payment_id}",
-      correlation_id: hold.payment_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "reserve_hold",
-           source_id: hold.id,
-           entry_type: "reserve_drawn"
-         )}
 
       {:error, _} = err ->
         err
@@ -1281,133 +1141,5 @@ defmodule YagyeCore.Ledger do
          mode: mode
        }) do
     "#{type}:#{scope_id}:#{currency}:#{mode}"
-  end
-
-  defp insert_escrow_hold_entry(%Payment{} = payment, hold_id) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: payment.mode,
-      currency: payment.currency,
-      entry_type: "escrow_hold",
-      source_type: "escrow_hold",
-      source_id: hold_id,
-      description: "Escrow hold created for #{payment.public_id}",
-      correlation_id: payment.public_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "escrow_hold",
-           source_id: hold_id,
-           entry_type: "escrow_hold"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_escrow_release_entry(%Payment{} = payment, hold_id) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: payment.mode,
-      currency: payment.currency,
-      entry_type: "escrow_release",
-      source_type: "escrow_hold",
-      source_id: hold_id,
-      description: "Escrow released for #{payment.public_id}",
-      correlation_id: payment.public_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "escrow_hold",
-           source_id: hold_id,
-           entry_type: "escrow_release"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_escrow_refund_entry(%Payment{} = payment, hold_id) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: payment.mode,
-      currency: payment.currency,
-      entry_type: "escrow_refund",
-      source_type: "escrow_hold",
-      source_id: hold_id,
-      description: "Escrow refunded for #{payment.public_id}",
-      correlation_id: payment.public_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "escrow_hold",
-           source_id: hold_id,
-           entry_type: "escrow_refund"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
-  end
-
-  defp insert_split_distribution_entry(%Payment{} = payment, split_record_id) do
-    now = DateTime.utc_now()
-
-    Entry.changeset(%Entry{}, %{
-      mode: payment.mode,
-      currency: payment.currency,
-      entry_type: "split_distributed",
-      source_type: "split_record",
-      source_id: split_record_id,
-      description: "Split distributed for #{payment.public_id}",
-      correlation_id: payment.public_id,
-      effective_at: now,
-      recorded_at: now
-    })
-    |> Repo.insert(
-      on_conflict: :nothing,
-      conflict_target: [:source_type, :source_id, :entry_type]
-    )
-    |> case do
-      {:ok, _} ->
-        {:ok,
-         Repo.get_by!(Entry,
-           source_type: "split_record",
-           source_id: split_record_id,
-           entry_type: "split_distributed"
-         )}
-
-      {:error, _} = err ->
-        err
-    end
   end
 end

@@ -28,7 +28,8 @@ defmodule YagyeCoreWeb.Controllers.Settlement.SettlementController do
   end
 
   def show(conn, %{id: id}) do
-    with {:ok, settlement} <- Settlement.get_settlement(id) do
+    with {:ok, settlement} <- Settlement.get_settlement(id),
+         :ok <- ensure_owner(conn, settlement) do
       Response.ok(conn, SettlementJSON.data(settlement))
     end
   end
@@ -52,8 +53,19 @@ defmodule YagyeCoreWeb.Controllers.Settlement.SettlementController do
 
   def batch_show(conn, %{id: id}) do
     case Settlement.get_batch(id) do
-      nil -> {:error, :not_found}
-      batch -> Response.ok(conn, SettlementJSON.batch_data(batch))
+      nil ->
+        {:error, :not_found}
+
+      batch ->
+        if batch.merchant_id == conn.assigns.merchant_id do
+          Response.ok(conn, SettlementJSON.batch_data(batch))
+        else
+          {:error, :not_found}
+        end
     end
+  end
+
+  defp ensure_owner(conn, %{merchant_id: merchant_id}) do
+    if merchant_id == conn.assigns.merchant_id, do: :ok, else: {:error, :not_found}
   end
 end

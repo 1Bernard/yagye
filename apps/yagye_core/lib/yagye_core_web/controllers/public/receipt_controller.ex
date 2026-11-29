@@ -39,6 +39,8 @@ defmodule YagyeCoreWeb.Controllers.Public.ReceiptController do
     end
   end
 
-  defp ensure_succeeded(%{state: state}) when state in ~w[succeeded refunded], do: :ok
+  defp ensure_succeeded(%{state: state}) when state in ~w[succeeded refunded partially_refunded],
+    do: :ok
+
   defp ensure_succeeded(_), do: {:error, :not_succeeded}
 end

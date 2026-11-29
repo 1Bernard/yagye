@@ -3,9 +3,10 @@ defmodule YagyeCore.Settlement do
 
   import Ecto.Query
 
-  @succeeded "succeeded"
+  @sweepable_states ~w[succeeded partially_refunded escrow_released]
 
   alias Ecto.Multi
+  alias YagyeCore.Ledger
   alias YagyeCore.Merchants.Schemas.Merchant
   alias YagyeCore.Outbox
   alias YagyeCore.Payments.Schemas.Payment
@@ -192,6 +193,17 @@ defmodule YagyeCore.Settlement do
          :ok <- validate_approver(batch.merchant_id, rejector_code) do
       Multi.new()
       |> Multi.update(:batch, SettlementBatch.rejection_changeset(batch, rejector_code, reason))
+      |> Multi.run(:ledger, fn _repo, %{batch: b} ->
+        Ledger.post_batch_reversed(b)
+      end)
+      |> Multi.run(:unstamp, fn _repo, %{batch: b} ->
+        Repo.update_all(
+          from(p in Payment, where: p.settlement_batch_id == ^b.id),
+          set: [settlement_batch_id: nil]
+        )
+
+        {:ok, :unstamped}
+      end)
       |> Multi.insert(:outbox, fn %{batch: b} ->
         Outbox.build_changeset(b, "settlement.batch.dispatch_rejected", %{
           settlement_code: b.id,
@@ -263,7 +275,7 @@ defmodule YagyeCore.Settlement do
       # period_end is an exclusive upper bound; must be > period_start
       period_end: DateTime.add(newest.inserted_at, 1, :microsecond),
       payment_count: length(payments),
-      gross_amount: Enum.sum(Enum.map(payments, & &1.amount))
+      gross_amount: Enum.sum(Enum.map(payments, &(&1.amount - (&1.refunded_amount || 0))))
     }
 
     Repo.insert(SettlementBatch.changeset(%SettlementBatch{}, attrs))
@@ -309,7 +321,7 @@ defmodule YagyeCore.Settlement do
       from(pa in PaymentAttempt,
         join: p in Payment,
         on: p.id == pa.payment_id,
-        where: p.settlement_batch_id == ^batch.id and pa.state == @succeeded,
+        where: p.settlement_batch_id == ^batch.id and pa.state == "succeeded",
         select: {pa, p}
       )
       |> Repo.all()
@@ -481,7 +493,7 @@ defmodule YagyeCore.Settlement do
 
   defp sweep_eligible_payments(merchant_id, provider_id, currency, mode, cutoff_dt, min_payout) do
     payments = do_sweep(merchant_id, provider_id, currency, mode, cutoff_dt)
-    gross = Enum.sum(Enum.map(payments, & &1.amount))
+    gross = Enum.sum(Enum.map(payments, &(&1.amount - (&1.refunded_amount || 0))))
 
     cond do
       payments == [] -> {:error, :no_payments}
@@ -504,12 +516,13 @@ defmodule YagyeCore.Settlement do
         join: prov in Provider,
         on: prov.id == pa.provider_id,
         where: prov.kind == "native_rail",
-        where: pa.state == @succeeded,
+        where: pa.state == "succeeded",
         where: pa.provider_id == ^provider_id,
         where: p.merchant_id == ^merchant_id,
         where: p.currency == ^currency,
         where: p.mode == ^mode,
-        where: p.state == @succeeded,
+        where: p.state in ^@sweepable_states,
+        where: p.amount > coalesce(p.refunded_amount, 0),
         where: is_nil(p.settlement_batch_id),
         distinct: true,
         select: p

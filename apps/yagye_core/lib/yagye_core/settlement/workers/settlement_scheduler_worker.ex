@@ -71,7 +71,10 @@ defmodule YagyeCore.Settlement.Workers.SettlementSchedulerWorker do
           pa.state == "succeeded",
       join: prov in Provider,
       on: prov.id == type(pa.provider_id, :binary_id) and prov.active == true,
-      where: p.state == "succeeded" and is_nil(p.settlement_batch_id),
+      where:
+        p.state in ["succeeded", "partially_refunded", "escrow_released"] and
+          p.amount > coalesce(p.refunded_amount, 0) and
+          is_nil(p.settlement_batch_id),
       group_by: [p.merchant_id, pa.provider_id, p.currency, p.mode],
       select: %{
         merchant_id: p.merchant_id,

@@ -188,9 +188,19 @@ defmodule YagyeCore.Invoices do
 
   def void_invoice(public_id) do
     with {:ok, invoice} <- get_invoice(public_id) do
-      invoice
-      |> Invoice.state_changeset("void", %{voided_at: DateTime.utc_now()})
-      |> Repo.update()
+      Multi.new()
+      |> Multi.update(
+        :invoice,
+        Invoice.state_changeset(invoice, "void", %{voided_at: DateTime.utc_now()})
+      )
+      |> Multi.run(:deactivate_link, fn repo, %{invoice: inv} ->
+        deactivate_payment_link(repo, inv.payment_link_id)
+      end)
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{invoice: voided}} -> {:ok, voided}
+        {:error, _step, reason, _} -> {:error, reason}
+      end
     end
   end
 
@@ -201,6 +211,15 @@ defmodule YagyeCore.Invoices do
   end
 
   # ── Private ──────────────────────────────────────────────────────────────────
+
+  defp deactivate_payment_link(_repo, nil), do: {:ok, :deactivated}
+
+  defp deactivate_payment_link(repo, link_id) do
+    from(pl in YagyeCore.PaymentLinks.Schemas.PaymentLink, where: pl.id == ^link_id)
+    |> repo.update_all(set: [active: false])
+
+    {:ok, :deactivated}
+  end
 
   # Accept a pre-resolved customer_id (internal callers) or resolve from a reference string.
   defp resolve_customer_id(_merchant_id, %{customer_id: id}) when is_binary(id), do: {:ok, id}

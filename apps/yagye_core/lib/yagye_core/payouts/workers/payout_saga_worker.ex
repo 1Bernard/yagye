@@ -54,7 +54,7 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
   end
 
   defp advance(%Payout{state: "reserving"} = payout) do
-    case post_payout_committed(payout) do
+    case reserve_payout_funds(payout) do
       {:ok, _entry} ->
         now = DateTime.utc_now()
 
@@ -65,6 +65,10 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
           {:ok, submitted} -> advance(submitted)
           err -> err
         end
+
+      {:error, :insufficient_balance} ->
+        Payouts.mark_failed(payout, "insufficient_payable_balance")
+        :ok
 
       {:error, reason} ->
         Payouts.mark_failed(payout, "ledger_commit_failed:#{inspect(reason)}")
@@ -122,9 +126,29 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
     end
   end
 
-  # Debit merchant_payable, credit payout_transit — funds committed for transfer
-  defp post_payout_committed(payout) do
-    Ledger.post_payout_committed(payout)
+  # Debit merchant_payable, credit payout_transit — funds committed for transfer.
+  # Runs inside a transaction and re-verifies that merchant_payable did not cross
+  # below zero after acquiring the row lock in apply_balance.
+  defp reserve_payout_funds(payout) do
+    Repo.transaction(fn ->
+      case check_merchant_balance(payout) do
+        :ok -> commit_and_verify(payout)
+        {:error, :insufficient_balance} -> Repo.rollback(:insufficient_balance)
+      end
+    end)
+  end
+
+  defp commit_and_verify(payout) do
+    case Ledger.post_payout_committed(payout) do
+      {:ok, entry} ->
+        {:ok, post_balance} =
+          Ledger.merchant_payable_balance(payout.merchant_id, payout.currency, payout.mode)
+
+        if (post_balance || 0) < 0, do: Repo.rollback(:insufficient_balance), else: entry
+
+      {:error, reason} ->
+        Repo.rollback(reason)
+    end
   end
 
   # ── Disbursement routing ──────────────────────────────────────────────────────

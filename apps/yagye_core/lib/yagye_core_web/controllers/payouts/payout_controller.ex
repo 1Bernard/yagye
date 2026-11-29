@@ -64,7 +64,8 @@ defmodule YagyeCoreWeb.Controllers.Payouts.PayoutController do
   end
 
   def show(conn, %{id: id}) do
-    with {:ok, payout} <- Payouts.get_payout_by_public_id(id) do
+    with {:ok, payout} <- Payouts.get_payout_by_public_id(id),
+         :ok <- ensure_owner(conn, payout) do
       Response.ok(conn, PayoutJSON.data(payout))
     end
   end
@@ -94,9 +95,14 @@ defmodule YagyeCoreWeb.Controllers.Payouts.PayoutController do
   end
 
   def destinations_show(conn, %{id: id}) do
-    with {:ok, destination} <- Payouts.get_destination(id) do
+    with {:ok, destination} <- Payouts.get_destination(id),
+         :ok <- ensure_owner(conn, destination) do
       Response.ok(conn, PayoutJSON.destination_data(destination))
     end
+  end
+
+  defp ensure_owner(conn, %{merchant_id: merchant_id}) do
+    if merchant_id == conn.assigns.merchant_id, do: :ok, else: {:error, :not_found}
   end
 
   # OpenApiSpex casts body_params to a struct only when the spec defines a named schema.

@@ -132,21 +132,27 @@ defmodule YagyeCore.Splits do
   end
 
   defp insert_leg_record(payment, leg, acc) do
-    amount = compute_leg_amount(leg, payment.amount)
+    case Repo.get_by(SplitRecord, payment_id: payment.id, split_rule_leg_id: leg.id) do
+      %SplitRecord{} = existing ->
+        {:cont, [existing | acc]}
 
-    case Repo.insert(
-           SplitRecord.changeset(%SplitRecord{}, %{
-             payment_id: payment.id,
-             split_rule_id: leg.split_rule_id,
-             split_rule_leg_id: leg.id,
-             merchant_id: leg.merchant_id,
-             amount: amount,
-             currency: payment.currency,
-             mode: payment.mode
-           })
-         ) do
-      {:ok, record} -> {:cont, [record | acc]}
-      {:error, reason} -> {:halt, {:error, reason}}
+      nil ->
+        amount = compute_leg_amount(leg, payment.amount)
+
+        case Repo.insert(
+               SplitRecord.changeset(%SplitRecord{}, %{
+                 payment_id: payment.id,
+                 split_rule_id: leg.split_rule_id,
+                 split_rule_leg_id: leg.id,
+                 merchant_id: leg.merchant_id,
+                 amount: amount,
+                 currency: payment.currency,
+                 mode: payment.mode
+               })
+             ) do
+          {:ok, record} -> {:cont, [record | acc]}
+          {:error, reason} -> {:halt, {:error, reason}}
+        end
     end
   end
 

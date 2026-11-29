@@ -56,6 +56,7 @@ defmodule YagyeCore.Payments do
     with {:ok, customer_id} <- resolve_customer(merchant_id, customer_ref, customer_attrs),
          :ok <- check_velocity(merchant_id, customer_id, attrs),
          {:ok, merchant} <- resolve_merchant(merchant_id),
+         :ok <- ensure_merchant_active(merchant),
          risk_attrs <- score_risk_inline(attrs, merchant),
          :ok <- enforce_risk_block(risk_attrs),
          {:ok, {payment, event}} <-
@@ -380,34 +381,51 @@ defmodule YagyeCore.Payments do
         latency_ms: attempt.latency_ms
       })
 
-    Multi.new()
-    |> Multi.update(:attempt, attempt_cs)
-    |> Multi.update(:payment, Payment.transition_changeset(payment, "requires_action"))
-    |> maybe_store_virtual_account(payment, pending_data)
-    |> maybe_insert_momo_details(payment, charge_ref)
-    |> Multi.run(:event, fn _repo, %{payment: p} ->
-      insert_event(p, "payment.requires_action", "processing", "requires_action")
-    end)
-    |> Multi.insert(:outbox, fn %{payment: p} ->
-      Outbox.build_changeset(
-        p,
-        "payment.requires_action",
-        %{
-          public_id: p.public_id,
-          state: p.state,
-          merchant_code: merchant_code(p.merchant_id),
-          method: p.method,
-          amount: p.amount,
-          currency: p.currency
-        },
-        correlation_id: p.public_id
-      )
-    end)
-    |> add_pending_auth_jobs(payment)
-    |> Repo.transaction()
-    |> case do
-      {:ok, %{payment: payment}} -> {:ok, payment}
-      {:error, _step, reason, _changes} -> {:error, reason}
+    case get_payment_by_id(payment.id) do
+      {:ok, %Payment{state: s} = latest}
+      when s in ~w[succeeded refunded partially_refunded escrow_held escrow_released] ->
+        Repo.update(attempt_cs)
+        {:ok, latest}
+
+      {:ok, latest_payment} ->
+        payment_for_auth = %{
+          payment
+          | state: latest_payment.state,
+            version: latest_payment.version
+        }
+
+        Multi.new()
+        |> Multi.update(:attempt, attempt_cs)
+        |> Multi.update(
+          :payment,
+          Payment.transition_changeset(payment_for_auth, "requires_action")
+        )
+        |> maybe_store_virtual_account(payment_for_auth, pending_data)
+        |> maybe_insert_momo_details(payment_for_auth, charge_ref)
+        |> Multi.run(:event, fn _repo, %{payment: p} ->
+          insert_event(p, "payment.requires_action", "processing", "requires_action")
+        end)
+        |> Multi.insert(:outbox, fn %{payment: p} ->
+          Outbox.build_changeset(
+            p,
+            "payment.requires_action",
+            %{
+              public_id: p.public_id,
+              state: p.state,
+              merchant_code: merchant_code(p.merchant_id),
+              method: p.method,
+              amount: p.amount,
+              currency: p.currency
+            },
+            correlation_id: p.public_id
+          )
+        end)
+        |> add_pending_auth_jobs(payment_for_auth)
+        |> Repo.transaction()
+        |> case do
+          {:ok, %{payment: payment}} -> {:ok, payment}
+          {:error, _step, reason, _changes} -> {:error, reason}
+        end
     end
   end
 
@@ -519,10 +537,35 @@ defmodule YagyeCore.Payments do
     |> maybe_update_momo_financial_id(payment, result)
     |> Repo.transaction()
     |> case do
-      {:ok, %{succeeded: payment}} -> {:ok, payment}
-      {:error, _step, reason, _changes} -> {:error, reason}
+      {:ok, %{succeeded: payment}} ->
+        maybe_complete_checkout_session(payment)
+        {:ok, payment}
+
+      {:error, _step, reason, _changes} ->
+        {:error, reason}
     end
   end
+
+  defp maybe_complete_checkout_session(%Payment{id: payment_id, metadata: meta})
+       when is_map(meta) do
+    case Map.get(meta, "checkout_session_id") || Map.get(meta, :checkout_session_id) do
+      session_pub_id when is_binary(session_pub_id) and session_pub_id != "" ->
+        case YagyeCore.CheckoutSessions.get_session_by_public_id(session_pub_id) do
+          {:ok, %{state: state} = session} when state in ~w[open processing] ->
+            YagyeCore.CheckoutSessions.complete_session(session, payment_id)
+
+          _ ->
+            :ok
+        end
+
+      _ ->
+        :ok
+    end
+  rescue
+    _ -> :ok
+  end
+
+  defp maybe_complete_checkout_session(_), do: :ok
 
   defp build_succeeded_outbox_payload(p, result, attempt, fr, c) do
     provider =
@@ -677,7 +720,8 @@ defmodule YagyeCore.Payments do
   end
 
   def get_attempt_by_provider_ref(provider_reference) do
-    case Repo.get_by(PaymentAttempt, provider_reference: provider_reference) do
+    case Repo.get_by(PaymentAttempt, provider_reference: provider_reference) ||
+           Repo.get_by(PaymentAttempt, idempotency_token: provider_reference) do
       nil -> {:error, :not_found}
       attempt -> {:ok, attempt}
     end
@@ -886,6 +930,11 @@ defmodule YagyeCore.Payments do
       merchant -> {:ok, merchant}
     end
   end
+
+  defp ensure_merchant_active(%Merchant{activity_state: "suspended"}),
+    do: {:error, :merchant_suspended}
+
+  defp ensure_merchant_active(%Merchant{}), do: :ok
 
   defp merchant_code(merchant_id) do
     case Repo.get(Merchant, merchant_id) do

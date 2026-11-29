@@ -9,6 +9,8 @@ defmodule YagyeCoreWeb.Controllers.Internal.EscrowController do
   alias YagyeCore.Repo
   alias YagyeCoreWeb.Response
 
+  import Ecto.Query
+
   def show(conn, %{"public_id" => public_id}) do
     with {:ok, hold} <- Escrow.get_hold(public_id) do
       Response.ok(conn, hold_data(hold))
@@ -22,11 +24,11 @@ defmodule YagyeCoreWeb.Controllers.Internal.EscrowController do
     Response.ok(conn, Enum.map(holds, &hold_data/1))
   end
 
-  def confirm_release(conn, %{"public_id" => public_id, "attempt_id" => attempt_id}) do
-    attempt = Repo.get!(PaymentAttempt, attempt_id)
-
-    with {:ok, hold} <- Escrow.confirm_release(public_id, attempt) do
-      Response.ok(conn, hold_data(hold))
+  def confirm_release(conn, %{"public_id" => public_id} = params) do
+    with {:ok, hold} <- Escrow.get_hold(public_id),
+         {:ok, attempt} <- resolve_attempt(hold.payment_id, Map.get(params, "attempt_id")),
+         {:ok, released} <- Escrow.confirm_release(hold.public_id, attempt) do
+      Response.ok(conn, hold_data(released))
     end
   end
 
@@ -34,8 +36,9 @@ defmodule YagyeCoreWeb.Controllers.Internal.EscrowController do
     actor = Map.get(params, "actor", "buyer")
     note = Map.get(params, "note")
 
-    with {:ok, hold} <- Escrow.open_dispute(public_id, actor, note) do
-      Response.ok(conn, hold_data(hold))
+    with {:ok, hold} <- Escrow.get_hold(public_id),
+         {:ok, disputed} <- Escrow.open_dispute(hold.public_id, actor, note) do
+      Response.ok(conn, hold_data(disputed))
     end
   end
 
@@ -43,11 +46,30 @@ defmodule YagyeCoreWeb.Controllers.Internal.EscrowController do
     outcome = Map.get(params, "outcome")
     actor = Map.get(params, "actor", "ops")
     note = Map.get(params, "note")
-    attempt_id = Map.get(params, "attempt_id")
-    attempt = Repo.get!(PaymentAttempt, attempt_id)
 
-    with {:ok, hold} <- Escrow.resolve_dispute(public_id, outcome, actor, note, attempt) do
-      Response.ok(conn, hold_data(hold))
+    with {:ok, hold} <- Escrow.get_hold(public_id),
+         {:ok, attempt} <- resolve_attempt(hold.payment_id, Map.get(params, "attempt_id")),
+         {:ok, resolved} <- Escrow.resolve_dispute(hold.public_id, outcome, actor, note, attempt) do
+      Response.ok(conn, hold_data(resolved))
+    end
+  end
+
+  defp resolve_attempt(_payment_id, attempt_id) when is_binary(attempt_id) and attempt_id != "" do
+    case Repo.get(PaymentAttempt, attempt_id) do
+      nil -> {:error, :not_found}
+      attempt -> {:ok, attempt}
+    end
+  end
+
+  defp resolve_attempt(payment_id, _) do
+    case Repo.one(
+           from(a in PaymentAttempt,
+             where: a.payment_id == ^payment_id and a.state == "succeeded",
+             limit: 1
+           )
+         ) do
+      nil -> {:error, :not_found}
+      attempt -> {:ok, attempt}
     end
   end
 

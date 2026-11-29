@@ -119,6 +119,42 @@ defmodule YagyeCore.LedgerTest do
       {:ok, entry_b} = Ledger.post_batch_approved(batch)
 
       assert entry_a.id == entry_b.id
+
+      postings =
+        Repo.all(from p in YagyeCore.Ledger.Schemas.Posting, where: p.entry_id == ^entry_a.id)
+
+      assert length(postings) == 2
+
+      code = "settlement_approved:#{batch.merchant_id}:#{batch.currency}:#{batch.mode}"
+      {:ok, account} = Ledger.get_account(code)
+      {:ok, balance} = Ledger.get_balance(account.id)
+      assert balance == -batch.gross_amount
+    end
+
+    test "post_batch_reversed/1 reverses batch_approved and returns settlement_approved to zero",
+         %{merchant: merchant} do
+      batch = batch_fixture(merchant, %{gross_amount: 40_000})
+      {:ok, approved_entry} = Ledger.post_batch_approved(batch)
+      {:ok, reversed_entry} = Ledger.post_batch_reversed(batch)
+
+      assert reversed_entry.entry_type == "batch_reversed"
+      assert reversed_entry.reverses_entry_id == approved_entry.id
+
+      code = "settlement_approved:#{batch.merchant_id}:#{batch.currency}:#{batch.mode}"
+      {:ok, account} = Ledger.get_account(code)
+      {:ok, balance} = Ledger.get_balance(account.id)
+      assert balance == 0
+    end
+
+    test "verify_integrity/1 reports clean state after balanced double-entry postings",
+         %{merchant: merchant} do
+      payment = Fixtures.succeeded_payment_fixture(merchant, %{amount: 20_000})
+      report = Ledger.verify_integrity()
+
+      assert report.unbalanced_entries == []
+      assert report.balance_drifts == []
+      assert report.negative_violations == []
+      assert payment.state == "succeeded"
     end
 
     test "two different batches produce independent entries", %{merchant: merchant} do

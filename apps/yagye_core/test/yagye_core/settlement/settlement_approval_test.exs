@@ -129,12 +129,26 @@ defmodule YagyeCore.Settlement.SettlementApprovalTest do
   # ── reject_batch_dispatch ─────────────────────────────────────────────────────
 
   describe "reject_batch_dispatch/3" do
-    test "succeeds and transitions batch to dispatch_rejected", %{
-      merchant: merchant,
-      provider: provider
-    } do
+    test "succeeds and transitions batch to dispatch_rejected, reversing ledger and unstamping payments",
+         %{
+           merchant: merchant,
+           provider: provider
+         } do
       insert_controls(merchant)
-      batch = insert_batch(merchant, provider, %{state: "awaiting_approval"})
+
+      batch =
+        insert_batch(merchant, provider, %{state: "awaiting_approval", gross_amount: 500_000})
+
+      {:ok, _} = YagyeCore.Ledger.post_batch_approved(batch)
+
+      payment =
+        Fixtures.payment_fixture(merchant, %{
+          currency: "GHS",
+          mode: "simulation",
+          amount: 500_000
+        })
+
+      Ecto.Changeset.change(payment, settlement_batch_id: batch.id) |> Repo.update!()
 
       assert {:ok, updated} =
                Settlement.reject_batch_dispatch(batch.id, "USR-APPROVER1", "Amount too high")
@@ -142,6 +156,12 @@ defmodule YagyeCore.Settlement.SettlementApprovalTest do
       assert updated.state == "dispatch_rejected"
       assert updated.dispatch_rejected_by == "USR-APPROVER1"
       assert updated.dispatch_rejection_reason == "Amount too high"
+
+      # Verify settlement_approved returned to 0 and payment was unstamped
+      code = "settlement_approved:#{merchant.id}:GHS:simulation"
+      {:ok, account} = YagyeCore.Ledger.get_account(code)
+      assert {:ok, 0} = YagyeCore.Ledger.get_balance(account.id)
+      assert Repo.reload!(payment).settlement_batch_id == nil
     end
 
     test "fails with not_awaiting_approval for wrong state", %{

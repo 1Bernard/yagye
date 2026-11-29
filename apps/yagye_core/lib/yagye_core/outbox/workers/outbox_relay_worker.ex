@@ -31,13 +31,18 @@ defmodule YagyeCore.Outbox.Workers.OutboxRelayWorker do
   alias YagyeCore.Repo
 
   @batch_size 50
+  @max_publish_attempts 5
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    messages = fetch_batch()
-    Enum.each(messages, &dispatch/1)
+    {:ok, count} =
+      Repo.transaction(fn ->
+        messages = fetch_batch()
+        Enum.each(messages, &dispatch/1)
+        length(messages)
+      end)
 
-    if length(messages) == @batch_size do
+    if count == @batch_size do
       # Full batch — more rows likely waiting, schedule immediately
       __MODULE__.new(%{}) |> Oban.insert()
     end
@@ -49,7 +54,7 @@ defmodule YagyeCore.Outbox.Workers.OutboxRelayWorker do
 
   defp fetch_batch do
     from(m in OutboxMessage,
-      where: is_nil(m.published_at),
+      where: is_nil(m.published_at) and m.publish_attempts < ^@max_publish_attempts,
       order_by: [asc: m.id],
       limit: @batch_size,
       lock: "FOR UPDATE SKIP LOCKED"
@@ -110,7 +115,7 @@ defmodule YagyeCore.Outbox.Workers.OutboxRelayWorker do
       PaymentSummaryProjection
     )
     |> maybe_add(
-      event_type in ~w[payment.succeeded payment.failed payment.refunded],
+      event_type in ~w[payment.succeeded payment.failed payment.refunded payment.partially_refunded],
       MerchantBalanceProjection
     )
     |> maybe_add(event_type == "settlement.batch.settled", ReconciliationTriggerWorker)
@@ -124,9 +129,9 @@ defmodule YagyeCore.Outbox.Workers.OutboxRelayWorker do
   # Internal Core event types eligible for merchant webhook fan-out.
   # WebhookDispatchWorker translates these to merchant-facing names before delivery.
   @webhook_eligible ~w[
-    payment.succeeded payment.failed payment.refunded payment.disputed
+    payment.succeeded payment.failed payment.refunded payment.partially_refunded payment.disputed
     dispute.opened dispute.evidence_submitted dispute.resolved
-    payout.created payout.paid payout.failed
+    payout.created payout.paid payout.failed payout.returned
     merchant.kyb.approved merchant.kyb.rejected
   ]
 

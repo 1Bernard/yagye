@@ -577,22 +577,37 @@ defmodule YagyeCore.CheckoutSessions do
   end
 
   defp normalize_attrs(link, attrs) do
-    amount = link.amount
+    amount = resolve_effective_link_amount(link)
+    tax = Map.get(attrs, :tax_amount, 0)
+    shipping = Map.get(attrs, :shipping_amount, 0)
     discount = (link.discount_amount || 0) + Map.get(attrs, :discount_amount, 0)
     subtotal = amount || Map.get(attrs, :subtotal_amount, 0)
-    total = max((amount || Map.get(attrs, :total_amount, 0)) - discount, 0)
+    base_total = (amount || Map.get(attrs, :total_amount, subtotal)) + tax + shipping
+    total = max(base_total - discount, 0)
 
     %{
       subtotal_amount: subtotal,
       total_amount: total,
-      tax_amount: Map.get(attrs, :tax_amount, 0),
-      shipping_amount: Map.get(attrs, :shipping_amount, 0),
+      tax_amount: tax,
+      shipping_amount: shipping,
       discount_amount: discount,
       merchant_reference: Map.get(attrs, :merchant_reference) || generate_reference(),
       success_url: Map.get(attrs, :success_url) || checkout_base_url(),
       cancel_url: Map.get(attrs, :cancel_url) || checkout_base_url()
     }
   end
+
+  defp resolve_effective_link_amount(%PaymentLink{kind: "invoice", id: link_id, amount: fallback}) do
+    case Repo.get_by(YagyeCore.Invoices.Schemas.Invoice, payment_link_id: link_id) do
+      %YagyeCore.Invoices.Schemas.Invoice{amount_due: due} when is_integer(due) and due > 0 ->
+        due
+
+      _ ->
+        fallback
+    end
+  end
+
+  defp resolve_effective_link_amount(%PaymentLink{amount: amount}), do: amount
 
   defp resolve_expires_at(%PaymentLink{expires_at: exp}, attrs) when not is_nil(exp) do
     now = DateTime.utc_now()

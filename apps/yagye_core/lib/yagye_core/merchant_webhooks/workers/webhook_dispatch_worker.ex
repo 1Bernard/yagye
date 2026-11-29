@@ -19,11 +19,13 @@ defmodule YagyeCore.MerchantWebhooks.Workers.WebhookDispatchWorker do
   @event_type_map %{
     "payment.succeeded" => "payment.paid",
     "payment.refunded" => "payment.refunded",
+    "payment.partially_refunded" => "payment.partially_refunded",
     "payment.failed" => "payment.failed",
     "payment.disputed" => "payment.disputed",
     "dispute.opened" => "dispute.opened",
     "dispute.evidence_submitted" => "dispute.evidence_submitted",
     "dispute.resolved" => "dispute.resolved",
+    "payout.returned" => "payout.returned",
     "merchant.kyb.approved" => "merchant.kyb.approved",
     "merchant.kyb.rejected" => "merchant.kyb.rejected"
   }

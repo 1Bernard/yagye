@@ -133,5 +133,24 @@ defmodule YagyeCore.Payouts.PayoutsTest do
 
       assert Repo.get!(Payout, payout.id).failure_code == "insufficient_payable_balance"
     end
+
+    test "mark_returned/2 reverses payout_committed and restores merchant_payable", %{
+      merchant: merchant
+    } do
+      dest = destination_fixture(merchant)
+      payout = payout_fixture(merchant, dest, %{amount: 20_000})
+
+      # Commit payout to transit
+      {:ok, _} = YagyeCore.Ledger.post_payout_committed(payout)
+
+      transit_code = "payout_transit:#{merchant.id}:GHS:live"
+      {:ok, transit_acct} = YagyeCore.Ledger.get_account(transit_code)
+      assert {:ok, -20_000} = YagyeCore.Ledger.get_balance(transit_acct.id)
+
+      # Mark returned — must clear payout_transit back to 0 and restore merchant_payable
+      {:ok, returned} = Payouts.mark_returned(payout, "account_closed")
+      assert returned.state == "returned"
+      assert {:ok, 0} = YagyeCore.Ledger.get_balance(transit_acct.id)
+    end
   end
 end

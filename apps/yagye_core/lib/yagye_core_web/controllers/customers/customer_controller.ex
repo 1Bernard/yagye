@@ -29,7 +29,8 @@ defmodule YagyeCoreWeb.Controllers.Customers.CustomerController do
   end
 
   def show(conn, %{id: id}) do
-    with {:ok, customer} <- Customers.get_customer(id) do
+    with {:ok, customer} <- Customers.get_customer(id),
+         :ok <- ensure_owner(conn, customer) do
       Response.ok(conn, CustomerJSON.data(customer))
     end
   end
@@ -52,8 +53,13 @@ defmodule YagyeCoreWeb.Controllers.Customers.CustomerController do
   end
 
   def verifications_show(conn, %{id: id}) do
-    with {:ok, verification} <- Customers.get_account_verification(id) do
+    with {:ok, verification} <- Customers.get_account_verification(id),
+         :ok <- ensure_owner(conn, verification) do
       Response.ok(conn, CustomerJSON.verification_data(verification))
     end
+  end
+
+  defp ensure_owner(conn, %{merchant_id: merchant_id}) do
+    if merchant_id == conn.assigns.merchant_id, do: :ok, else: {:error, :not_found}
   end
 end

@@ -17,7 +17,8 @@ defmodule YagyeCore.Payouts do
   def create_payout(merchant_id, attrs) do
     destination_ref = attrs["destination_id"] || attrs[:destination_id]
 
-    with {:ok, attrs} <- maybe_resolve_destination(attrs, destination_ref, merchant_id) do
+    with :ok <- ensure_merchant_active(merchant_id),
+         {:ok, attrs} <- maybe_resolve_destination(attrs, destination_ref, merchant_id) do
       Multi.new()
       |> Multi.insert(:payout, Payout.create_changeset(%Payout{}, attrs))
       |> Multi.run(:job, fn _repo, %{payout: payout} ->
@@ -77,6 +78,13 @@ defmodule YagyeCore.Payouts do
     end
   end
 
+  defp ensure_merchant_active(merchant_id) do
+    case Repo.get(Merchant, merchant_id) do
+      %Merchant{activity_state: "suspended"} -> {:error, :merchant_suspended}
+      _ -> :ok
+    end
+  end
+
   @doc """
   Returns paid payouts that have no corresponding `payout_completed` ledger entry.
   Used by ops to surface accounting gaps — e.g. when `post_payout_completed` failed
@@ -131,37 +139,70 @@ defmodule YagyeCore.Payouts do
   end
 
   def mark_paid(payout, provider_reference) do
-    with {:ok, updated} <-
-           transition(payout, "paid", %{
-             provider_reference: provider_reference,
-             completed_at: DateTime.utc_now()
-           }) do
+    Multi.new()
+    |> Multi.update(
+      :payout,
+      Payout.transition_changeset(payout, "paid", %{
+        provider_reference: provider_reference,
+        completed_at: DateTime.utc_now()
+      })
+    )
+    |> Multi.run(:ledger, fn _repo, %{payout: updated} ->
       Ledger.post_payout_completed(updated)
-      emit_payout_event(updated, "payout.paid")
-      {:ok, updated}
+    end)
+    |> Multi.insert(:outbox, fn %{payout: updated} ->
+      build_payout_outbox(updated, "payout.paid")
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{payout: updated}} -> {:ok, updated}
+      {:error, _step, reason, _changes} -> {:error, reason}
     end
   end
 
   def mark_returned(payout, failure_code) do
-    with {:ok, updated} <-
-           transition(payout, "returned", %{
-             failure_code: failure_code,
-             returned_at: DateTime.utc_now()
-           }) do
-      emit_payout_event(updated, "payout.returned")
-      {:ok, updated}
+    Multi.new()
+    |> Multi.update(
+      :payout,
+      Payout.transition_changeset(payout, "returned", %{
+        failure_code: failure_code,
+        returned_at: DateTime.utc_now()
+      })
+    )
+    |> Multi.run(:ledger, fn _repo, %{payout: updated} ->
+      Ledger.post_payout_reversed(updated)
+    end)
+    |> Multi.insert(:outbox, fn %{payout: updated} ->
+      build_payout_outbox(updated, "payout.returned")
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{payout: updated}} -> {:ok, updated}
+      {:error, _step, reason, _changes} -> {:error, reason}
     end
   end
 
   def mark_failed(payout, failure_code) do
-    with {:ok, updated} <- transition(payout, "failed", %{failure_code: failure_code}) do
-      emit_payout_event(updated, "payout.failed")
-      {:ok, updated}
+    Multi.new()
+    |> Multi.update(
+      :payout,
+      Payout.transition_changeset(payout, "failed", %{failure_code: failure_code})
+    )
+    |> Multi.run(:ledger, fn _repo, %{payout: updated} ->
+      Ledger.post_payout_reversed(updated)
+    end)
+    |> Multi.insert(:outbox, fn %{payout: updated} ->
+      build_payout_outbox(updated, "payout.failed")
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{payout: updated}} -> {:ok, updated}
+      {:error, _step, reason, _changes} -> {:error, reason}
     end
   end
 
-  defp emit_payout_event(payout, event_type) do
-    Outbox.emit(
+  defp build_payout_outbox(payout, event_type) do
+    Outbox.build_changeset(
       payout,
       event_type,
       %{

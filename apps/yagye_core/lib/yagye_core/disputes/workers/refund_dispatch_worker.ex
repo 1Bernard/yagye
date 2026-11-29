@@ -52,7 +52,9 @@ defmodule YagyeCore.Disputes.Workers.RefundDispatchWorker do
   defp dispatch_refund(adapter, pay_attempt, refund, credential, attempt, max_attempts) do
     case adapter.refund(pay_attempt, refund.amount, credential) do
       {:ok, result} ->
-        provider_ref = result[:provider_ref] || result[:transaction_id]
+        provider_ref =
+          result[:provider_reference] || result[:provider_ref] || result[:transaction_id]
+
         Disputes.settle_refund(refund, provider_ref, result)
 
       {:error, %{error_class: :definite_failure} = err} ->

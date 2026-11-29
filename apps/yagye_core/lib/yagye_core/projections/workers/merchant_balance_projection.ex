@@ -51,7 +51,8 @@ defmodule YagyeCore.Projections.Workers.MerchantBalanceProjection do
     end)
   end
 
-  defp apply_event(%EventEnvelope{event_type: "payment.refunded"} = env) do
+  defp apply_event(%EventEnvelope{event_type: event_type} = env)
+       when event_type in ~w[payment.refunded payment.partially_refunded] do
     amount = env.payload["refund_amount"] || 0
     currency = env.payload["currency"]
 
