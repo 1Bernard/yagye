@@ -27,16 +27,23 @@ module Payments
       # Translate portal binary mode → Core 3-value enum stored in portal_settlements.mode.
       # Ops (Current.mode = nil) may pass an explicit mode filter; merchant users always see own mode.
       mode_filter = if Current.mode
-                      Current.mode == "live" ? %w[live] : %w[simulation sandbox]
+                      Current.mode == "live" ? %w[live] : %w[test simulation sandbox]
                     elsif filters[:mode] == "live"
                       %w[live]
                     elsif filters[:mode] == "simulation"
-                      %w[simulation sandbox]
+                      %w[test simulation sandbox]
                     end
       scoped = scoped.where(portal_settlements: { mode: mode_filter }) if mode_filter
       scoped = scoped.where(portal_settlements: { state: filters[:state] }) if filters[:state].present?
       scoped = scoped.where("portal_settlements.value_date >= ?", filters[:from]) if filters[:from].present?
       scoped = scoped.where("portal_settlements.value_date <= ?", filters[:to])   if filters[:to].present?
+      if filters[:q].present?
+        pattern = "%#{ActiveRecord::Base.sanitize_sql_like(filters[:q].to_s.strip)}%"
+        scoped = scoped.where(
+          "portal_settlements.settlement_code ILIKE :q OR portal_settlements.merchant_code ILIKE :q OR portal_settlements.provider_code ILIKE :q",
+          q: pattern
+        )
+      end
       scoped.order("portal_settlements.last_applied_at DESC")
     end
   end

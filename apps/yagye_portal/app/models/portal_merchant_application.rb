@@ -3,9 +3,9 @@ class PortalMerchantApplication < ApplicationRecord
 
   STATUSES = %w[submitted under_review approved rejected suspended].freeze
 
-  scope :pending_review, -> { where(status: %w[submitted under_review]) }
-  scope :by_status, ->(s) { where(status: s) }
-  scope :recent, -> { order(last_applied_at: :desc) }
+  scope :pending_review, -> { where(portal_merchant_applications: { status: %w[submitted under_review] }) }
+  scope :by_status, ->(s) { where(portal_merchant_applications: { status: s }) }
+  scope :recent, -> { order("portal_merchant_applications.last_applied_at DESC") }
 
   def approved?
     status == "approved"

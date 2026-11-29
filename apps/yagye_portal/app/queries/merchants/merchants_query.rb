@@ -18,7 +18,11 @@ module Merchants
                when "simulation" then scoped.where("portal_merchants.live_mode_enabled IS NULL OR portal_merchants.live_mode_enabled = FALSE")
                else scoped
                end
-      scoped = scoped.by_status(filters[:status]) if filters[:status].present?
+      if filters[:status] == "pending_kyb"
+        scoped = scoped.where(portal_merchant_applications: { status: %w[submitted under_review] })
+      elsif filters[:status].present?
+        scoped = scoped.by_status(filters[:status])
+      end
       scoped = scoped.where("portal_merchant_applications.country", filters[:country]) if filters[:country].present?
       if filters[:q].present?
         q      = "%#{ActiveRecord::Base.sanitize_sql_like(filters[:q])}%"

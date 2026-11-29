@@ -32,7 +32,7 @@ module Payments
             status_filter:      params[:status],
             method_filter:      params[:method],
             provider_filter:    params[:provider],
-            mode_filter:        @is_ops ? (params[:mode].presence_in(%w[live test]) || "live") : nil,
+            mode_filter:        @is_ops ? normalize_ops_mode(params[:mode]) : nil,
             from:               params[:from],
             to:                 params[:to],
             query:               params[:q],
@@ -235,11 +235,19 @@ module Payments
 
     def mode_scoped_base
       if @is_ops
-        portal_mode = params[:mode].presence_in(%w[live test]) || "live"
-        policy_scope(Payment).for_portal_mode(portal_mode)
+        case normalize_ops_mode(params[:mode])
+        when "live"       then policy_scope(Payment).where(mode: "live")
+        when "simulation" then policy_scope(Payment).where(mode: Payment::TEST_MODES)
+        else                   policy_scope(Payment)
+        end
       else
         policy_scope(Payment).for_portal_mode(Current.mode || "live")
       end
+    end
+
+    def normalize_ops_mode(raw)
+      return "simulation" if raw == "test"
+      raw.presence_in(%w[live simulation all]) || "live"
     end
 
     def payment_stats(scope)

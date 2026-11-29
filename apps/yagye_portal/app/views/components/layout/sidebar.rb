@@ -32,7 +32,7 @@ module Layout
         items: [
           { key: :payouts,            icon: :paper_plane, label: "Payouts",            path: :payouts_path },
           { key: :settlement_batches, icon: :layers,      label: "Settlement Batches", path: :settlement_batches_path },
-          { key: :reserves,           icon: :lock,        label: "Reserves",           path: :reserves_path, live_only: true },
+          { key: :reserves,           icon: :lock,        label: "Reserves",           path: :reserves_path, kyb_required: true },
           { key: :analytics,          icon: :trending_up, label: "Analytics",          path: :analytics_fee_statement_path }
         ]
       },

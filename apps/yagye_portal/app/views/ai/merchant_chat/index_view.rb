@@ -14,6 +14,19 @@ module Ai
         { icon: :swap,          label: "Payment method split",      desc: "MoMo vs card vs bank transfer breakdown"  }
       ].freeze
 
+      ONBOARDING_SUGGESTIONS = [
+        { icon: :shield,        label: "What's my KYB status?",      desc: "See which steps are done and what's next" },
+        { icon: :check_circle,  label: "What do I need to submit?",  desc: "Documents and info required for approval"  },
+        { icon: :layers,        label: "What unlocks after KYB?",    desc: "PSP Providers, routing, live payments"     },
+        { icon: :hash,          label: "How do I test a payment?",   desc: "Using the simulator before going live"     },
+        { icon: :clock,         label: "How long does review take?", desc: "Typical KYB review timeline"              },
+        { icon: :arrow_right,   label: "How do I go live?",          desc: "Steps from approval to first real payment" }
+      ].freeze
+
+      def initialize(kyb_approved: true)
+        @kyb_approved = kyb_approved
+      end
+
       def view_template
         render Layout::Shell.new(
           active_nav:      :ai_chat,
@@ -166,6 +179,15 @@ module Ai
       end
 
       def welcome_section
+        pre_kyb     = !@kyb_approved
+        headline    = pre_kyb ? "How can I help today?" : "What would you like to explore?"
+        subheadline = if pre_kyb
+          "Complete your KYB application to start accepting live payments."
+        else
+          "Ask about your payment volume, channel performance, payout balances, or attach a CSV to reconcile."
+        end
+        suggestions = pre_kyb ? ONBOARDING_SUGGESTIONS : SUGGESTIONS
+
         div(class: "flex flex-col items-center justify-center min-h-full px-6 pb-16 pt-8",
             data: { ai_page_target: "welcome" }) do
           div(class: "max-w-[660px] w-full") do
@@ -182,10 +204,10 @@ module Ai
               end
               h1(style: "font-family:'Plus Jakarta Sans',sans-serif;font-size:26px;font-weight:700;" \
                         "color:#{INK};letter-spacing:-0.03em;line-height:1.15;margin-bottom:8px") do
-                plain "What would you like to explore?"
+                plain headline
               end
               p(style: "font-size:13.5px;color:#{MUTED_TEXT};max-width:420px;line-height:1.5") do
-                plain "Ask about your payment volume, channel performance, payout balances, or attach a CSV to reconcile."
+                plain subheadline
               end
             end
 
@@ -196,7 +218,7 @@ module Ai
             end
 
             div(class: "grid grid-cols-1 md:grid-cols-2 gap-2.5 w-full text-left") do
-              SUGGESTIONS.each do |s|
+              suggestions.each do |s|
                 button(type: "button",
                        class: "ai-suggestion-chip group flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl transition-all text-left cursor-pointer",
                        style: "border:1px solid #{BORDER};background:#{CARD_BG};color:#{INK}",
@@ -257,7 +279,7 @@ module Ai
                          "box-shadow:0 4px 16px rgba(0,0,0,0.04);padding:12px 14px 10px") do
                 textarea(name: "message",
                          rows: 1,
-                         placeholder: "Ask Yagye AI about your payments, settlements, or balances…",
+                         placeholder: (!@kyb_approved ? "Ask Yagye AI about KYB, testing payments, or going live…" : "Ask Yagye AI about your payments, settlements, or balances…"),
                          class: "w-full resize-none border-0 bg-transparent text-[14px] " \
                                 "leading-relaxed placeholder-gray-400 outline-none max-h-[140px]",
                          style: "color:#{INK}",

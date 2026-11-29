@@ -11,9 +11,9 @@ module Payments
     MIN_SAMPLE     = 5
 
     PROVIDERS = [
-      { key: "mtn_momo",     name: "MTN MoMo",        color: "#FFCC00" },
-      { key: "telecel_cash", name: "Telecel Cash",     color: "#E2001A" },
-      { key: "airteltigo",   name: "AirtelTigo Money", color: "#FF6B00" }
+      { key: "mtn_momo",     keys: %w[mtn_momo mtn_momo_gh mtn],                    name: "MTN MoMo",        color: "#FFCC00" },
+      { key: "telecel_cash", keys: %w[telecel_cash telecel_cash_gh vodafone vodafone_cash], name: "Telecel Cash",    color: "#E2001A" },
+      { key: "airteltigo",   keys: %w[airteltigo airteltigo_money_gh airtel_tigo],  name: "AirtelTigo Money", color: "#FF6B00" }
     ].freeze
 
     TERMINAL = %w[paid failed cancelled indeterminate].freeze
@@ -25,7 +25,7 @@ module Payments
     def call
       @relation = @relation.where(mode: Current.mode) if Current.mode.present?
 
-      provider_keys = PROVIDERS.map { |p| p[:key] }
+      provider_keys = PROVIDERS.flat_map { |p| p[:keys] }
 
       rows = @relation
                .where(status: TERMINAL, provider: provider_keys)
@@ -47,7 +47,12 @@ module Payments
         h[r.provider] = { total: r.total_count.to_i, paid: r.paid_count.to_i }
       end
 
-      PROVIDERS.map { |meta| build_entry(meta, by_provider[meta[:key]], mtd_failed[meta[:key]].to_i) }
+      PROVIDERS.map do |meta|
+        agg_total = meta[:keys].sum { |k| by_provider.dig(k, :total).to_i }
+        agg_paid  = meta[:keys].sum { |k| by_provider.dig(k, :paid).to_i }
+        agg_fail  = meta[:keys].sum { |k| mtd_failed[k].to_i }
+        build_entry(meta, { total: agg_total, paid: agg_paid }, agg_fail)
+      end
     end
 
     private

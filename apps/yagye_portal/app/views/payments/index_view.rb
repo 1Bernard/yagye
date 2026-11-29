@@ -35,9 +35,10 @@ module Payments
         render UI::PageHeader.new(
           title:    "Payments",
           subtitle: "All transactions processed through your account."
-        )
+        ) do
+          mode_segmented_control if @show_merchant
+        end
         stat_band
-        mode_tabs if @show_merchant
         payments_table
       end
     end
@@ -45,7 +46,7 @@ module Payments
     private
 
     def stat_band
-      gross   = @stats[:volume_mtd].to_i
+      cleared = @stats[:volume_mtd].to_i
       ref_amt = @stats[:refunded_mtd].to_i
       ccy     = @stats[:volume_currency] || "GHS"
       txn_mtd = @stats[:transactions_mtd].to_i
@@ -53,8 +54,14 @@ module Payments
       pending = @stats[:pending].to_i
       failed  = @stats[:failed].to_i
 
+      vol_sub = if ref_amt > 0
+        "Cleared volume (#{format_money(ref_amt, currency: ccy)} refunded)"
+      else
+        "Cleared volume this month"
+      end
+
       render UI::Grid.new(columns: 4) do
-        stat_cell("Volume (MTD)",       format_money(gross, currency: ccy),   sub: "Gross volume this month")
+        stat_cell("Volume (MTD)",       format_money(cleared, currency: ccy), sub: vol_sub)
         stat_cell("Transactions (MTD)", number_with_delimiter(txn_mtd),       sub: ref_cnt.zero? ? "Total payments this month" : "#{ref_cnt} refunded this month")
         stat_cell("Pending",            number_with_delimiter(pending),        sub: pending.zero? ? "All payments settled" : "Awaiting confirmation")
         stat_cell("Failed",             number_with_delimiter(failed),         sub: failed.zero? ? "Zero failures recorded" : "Failed attempts (MTD)")
@@ -183,6 +190,7 @@ module Payments
 
       form(action: payments_path, method: "get",
            data: { controller: "filter-form", filter_form_target: "form" }) do
+        input(type: "hidden", name: "mode", value: @mode_filter) if @mode_filter.present?
         div(class: FILTER_SEARCH_WRAP) do
           span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
             render UI::Icon.new(:search, class: "w-full h-full")
@@ -201,7 +209,7 @@ module Payments
 
     def export_dropdown
       base = { q: @query, status: @status_filter, method: @method_filter,
-               from: @from, to: @to }.reject { |_, v| v.blank? }
+               from: @from, to: @to, mode: @mode_filter }.reject { |_, v| v.blank? }
 
       div(class: "relative", data: { controller: "dropdown" }) do
         button(type: "button",
@@ -254,10 +262,28 @@ module Payments
       end
     end
 
-    def mode_tabs
-      render UI::Tabs.new do |t|
-        t.tab "Live", href: payments_path(q: @query),              active: @mode_filter == "live"
-        t.tab "Test", href: payments_path(q: @query, mode: "test"), active: @mode_filter == "test"
+    def mode_segmented_control
+      active_mode = @mode_filter.presence || "live"
+      base = { q: @query, status: @status_filter, method: @method_filter,
+               provider: @provider_filter, from: @from, to: @to }.reject { |_, v| v.blank? }
+      options = [
+        [ "Live",       "live",       "#16a34a" ],
+        [ "Simulation", "simulation", "#d97706" ],
+        [ "All modes",  "all",        nil ]
+      ]
+
+      div(class: "inline-flex items-center bg-gray-100 p-[3px] rounded-[10px] gap-[2px]") do
+        options.each do |(label, val, dot_color)|
+          active = active_mode == val
+          cls = "inline-flex items-center gap-1.5 px-3 h-7 rounded-[8px] text-[12px] font-semibold no-underline transition-all "
+          cls += active ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"
+          a(href: payments_path(base.merge(mode: val)), class: cls) do
+            if dot_color
+              span(style: "width:6px;height:6px;border-radius:50%;background:#{dot_color};flex-shrink:0")
+            end
+            plain label
+          end
+        end
       end
     end
 

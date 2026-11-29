@@ -157,8 +157,8 @@ module Layout
           data: { ai_chat_target: "messages" }) do
         div(class: "flex flex-col px-5 pt-5 pb-6",
             data: { ai_chat_target: "welcome" }) do
-          # Hero badge + greeting
-          div(class: "mb-6") do
+          # Hero badge + greeting (centered to match full-screen AI view)
+          div(class: "flex flex-col items-center text-center mb-6") do
             div(class: "w-10 h-10 rounded-2xl flex items-center justify-center mb-4",
                 style: "background:linear-gradient(135deg, rgba(61,71,245,0.12) 0%, rgba(99,102,241,0.06) 100%);" \
                        "border:1px solid rgba(61,71,245,0.16);color:#3D47F5") do
@@ -172,7 +172,7 @@ module Layout
                      "color:#{INK};letter-spacing:-0.025em;line-height:1.2;margin-bottom:6px") do
               plain "How can I help today?"
             end
-            p(style: "font-size:12.5px;line-height:1.5;color:#{MUTED_TEXT}") do
+            p(style: "font-size:12.5px;line-height:1.5;color:#{MUTED_TEXT};max-width:320px") do
               plain greeting
             end
           end

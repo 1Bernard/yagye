@@ -12,7 +12,7 @@ class PortalDailyMetric < ApplicationRecord
   def self.recompute_for!(merchant_code:, day:, currency:, mode:)
     base = Payment.where(merchant_code: merchant_code, currency: currency, mode: mode)
 
-    paid_scope      = base.where(status: "paid").where("DATE(paid_at) = ?", day)
+    paid_scope      = base.where(status: %w[paid partially_refunded]).where("DATE(paid_at) = ?", day)
     gross_volume    = paid_scope.sum(:amount)
     succeeded_count = paid_scope.count
 

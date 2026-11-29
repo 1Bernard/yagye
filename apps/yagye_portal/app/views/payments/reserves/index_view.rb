@@ -14,7 +14,7 @@ module Payments
       }.freeze
 
       def initialize(policy: nil, summary: {}, holds: [], forecast: {}, state_filter: nil,
-                     q: nil, from: nil, to: nil, page: 1, total: 0)
+                     q: nil, from: nil, to: nil, page: 1, total: 0, kyb_locked: false)
         @policy       = policy
         @summary      = summary
         @holds        = holds
@@ -25,6 +25,7 @@ module Payments
         @to           = to
         @page         = page
         @total        = total
+        @kyb_locked   = kyb_locked
       end
 
       def view_template
@@ -35,7 +36,9 @@ module Payments
         ) do
           page_header
 
-          if @policy.nil? && @holds.empty?
+          if @kyb_locked
+            render Shared::KybFeatureGate.new(feature: :reserves)
+          elsif @policy.nil? && @holds.empty?
             no_policy_state
           else
             div(class: "flex flex-col gap-5") do

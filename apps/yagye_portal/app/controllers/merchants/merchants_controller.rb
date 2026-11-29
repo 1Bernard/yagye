@@ -4,15 +4,17 @@ module Merchants
   class MerchantsController < ApplicationController
     def index
       authorize :merchants, :index?
-      scope = Merchants::MerchantsQuery.new.call(filters)
+      mode_filter = params[:mode].presence_in(%w[live simulation all]) || "all"
+      query_mode  = mode_filter == "all" ? nil : mode_filter
+      scope = Merchants::MerchantsQuery.new.call(filters.merge(mode: query_mode))
       pagy, merchants = pagy(scope, limit: 25)
       render Merchants::IndexView.new(
         merchants: merchants, pagy: pagy,
         status: params[:status], query: params[:q], country: params[:country],
         from: params[:from], to: params[:to],
-        mode: params[:mode].presence_in(%w[live simulation]),
+        mode: mode_filter,
         view: params[:view].presence_in(%w[list grid]) || "list",
-        stats: merchant_stats,
+        stats: merchant_stats(query_mode),
         mtd_volumes: mtd_volumes(merchants)
       )
     end
@@ -239,14 +241,15 @@ module Merchants
       Payments::MtdVolumesQuery.new.call(merchant_codes: codes)
     end
 
-    def merchant_stats
-      all = PortalMerchantApplication.all
+    def merchant_stats(mode = nil)
+      all = Merchants::MerchantsQuery.new.call(mode: mode).reorder(nil)
       {
-        active:       all.where(status: "approved").count,
-        pending_kyb:  all.where(status: %w[submitted under_review]).count,
-        suspended:    all.where(status: "suspended").count,
-        onboarded_30d: all.where(status: "approved")
-                          .where("last_applied_at >= ?", 30.days.ago).count
+        total:         all.count,
+        active:        all.where(portal_merchant_applications: { status: "approved" }).count,
+        pending_kyb:   all.where(portal_merchant_applications: { status: %w[submitted under_review] }).count,
+        suspended:     all.where(portal_merchant_applications: { status: "suspended" }).count,
+        onboarded_30d: all.where(portal_merchant_applications: { status: "approved" })
+                          .where("portal_merchant_applications.last_applied_at >= ?", 30.days.ago).count
       }
     end
   end

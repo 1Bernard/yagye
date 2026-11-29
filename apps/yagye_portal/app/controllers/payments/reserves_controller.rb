@@ -16,9 +16,11 @@ module Payments
     }.freeze
 
     def index
-      return redirect_to payments_path, alert: "Reserves are only available in live mode." if Current.mode != "live"
-
       authorize :reserve, :index?, policy_class: ReservePolicy
+      if kyb_locked? || Current.mode != "live"
+        return render Payments::Reserves::IndexView.new(kyb_locked: true)
+      end
+
       client       = CoreApiClient.new
       mc           = current_user.merchant_code
       state_filter = params[:state].presence_in(%w[pending released drawn])
@@ -72,6 +74,10 @@ module Payments
     end
 
     private
+
+    def kyb_locked?
+      !current_user.internal_staff? && (current_user.merchant_tier || 0) < 3
+    end
 
     def stream_reserve_csv(holds)
       filename = "reserve-holds-#{Date.current.iso8601}.csv"

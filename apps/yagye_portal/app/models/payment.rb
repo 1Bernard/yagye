@@ -43,11 +43,11 @@ class Payment < ApplicationRecord
 
   METHOD_LOGOS = {}.freeze
 
-  scope :for_merchant,    ->(code) { where(merchant_code: code) }
-  scope :by_status,       ->(s)    { where(status: s) }
-  scope :search_ref,      ->(q)    { where("reference ILIKE ? OR customer_msisdn LIKE ? OR customer_email ILIKE ?", "%#{sanitize_sql_like(q)}%", "%#{sanitize_sql_like(q)}%", "%#{sanitize_sql_like(q)}%") }
-  scope :recent,                   -> { order(created_at: :desc) }
-  scope :for_portal_mode, ->(m)    { m == "live" ? where(mode: "live") : where(mode: TEST_MODES) }
+  scope :for_merchant,    ->(code) { where(portal_payments: { merchant_code: code }) }
+  scope :by_status,       ->(s)    { where(portal_payments: { status: s }) }
+  scope :search_ref,      ->(q)    { where("portal_payments.reference ILIKE ? OR portal_payments.customer_msisdn LIKE ? OR portal_payments.customer_email ILIKE ?", "%#{sanitize_sql_like(q)}%", "%#{sanitize_sql_like(q)}%", "%#{sanitize_sql_like(q)}%") }
+  scope :recent,                   -> { order("portal_payments.created_at DESC") }
+  scope :for_portal_mode, ->(m)    { m == "live" ? where(portal_payments: { mode: "live" }) : where(portal_payments: { mode: TEST_MODES }) }
 
   # Maps the DB mode ("simulation"/"sandbox"/"live") to the two-state portal toggle ("test"/"live").
   def portal_mode = TEST_MODES.include?(mode) ? "test" : "live"

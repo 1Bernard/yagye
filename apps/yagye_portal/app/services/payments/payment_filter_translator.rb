@@ -16,13 +16,13 @@ module Payments
   #   ]
   class PaymentFilterTranslator
     ALLOWED_FIELDS = {
-      "payment_method" => { column: "payment_method", type: :string },
-      "status"         => { column: "status",         type: :string },
-      "provider"       => { column: "provider",       type: :string },
-      "network"        => { column: "network",        type: :string },
-      "risk_decision"  => { column: "risk_decision",  type: :string },
-      "amount"         => { column: "amount",         type: :integer },
-      "created_at"     => { column: "created_at",     type: :datetime }
+      "payment_method" => { column: "portal_payments.payment_method", type: :string },
+      "status"         => { column: "portal_payments.status",         type: :string },
+      "provider"       => { column: "portal_payments.provider",       type: :string },
+      "network"        => { column: "COALESCE(portal_payments.metadata->>'network', portal_payments.provider)", type: :string },
+      "risk_decision"  => { column: "portal_payments.risk_decision",  type: :string },
+      "amount"         => { column: "portal_payments.amount",         type: :integer },
+      "created_at"     => { column: "portal_payments.created_at",     type: :datetime }
     }.freeze
 
     # Ops can filter by risk_decision; merchants cannot (not in merchant ALLOWED_FIELDS).

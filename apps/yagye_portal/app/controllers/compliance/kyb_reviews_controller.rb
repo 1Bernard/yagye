@@ -77,6 +77,7 @@ module Compliance
         approved_by: current_user
       ).call
       if result.success?
+        application.update(status: "approved", approved_by: current_user.user_code)
         KybMailer.approved(application).deliver_later if application.submitted_by_email.present?
         redirect_to kyb_review_path(application), notice: "Application approved."
       else
@@ -94,6 +95,7 @@ module Compliance
         reason:      reason
       ).call
       if result.success?
+        application.update(status: "rejected", rejected_reason: reason)
         KybMailer.rejected(application, reason: reason).deliver_later if application.submitted_by_email.present?
         redirect_to kyb_review_path(application), notice: "Application rejected."
       else
@@ -272,6 +274,7 @@ module Compliance
       result = CoreApiClient.new.approve_merchant_kyb(application.merchant_code,
                                                        approved_by: current_user.user_code)
       if result.success?
+        PortalMerchant.find_for(application.merchant_code)&.update(live_mode_enabled: true, status: "approved")
         redirect_to kyb_review_path(application),
                     notice: "Live mode activated for #{application.legal_name}."
       else

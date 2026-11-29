@@ -13,6 +13,11 @@ module Payments
       )
 
       if result.success?
+        @settlement.update(
+          state:                "settled",
+          dispatch_approved_by: current_user.user_code,
+          last_applied_at:      Time.current
+        )
         redirect_to settlement_path(@settlement.settlement_code),
                     notice: t("settlements.dispatch_approved")
       else
@@ -31,6 +36,12 @@ module Payments
       )
 
       if result.success?
+        @settlement.update(
+          state:                     "dispatch_rejected",
+          dispatch_rejected_by:      current_user.user_code,
+          dispatch_rejection_reason: params[:reason],
+          last_applied_at:           Time.current
+        )
         redirect_to settlement_path(@settlement.settlement_code),
                     notice: t("settlements.dispatch_rejected")
       else

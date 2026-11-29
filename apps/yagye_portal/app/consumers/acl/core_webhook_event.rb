@@ -27,7 +27,13 @@ module Acl
     def endpoint_id    = @p["endpoint_id"] || @p["public_id"]
     def merchant_code  = @p["merchant_code"]
     def url            = @p["url"]
-    def mode           = @p["mode"] || "test"
+    def mode
+      case @p["mode"]
+      when "sandbox", "simulation", nil, "" then "test"
+      when "live"                           then "live"
+      else @p["mode"].to_s
+      end
+    end
     def active         = @p["active"] != false
     def subscribed_events      = Array(@p["subscribed_events"])
     def consecutive_failures   = @p["consecutive_failures"].to_i

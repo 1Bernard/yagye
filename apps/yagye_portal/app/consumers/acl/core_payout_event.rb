@@ -16,7 +16,13 @@ module Acl
 
     def payout_code      = @p["payout_code"] || @p["public_id"]
     def merchant_code    = @p["merchant_code"]
-    def mode             = @p["mode"] || "test"
+    def mode
+      case @p["mode"]
+      when "sandbox", "simulation", nil, "" then "test"
+      when "live"                           then "live"
+      else @p["mode"].to_s
+      end
+    end
     def aggregate_version = @p["aggregate_version"].to_i
     def state            = @p["state"]
     def amount           = @p["amount"].to_i

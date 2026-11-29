@@ -28,9 +28,10 @@ module Payments
           title:       "Settlements",
           breadcrumbs: [ { label: "Settlements" } ]
         ) do
-          render UI::PageHeader.new(title: "Settlements", subtitle: subtitle)
+          render UI::PageHeader.new(title: "Settlements", subtitle: subtitle) do
+            mode_segmented_control if current_user&.internal_staff?
+          end
           ops_strip if @ops_dashboard.any?
-          mode_tabs if current_user&.internal_staff?
           state_tabs
           settlements_table
         end
@@ -99,14 +100,33 @@ module Payments
         stat_cell(label, value, sub: sub)
       end
 
-      # ── Mode tabs (ops only) ─────────────────────────────────────────────────────
+      # ── Mode segmented pill toggle (ops only, placed in page header) ──────────
 
-      def mode_tabs
-        base = { q: @query, state: @state_filter }.reject { |_, v| v.blank? }
-        render UI::Tabs.new do |t|
-          t.tab "All",        href: settlements_path(base),                          active: @mode_filter.nil?
-          t.tab "Live",       href: settlements_path(base.merge(mode: "live")),        active: @mode_filter == "live"
-          t.tab "Simulation", href: settlements_path(base.merge(mode: "simulation")),  active: @mode_filter == "simulation"
+      def mode_segmented_control
+        active_mode = @mode_filter.presence || "live"
+        base = { q: @query, state: @state_filter, from: @from, to: @to }.reject { |_, v| v.blank? }
+        options = [
+          [ "Live",       "live",       "#16a34a" ],
+          [ "Simulation", "simulation", "#d97706" ],
+          [ "All modes",  "all",        nil ]
+        ]
+
+        div(class: "inline-flex items-center bg-gray-100 p-[3px] rounded-[10px] gap-[2px]") do
+          options.each do |(label, val, dot_color)|
+            active = active_mode == val
+            cls = "inline-flex items-center gap-1.5 px-3 h-7 rounded-[8px] text-[12px] font-semibold no-underline transition-all "
+            if active
+              cls += "bg-white text-gray-900 shadow-sm"
+            else
+              cls += "text-gray-500 hover:text-gray-800"
+            end
+            a(href: settlements_path(base.merge(mode: val)), class: cls) do
+              if dot_color
+                span(style: "width:6px;height:6px;border-radius:50%;background:#{dot_color};flex-shrink:0")
+              end
+              plain label
+            end
+          end
         end
       end
 

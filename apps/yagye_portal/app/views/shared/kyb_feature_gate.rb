@@ -24,6 +24,16 @@ module Shared
           "Create primary and fallback provider chains",
           "Visual graph editor — no code required"
         ]
+      },
+      reserves: {
+        icon:     :lock,
+        title:    "Unlock Rolling Reserves",
+        subtitle: "Track settlement reserve holds, release schedules, and 90-day cashflow forecasts once your live account is active.",
+        benefits: [
+          "Real-time visibility into held, released, and drawn reserve balances",
+          "30-, 60-, and 90-day rolling release forecasts for cashflow planning",
+          "Per-transaction reserve hold breakdown and CSV/Excel exports"
+        ]
       }
     }.freeze
 

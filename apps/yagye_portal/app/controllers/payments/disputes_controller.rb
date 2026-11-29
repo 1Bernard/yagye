@@ -4,20 +4,32 @@ module Payments
   class DisputesController < ApplicationController
     def index
       authorize :disputes, :index?
-      tab   = params[:tab].presence_in(%w[all open won lost]) || "all"
-      scope = policy_scope(Dispute)
+      tab         = params[:tab].presence_in(%w[all open won lost]) || "all"
+      is_ops      = current_user.internal_staff?
+      mode_filter = is_ops ? (params[:mode].presence_in(%w[live simulation all]) || "live") : nil
+      scope       = policy_scope(Dispute)
       pagy, disputes = pagy(
         Payments::DisputesQuery.new(scope).call(
           tab: tab, query: params[:q], reason: params[:reason],
-          date_from: params[:from], date_to: params[:to]
+          date_from: params[:from], date_to: params[:to],
+          mode: mode_filter
         ),
         limit: 25
       )
+      stats_scope = if is_ops && mode_filter != "all"
+        Payments::DisputesQuery.scope_by_mode(scope, mode_filter)
+      elsif !is_ops && Current.mode.present?
+        Payments::DisputesQuery.scope_by_mode(scope, Current.mode == "live" ? "live" : "simulation")
+      else
+        scope
+      end
       render Payments::Disputes::IndexView.new(
         tab: tab, disputes: disputes, pagy: pagy,
         query: params[:q], reason: params[:reason],
         date_from: params[:from], date_to: params[:to],
-        stats: dispute_stats(scope)
+        mode_filter: mode_filter,
+        show_mode_switcher: is_ops,
+        stats: dispute_stats(stats_scope)
       )
     end
 
@@ -192,7 +204,7 @@ module Payments
         open:         scope.open.count,
         won:          scope.won.count,
         lost:         scope.lost.count,
-        sla_breached: scope.open.where("network_deadline < ?", today).count
+        sla_breached: scope.open.where("portal_disputes.network_deadline < ?", today).count
       }
     end
 

@@ -14,11 +14,11 @@ class Dispute < ApplicationRecord
   has_many_attached :evidence_files
   has_many_attached :evidence_draft_files
 
-  scope :for_merchant, ->(code) { where(merchant_code: code) }
-  scope :recent,       -> { order(created_at: :desc) }
-  scope :open,         -> { where(status: OPEN_STATUSES) }
-  scope :won,          -> { where(status: "won") }
-  scope :lost,         -> { where(status: "lost") }
+  scope :for_merchant, ->(code) { where(portal_disputes: { merchant_code: code }) }
+  scope :recent,       -> { order("portal_disputes.created_at DESC") }
+  scope :open,         -> { where(portal_disputes: { status: OPEN_STATUSES }) }
+  scope :won,          -> { where(portal_disputes: { status: "won" }) }
+  scope :lost,         -> { where(portal_disputes: { status: "lost" }) }
 
   def formatted_amount = format_minor_units(amount, currency)
 

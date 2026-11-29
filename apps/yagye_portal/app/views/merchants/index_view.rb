@@ -25,9 +25,11 @@ module Merchants
         title:      "Merchants",
         breadcrumbs: [ { label: "Merchants" } ]
       ) do
-        render UI::PageHeader.new(title: "Merchants", subtitle: "All registered businesses on the platform.")
+        render UI::PageHeader.new(title: "Merchants", subtitle: "All registered businesses on the platform.") do
+          mode_segmented_control
+        end
         stat_band
-        mode_tabs
+        status_tabs
         @view == "grid" ? merchants_grid_section : merchants_list_section
       end
     end
@@ -45,14 +47,48 @@ module Merchants
       end
     end
 
-    # ── Mode tabs ────────────────────────────────────────────────────────────────
+    # ── Mode segmented pill toggle (header right) & Status tabs ─────────────────
 
-    def mode_tabs
-      base = { q: @query, view: @view }.reject { |_, v| v.blank? }
+    def mode_segmented_control
+      active_mode = @mode.presence || "all"
+      base = { q: @query, status: @status, country: @country,
+               from: @from, to: @to, view: @view }.reject { |_, v| v.blank? }
+      options = [
+        [ "Live",       "live",       "#16a34a" ],
+        [ "Simulation", "simulation", "#d97706" ],
+        [ "All modes",  "all",        nil ]
+      ]
+
+      div(class: "inline-flex items-center bg-gray-100 p-[3px] rounded-[10px] gap-[2px]") do
+        options.each do |(label, val, dot_color)|
+          active = active_mode == val
+          cls = "inline-flex items-center gap-1.5 px-3 h-7 rounded-[8px] text-[12px] font-semibold no-underline transition-all "
+          cls += active ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"
+          a(href: merchants_path(base.merge(mode: val)), class: cls) do
+            if dot_color
+              span(style: "width:6px;height:6px;border-radius:50%;background:#{dot_color};flex-shrink:0")
+            end
+            plain label
+          end
+        end
+      end
+    end
+
+    def status_tabs
+      active_cnt  = @stats[:active].to_i
+      pending_cnt = @stats[:pending_kyb].to_i
+      susp_cnt    = @stats[:suspended].to_i
+
+      base = { q: @query, country: @country, from: @from, to: @to,
+               view: @view, mode: @mode }.reject { |_, v| v.blank? }
       render UI::Tabs.new do |t|
-        t.tab "All",        href: merchants_path(base),                         active: @mode.nil?
-        t.tab "Live",       href: merchants_path(base.merge(mode: "live")),       active: @mode == "live"
-        t.tab "Simulation", href: merchants_path(base.merge(mode: "simulation")), active: @mode == "simulation"
+        t.tab "All",         href: merchants_path(base),                                   active: @status.blank?
+        t.tab "Approved",    href: merchants_path(base.merge(status: "approved")),         active: @status == "approved",
+                             count: active_cnt > 0 ? active_cnt : nil
+        t.tab "Pending KYB", href: merchants_path(base.merge(status: "pending_kyb")),      active: @status == "pending_kyb",
+                             count: pending_cnt > 0 ? pending_cnt : nil
+        t.tab "Suspended",   href: merchants_path(base.merge(status: "suspended")),        active: @status == "suspended",
+                             count: susp_cnt > 0 ? susp_cnt : nil
       end
     end
 

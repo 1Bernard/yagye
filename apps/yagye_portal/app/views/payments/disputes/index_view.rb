@@ -13,15 +13,17 @@ module Payments
     ].freeze
 
     def initialize(tab: "all", disputes: [], pagy: nil, query: nil, reason: nil,
-                   date_from: nil, date_to: nil, stats: {})
-      @tab       = tab
-      @disputes  = disputes
-      @pagy      = pagy
-      @query     = query
-      @reason    = reason
-      @date_from = date_from
-      @date_to   = date_to
-      @stats     = stats
+                   date_from: nil, date_to: nil, mode_filter: nil, show_mode_switcher: false, stats: {})
+      @tab                = tab
+      @disputes           = disputes
+      @pagy               = pagy
+      @query              = query
+      @reason             = reason
+      @date_from          = date_from
+      @date_to            = date_to
+      @mode_filter        = mode_filter
+      @show_mode_switcher = show_mode_switcher
+      @stats              = stats
     end
 
     def view_template
@@ -33,7 +35,9 @@ module Payments
         render UI::PageHeader.new(
           title:    "Disputes",
           subtitle: "Chargebacks and disputes raised against your transactions."
-        )
+        ) do
+          mode_segmented_control if @show_mode_switcher
+        end
         stat_band
         tab_bar
         disputes_table
@@ -51,11 +55,38 @@ module Payments
       end
     end
 
+    def mode_segmented_control
+      active_mode = @mode_filter.presence || "live"
+      base = { tab: @tab, q: @query, reason: @reason,
+               from: @date_from, to: @date_to }.reject { |_, v| v.blank? }
+      options = [
+        [ "Live",       "live",       "#16a34a" ],
+        [ "Simulation", "simulation", "#d97706" ],
+        [ "All modes",  "all",        nil ]
+      ]
+
+      div(class: "inline-flex items-center bg-gray-100 p-[3px] rounded-[10px] gap-[2px]") do
+        options.each do |(label, val, dot_color)|
+          active = active_mode == val
+          cls = "inline-flex items-center gap-1.5 px-3 h-7 rounded-[8px] text-[12px] font-semibold no-underline transition-all "
+          cls += active ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"
+          a(href: disputes_path(base.merge(mode: val)), class: cls) do
+            if dot_color
+              span(style: "width:6px;height:6px;border-radius:50%;background:#{dot_color};flex-shrink:0")
+            end
+            plain label
+          end
+        end
+      end
+    end
+
     def tab_bar
+      base = { q: @query, reason: @reason, from: @date_from, to: @date_to,
+               mode: @mode_filter }.reject { |_, v| v.blank? }
       render UI::Tabs.new do |t|
         TABS.each do |tab|
           t.tab tab[:label],
-                href:   disputes_path(tab: tab[:key]),
+                href:   disputes_path(base.merge(tab: tab[:key])),
                 active: @tab == tab[:key]
         end
       end
@@ -115,7 +146,8 @@ module Payments
 
       form(action: disputes_path, method: "get",
            data: { controller: "filter-form", filter_form_target: "form" }) do
-        input(type: "hidden", name: "tab", value: @tab)
+        input(type: "hidden", name: "tab",  value: @tab)
+        input(type: "hidden", name: "mode", value: @mode_filter) if @mode_filter.present?
         div(class: FILTER_SEARCH_WRAP) do
           span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
             render UI::Icon.new(:search, class: "w-full h-full")

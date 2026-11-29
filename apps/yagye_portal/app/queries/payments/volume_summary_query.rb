@@ -6,17 +6,22 @@ module Payments
   # enforced before any aggregation runs.
   class VolumeSummaryQuery
     PROVIDER_COLORS = {
-      "mtn_momo"      => "#FFCC00",
-      "mtn"           => "#FFCC00",
-      "telecel_cash"  => "#E2001A",
-      "vodafone"      => "#E2001A",
-      "vodafone_cash" => "#E2001A",
-      "airteltigo"    => "#FF6B00",
-      "airtel_tigo"   => "#FF6B00",
-      "simulator"     => "#6b7280",
-      "paystack"      => "#00C3F7",
-      "flutterwave"   => "#F5A623",
-      "stripe"        => "#635BFF"
+      "mtn_momo"           => "#FFCC00",
+      "mtn_momo_gh"        => "#FFCC00",
+      "mtn"                => "#FFCC00",
+      "telecel_cash"       => "#E2001A",
+      "telecel_cash_gh"    => "#E2001A",
+      "vodafone"           => "#E2001A",
+      "vodafone_cash"      => "#E2001A",
+      "airteltigo"         => "#FF6B00",
+      "airteltigo_money_gh" => "#FF6B00",
+      "airtel_tigo"        => "#FF6B00",
+      "simulator"          => "#6b7280",
+      "paystack"           => "#00C3F7",
+      "paystack_gh"        => "#00C3F7",
+      "flutterwave"        => "#F5A623",
+      "flutterwave_gh"     => "#F5A623",
+      "stripe"             => "#635BFF"
     }.freeze
 
     METHOD_COLORS = {
@@ -41,7 +46,7 @@ module Payments
 
       # "ever_paid" = payments that reached paid state, whether later refunded or not.
       # Gross volume is always computed over this set; net = gross − refunded.
-      ever_paid     = @relation.where(status: %w[paid refunded])
+      ever_paid     = @relation.where(status: %w[paid partially_refunded refunded])
       mtd_paid      = ever_paid.where(paid_at: mtd_start..now)
       mtd_all       = @relation.where(created_at: mtd_start..now)
       prev_paid     = ever_paid.where(paid_at: prev_start...prev_end)
@@ -74,7 +79,7 @@ module Payments
         tx_count:          tx_count,
         prev_tx_count:     prev_all.count,
         success_count:     success_count,
-        pending_count:     @relation.where(status: %w[initiated processing]).count,
+        pending_count:     @relation.where(status: %w[created initiated processing requires_action]).count,
         failed_count:      mtd_all.where(status: "failed").count,
         success_rate:      tx_count.positive? ? (success_count.to_f / tx_count * 100).round(1) : nil,
         chart_dates:       build_date_labels(window_start),

@@ -66,13 +66,6 @@ module Payments
                            alert: "You submitted this request and cannot also approve it (maker-checker)."
       end
 
-      req.update!(
-        state:         "approved",
-        reviewed_by:   current_user.user_code,
-        reviewed_at:   Time.current,
-        reviewer_note: params[:note].to_s.strip.presence
-      )
-
       core_mode = Current.mode == "live" ? "live" : "simulation"
       result = CoreApiClient.new.create_internal_payout(
         merchant_code: req.merchant_code,
@@ -83,18 +76,25 @@ module Payments
         approved_by:   current_user.user_code
       )
 
-      audit(action: "payout_request.approved", resource_type: "payout_request",
-            outcome: "succeeded", resource_code: req.id.to_s,
-            metadata: { merchant_code: req.merchant_code, amount: req.amount,
-                        payout_created: result.success? })
-
       if result.success?
+        req.update!(
+          state:         "approved",
+          reviewed_by:   current_user.user_code,
+          reviewed_at:   Time.current,
+          reviewer_note: params[:note].to_s.strip.presence
+        )
+        audit(action: "payout_request.approved", resource_type: "payout_request",
+              outcome: "succeeded", resource_code: req.id.to_s,
+              metadata: { merchant_code: req.merchant_code, amount: req.amount,
+                          payout_created: true })
         redirect_to payout_request_path(req), notice: "Request approved — payout queued."
       else
+        audit(action: "payout_request.approved", resource_type: "payout_request",
+              outcome: "failed", resource_code: req.id.to_s,
+              metadata: { merchant_code: req.merchant_code, amount: req.amount,
+                          payout_created: false })
         redirect_to payout_request_path(req),
-                    notice: "Request approved.",
-                    alert:  "Warning: payout could not be queued automatically. " \
-                            "Please create it manually. (#{result.error_message})"
+                    alert:  "Could not queue payout in Core (#{result.error_message}). Request remains pending so you can retry."
       end
     end
 

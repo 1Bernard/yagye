@@ -6,18 +6,20 @@ module Developers
       authorize :portal_webhook_delivery, :index?, policy_class: PortalWebhookDeliveryPolicy
 
       if current_user.internal_staff?
+        fp          = filter_params
+        mode_filter = fp[:mode].presence_in(%w[live simulation all]) || "live"
         @pagy, @deliveries = pagy(
-          Developers::WebhookDeliveriesQuery.new(policy_scope(PortalWebhookDelivery)).call(filter_params),
+          Developers::WebhookDeliveriesQuery.new(policy_scope(PortalWebhookDelivery)).call(fp.merge(mode: mode_filter)),
           limit: 50
         )
-        fp = filter_params
         render Developers::DeliveriesIndexView.new(
-          deliveries: @deliveries,
-          pagy:       @pagy,
-          state:      fp[:state],
-          event_type: fp[:event_type],
-          from:       fp[:from],
-          to:         fp[:to]
+          deliveries:  @deliveries,
+          pagy:        @pagy,
+          state:       fp[:state],
+          event_type:  fp[:event_type],
+          from:        fp[:from],
+          to:          fp[:to],
+          mode_filter: mode_filter
         )
       else
         redirect_to developers_path(tab: "deliveries")
@@ -33,7 +35,7 @@ module Developers
     private
 
     def filter_params
-      params.permit(:state, :event_type, :endpoint_id, :merchant_code, :q, :from, :to).to_h.symbolize_keys
+      params.permit(:state, :event_type, :endpoint_id, :merchant_code, :q, :from, :to, :mode).to_h.symbolize_keys
     end
 
     public

@@ -5,7 +5,7 @@ module Payments
     def index
       authorize PortalPayout, :index?
       filtered = ::Payouts::PayoutsQuery.new(policy_scope(PortalPayout)).call(
-        state: params[:state], from: params[:from], to: params[:to]
+        state: params[:state], from: params[:from], to: params[:to], q: params[:q]
       )
       pagy, payouts = pagy(filtered, limit: 25)
       render Payments::Payouts::IndexView.new(

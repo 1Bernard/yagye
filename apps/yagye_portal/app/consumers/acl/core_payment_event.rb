@@ -37,9 +37,10 @@ module Acl
       "failed"           => "failed",
       "cancelled"        => "cancelled",
       "indeterminate"    => "indeterminate",
-      "disputed"         => "disputed",
-      "refunded"         => "refunded",
-      "chargebacked"     => "chargebacked"
+      "disputed"           => "disputed",
+      "refunded"           => "refunded",
+      "partially_refunded" => "partially_refunded",
+      "chargebacked"       => "chargebacked"
     }.freeze
 
     def status         = STATE_MAP.fetch(@p["state"].to_s, @p["state"].to_s)
@@ -67,10 +68,13 @@ module Acl
     def paid_at                = @p["paid_at"]
     def settled_at             = @p["settled_at"]
 
-    # ── Fee breakdown (only present on payment.succeeded events) ─────────────
+    # ── Fee & Refund breakdown ────────────────────────────────────────────────
     # net_amount = amount - platform_fee. When nil the event predates fee recording.
-    def net_amount = @p.key?("net_amount") ? @p["net_amount"].to_i : nil
-    def fee_amount = net_amount.nil? ? nil : (amount - net_amount)
+    def net_amount      = @p.key?("net_amount") ? @p["net_amount"].to_i : nil
+    def fee_amount      = net_amount.nil? ? nil : (amount - net_amount)
+    def refund_amount   = @p.key?("refund_amount") ? @p["refund_amount"].to_i : nil
+    def refunded_amount = @p.key?("refunded_amount") ? @p["refunded_amount"].to_i : nil
+    def event_id        = @p["event_id"].to_s
 
     # ── Fulfilment / shipping risk signals ────────────────────────────────────
     # These three come from the merchant at payment creation time.

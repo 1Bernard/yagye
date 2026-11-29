@@ -4,14 +4,18 @@ module Payments
   class SettlementsController < ApplicationController
     def index
       authorize PortalSettlement, :index?
-      base_scope = Payments::SettlementsQuery.with_merchant_name(policy_scope(PortalSettlement))
-      mode_filter  = params[:mode].presence_in(%w[live simulation])
-      filtered     = Payments::SettlementsQuery.new(base_scope).call(
-        state: params[:state], from: params[:from], to: params[:to], mode: mode_filter
+      base_scope  = Payments::SettlementsQuery.with_merchant_name(policy_scope(PortalSettlement))
+      mode_filter = if current_user.internal_staff?
+        params[:mode].presence_in(%w[live simulation all]) || "live"
+      end
+      query_mode  = mode_filter == "all" ? nil : mode_filter
+      filtered    = Payments::SettlementsQuery.new(base_scope).call(
+        state: params[:state], from: params[:from], to: params[:to], mode: query_mode, q: params[:q]
       )
       pagy, settlements = pagy(filtered, limit: 25)
-      core_result  = CoreApiClient.new.get_ops_settlement_dashboard
+      core_result   = CoreApiClient.new.get_ops_settlement_dashboard
       ops_dashboard = core_result.success? ? core_result.body : {}
+      stats_scope   = Payments::SettlementsQuery.new(policy_scope(PortalSettlement)).call(mode: query_mode)
       render Payments::Settlements::IndexView.new(
         settlements:   settlements,
         pagy:          pagy,
@@ -20,7 +24,7 @@ module Payments
         query:         params[:q],
         from:          params[:from],
         to:            params[:to],
-        stats:         settlement_stats(policy_scope(PortalSettlement)),
+        stats:         settlement_stats(stats_scope),
         ops_dashboard: ops_dashboard
       )
     end

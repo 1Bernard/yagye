@@ -32,14 +32,19 @@ module Payments
     def call(filters = {})
       scoped = @relation
       if Current.mode.present?
-        scoped = scoped.where(mode: Current.mode)
+        scoped = scoped.for_portal_mode(Current.mode)
       else
-        scoped = scoped.where(mode: filters[:mode].presence_in(%w[live test]) || "live")
+        mode_val = filters[:mode].presence_in(%w[live simulation test all]) || "live"
+        if mode_val == "live"
+          scoped = scoped.where(portal_payments: { mode: "live" })
+        elsif mode_val.in?(%w[simulation test])
+          scoped = scoped.where(portal_payments: { mode: Payment::TEST_MODES })
+        end
       end
       scoped = scoped.by_status(filters[:status])         if filters[:status].present?
       scoped = scoped.search_ref(filters[:q])             if filters[:q].present?
-      scoped = scoped.where(provider: filters[:provider])              if filters[:provider].present?
-      scoped = scoped.where(payment_method: filters[:method])          if filters[:method].present?
+      scoped = scoped.where(portal_payments: { provider: filters[:provider] })       if filters[:provider].present?
+      scoped = scoped.where(portal_payments: { payment_method: filters[:method] })   if filters[:method].present?
       scoped = apply_date_window(scoped, filters)
       scoped.recent
     end
@@ -53,7 +58,7 @@ module Payments
       # Enforce a default floor so the query is always bounded.
       # Ops users can widen this via the date picker; we never scan all records silently.
       if filters[:from].blank? && filters[:to].blank?
-        to_scope.where("created_at >= ?", DEFAULT_WINDOW_DAYS.days.ago.beginning_of_day)
+        to_scope.where("portal_payments.created_at >= ?", DEFAULT_WINDOW_DAYS.days.ago.beginning_of_day)
       else
         to_scope
       end
@@ -62,8 +67,8 @@ module Payments
     def filter_date(scope, bound, value)
       return scope if value.blank?
       date = Date.parse(value)
-      bound == :from ? scope.where("created_at >= ?", date.beginning_of_day)
-                     : scope.where("created_at <= ?", date.end_of_day)
+      bound == :from ? scope.where("portal_payments.created_at >= ?", date.beginning_of_day)
+                     : scope.where("portal_payments.created_at <= ?", date.end_of_day)
     rescue ArgumentError
       scope
     end

@@ -56,7 +56,8 @@ module Ai
 
     def index
       skip_authorization
-      render Ai::MerchantChat::IndexView.new
+      kyb_ok = kyb_banner_progress&.approved? != false
+      render Ai::MerchantChat::IndexView.new(kyb_approved: kyb_ok)
     end
 
     def create
@@ -70,7 +71,7 @@ module Ai
 
       merchant_code = current_user.merchant_code
       kyb           = kyb_banner_progress
-      pre_kyb       = (current_user.merchant_tier || 1) < 2
+      pre_kyb       = kyb&.approved? == false || (current_user.merchant_tier || 1) < 2
       dispatcher    = Ai::MerchantToolDispatcher.new(merchant_code: merchant_code, kyb_progress: kyb)
       client        = Ai::AnthropicClient.new
 

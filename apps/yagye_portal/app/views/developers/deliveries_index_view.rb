@@ -4,13 +4,14 @@ module Developers
   class DeliveriesIndexView < ApplicationComponent
     include UI::Theme
 
-    def initialize(deliveries:, pagy:, state: nil, event_type: nil, from: nil, to: nil)
-      @deliveries = deliveries
-      @pagy       = pagy
-      @state      = state
-      @event_type = event_type
-      @from       = from
-      @to         = to
+    def initialize(deliveries:, pagy:, state: nil, event_type: nil, from: nil, to: nil, mode_filter: nil)
+      @deliveries  = deliveries
+      @pagy        = pagy
+      @state       = state
+      @event_type  = event_type
+      @from        = from
+      @to          = to
+      @mode_filter = mode_filter
     end
 
     def view_template
@@ -22,7 +23,9 @@ module Developers
         render UI::PageHeader.new(
           title:    "Webhook Deliveries",
           subtitle: "All outbound delivery attempts across merchants. Last 30 days."
-        )
+        ) do
+          mode_segmented_control
+        end
 
         render UI::Datatable.new(
           records:       @deliveries,
@@ -93,12 +96,37 @@ module Developers
 
     private
 
+    def mode_segmented_control
+      active_mode = @mode_filter.presence || "live"
+      base = { state: @state, event_type: @event_type, from: @from, to: @to }.reject { |_, v| v.blank? }
+      options = [
+        [ "Live",       "live",       "#16a34a" ],
+        [ "Simulation", "simulation", "#d97706" ],
+        [ "All modes",  "all",        nil ]
+      ]
+
+      div(class: "inline-flex items-center bg-gray-100 p-[3px] rounded-[10px] gap-[2px]") do
+        options.each do |(label, val, dot_color)|
+          active = active_mode == val
+          cls = "inline-flex items-center gap-1.5 px-3 h-7 rounded-[8px] text-[12px] font-semibold no-underline transition-all "
+          cls += active ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"
+          a(href: developers_deliveries_path(base.merge(mode: val)), class: cls) do
+            if dot_color
+              span(style: "width:6px;height:6px;border-radius:50%;background:#{dot_color};flex-shrink:0")
+            end
+            plain label
+          end
+        end
+      end
+    end
+
     def toolbar_content
       filter_count = [ @state.presence, @event_type.presence,
                        (@from.presence || @to.presence) ].compact.count
 
       form(action: developers_deliveries_path, method: "get",
            data: { controller: "filter-form", filter_form_target: "form" }) do
+        input(type: "hidden", name: "mode", value: @mode_filter) if @mode_filter.present?
         div(class: FILTER_SEARCH_WRAP) do
           span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
             render UI::Icon.new(:search, class: "w-full h-full")

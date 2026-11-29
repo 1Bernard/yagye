@@ -13,6 +13,20 @@ class PaymentEventsConsumer < ApplicationConsumer
 
   private
 
+  STATUS_PRECEDENCE = {
+    "created"            => 1,
+    "processing"         => 2,
+    "requires_action"    => 3,
+    "indeterminate"      => 3,
+    "failed"             => 4,
+    "cancelled"          => 4,
+    "paid"               => 5,
+    "disputed"           => 6,
+    "partially_refunded" => 7,
+    "refunded"           => 8,
+    "chargebacked"       => 8
+  }.freeze
+
   def upsert_payment(event)
     attrs = {
       merchant_code:   event.merchant_code,
@@ -40,13 +54,18 @@ class PaymentEventsConsumer < ApplicationConsumer
     }.compact
 
     Payment.find_or_initialize_by(core_payment_id: event.public_id).tap do |p|
+      if p.persisted? && p.status.present? && attrs[:status].present?
+        old_rank = STATUS_PRECEDENCE.fetch(p.status, 0)
+        new_rank = STATUS_PRECEDENCE.fetch(attrs[:status], 0)
+        attrs.delete(:status) if new_rank < old_rank
+      end
       p.assign_attributes(attrs)
       p.save!
       broadcast_to_feed(p)
       broadcast_status_update(p)
       notify_payment(p, event)
       update_balance(event) if event.status == "paid"
-      deduct_refund_balance(p, event) if event.status == "refunded"
+      deduct_refund_balance(p, event) if event.status.in?(%w[refunded partially_refunded])
       broadcast_risk_badge if event.event_type == "payment.risk_flagged"
     end
   end
@@ -68,18 +87,25 @@ class PaymentEventsConsumer < ApplicationConsumer
   end
 
   def deduct_refund_balance(payment, event)
-    # Use the stored net_amount from the portal payment record — this was set when
-    # the payment originally succeeded and is authoritative for what the merchant earned.
-    amount = payment.net_amount || payment.amount
+    # Deduct the incremental refund_amount if present, falling back to payment.net_amount || payment.amount.
+    amount = event.refund_amount.to_i.positive? ? event.refund_amount.to_i : (payment.net_amount || payment.amount)
     return unless amount.to_i.positive?
 
-    with_idempotency(event_id: "#{event.public_id}:refund_balance", consumer: self.class.name) do
+    dedup_key = if event.event_id.present?
+                  "#{event.public_id}:refund_balance:#{event.event_id}"
+                elsif event.refunded_amount.present?
+                  "#{event.public_id}:refund_balance:#{event.refunded_amount}"
+                else
+                  "#{event.public_id}:refund_balance"
+                end
+
+    with_idempotency(event_id: dedup_key, consumer: self.class.name) do
       PortalMerchantBalance.apply_delta!(
         merchant_code: payment.merchant_code,
         currency:      payment.currency,
         mode:          payment.mode,
         delta:         { available: -amount },
-        event_id:      "#{event.public_id}:refund_balance"
+        event_id:      dedup_key
       )
     end
   rescue StandardError => e
@@ -173,11 +199,12 @@ class PaymentEventsConsumer < ApplicationConsumer
   def dispatch_customer_receipt(event)
     receipt_base = (ENV["RECEIPT_BASE_URL"].presence || "http://localhost:4000").delete_suffix("/")
     receipt_url  = "#{receipt_base}/r/#{event.public_id}"
-    amount_ghs   = format("GH₵%.2f", event.amount / 100.0)
+    cur_label    = event.currency == "GHS" ? "GH₵" : "#{event.currency} "
+    amount_str   = format("#{cur_label}%.2f", event.amount / 100.0)
     ref_short    = event.public_id.to_s.last(8).upcase
 
     if event.customer_msisdn.present?
-      content = "#{amount_ghs} payment confirmed. Ref: #{ref_short}. Receipt: #{receipt_url}"
+      content = "#{amount_str} payment confirmed. Ref: #{ref_short}. Receipt: #{receipt_url}"
       content = content.first(157) + "..." if content.length > 160
       SmsNotifierJob.perform_later(to: event.customer_msisdn, content: content, tag: "receipt")
     end
