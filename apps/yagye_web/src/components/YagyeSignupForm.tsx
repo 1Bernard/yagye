@@ -141,15 +141,46 @@ export const YagyeSignupForm = () => {
     setStep(3);
   };
 
-  const submitStep3 = () => {
+  const submitStep3 = async () => {
     const errs: Record<string, string> = {};
     if (!firstName.trim()) errs.firstName = 'First name is required.';
     if (!lastName.trim())  errs.lastName  = 'Last name is required.';
     if (Object.keys(errs).length) { setErrors(errs); return; }
     setErrors({});
     setLoading(true);
-    // Small delay to feel responsive, then show thank-you state
-    setTimeout(() => { setLoading(false); setDone(true); }, 600);
+
+    try {
+      const res = await fetch(`${portalBase()}/leads`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          email,
+          first_name: firstName,
+          last_name:  lastName,
+          phone:      phone || undefined,
+          country,
+          revenue_band:    revenue || undefined,
+          job_level:       jobLevel || undefined,
+          job_function:    jobFn || undefined,
+          use_case:        useCase || undefined,
+          website_url:     website || undefined,
+          notes:           notes || undefined,
+          marketing_opt_in: marketingOk,
+          source: 'web_form',
+        }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setErrors({ submit: body.message || 'Something went wrong. Please try again.' });
+        setLoading(false);
+        return;
+      }
+      setDone(true);
+    } catch {
+      setErrors({ submit: 'Could not reach the server. Please try again.' });
+    } finally {
+      setLoading(false);
+    }
   };
 
   // ── Thank-you screen ────────────────────────────────────────────────────────
@@ -455,6 +486,10 @@ export const YagyeSignupForm = () => {
               industry news, and events. You can unsubscribe at any time.
             </span>
           </label>
+
+          {errors.submit && (
+            <p className="text-xs text-red-500 text-center">{errors.submit}</p>
+          )}
 
           <button
             type="button"
