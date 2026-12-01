@@ -5,25 +5,50 @@ module Developers
     def index
       authorize :portal_webhook_delivery, :index?, policy_class: PortalWebhookDeliveryPolicy
 
-      if current_user.internal_staff?
-        fp          = filter_params
-        mode_filter = fp[:mode].presence_in(%w[live simulation all]) || "live"
-        @pagy, @deliveries = pagy(
-          Developers::WebhookDeliveriesQuery.new(policy_scope(PortalWebhookDelivery)).call(fp.merge(mode: mode_filter)),
-          limit: 50
-        )
-        render Developers::DeliveriesIndexView.new(
-          deliveries:  @deliveries,
-          pagy:        @pagy,
-          state:       fp[:state],
-          event_type:  fp[:event_type],
-          from:        fp[:from],
-          to:          fp[:to],
-          mode_filter: mode_filter
-        )
-      else
-        redirect_to developers_path(tab: "deliveries")
+      unless current_user.internal_staff?
+        return redirect_to developers_path(tab: "deliveries")
       end
+
+      active_tab  = params[:tab].presence_in(%w[outbound inbound]) || "outbound"
+      fp          = filter_params
+      mode_filter = fp[:mode].presence_in(%w[live simulation all]) || "live"
+
+      @pagy, @deliveries = pagy(
+        Developers::WebhookDeliveriesQuery.new(policy_scope(PortalWebhookDelivery)).call(fp.merge(mode: mode_filter)),
+        limit: 50
+      )
+
+      events = []; has_more = false; next_cursor = nil
+      if active_tab == "inbound"
+        result = CoreApiClient.new.list_incoming_webhooks(
+          provider_code: fp[:provider_code].presence,
+          event_type:    fp[:event_type].presence,
+          state:         fp[:state].presence,
+          mode:          mode_filter == "all" ? nil : mode_filter,
+          after:         fp[:after].presence,
+          limit:         50
+        )
+        if result.success?
+          events      = result.body["data"] || []
+          has_more    = result.body["has_more"]
+          next_cursor = result.body["next"]
+        end
+      end
+
+      render Developers::DeliveriesIndexView.new(
+        deliveries:    @deliveries,
+        pagy:          @pagy,
+        state:         fp[:state],
+        event_type:    fp[:event_type],
+        from:          fp[:from],
+        to:            fp[:to],
+        mode_filter:   mode_filter,
+        active_tab:    active_tab,
+        events:        events,
+        has_more:      has_more,
+        next_cursor:   next_cursor,
+        provider_code: fp[:provider_code]
+      )
     end
 
     def show
@@ -35,7 +60,8 @@ module Developers
     private
 
     def filter_params
-      params.permit(:state, :event_type, :endpoint_id, :merchant_code, :q, :from, :to, :mode).to_h.symbolize_keys
+      params.permit(:state, :event_type, :endpoint_id, :merchant_code, :q, :from, :to, :mode,
+                    :provider_code, :after, :tab).to_h.symbolize_keys
     end
 
     public
