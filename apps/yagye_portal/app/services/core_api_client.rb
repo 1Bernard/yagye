@@ -38,6 +38,18 @@ class CoreApiClient
          { rejected_by: rejected_by, reason: reason })
   end
 
+  # ── Sales leads ────────────────────────────────────────────────────────────
+
+  # POST /internal/leads
+  def create_lead(attrs)
+    post("/internal/leads", attrs)
+  end
+
+  # GET /internal/leads
+  def list_leads(status: nil, limit: 50)
+    get("/internal/leads", { status: status, limit: limit }.compact)
+  end
+
   # ── Payments ───────────────────────────────────────────────────────────────
 
   # POST /internal/payments/:id/refunds
@@ -408,7 +420,7 @@ class CoreApiClient
 
   # DELETE /internal/merchants/:code/payout-destinations/:id
   def deactivate_payout_destination(merchant_code, destination_id)
-    delete("/internal/merchants/#{merchant_code}/payout-destinations/#{destination_id}")
+    delete("/internal/merchants/#{merchant_code}/payout-destinations/#{destination_id}", {})
   end
 
   # POST /internal/merchants/:code/payout-destinations/:id/verify
@@ -468,6 +480,12 @@ class CoreApiClient
   end
 
   # ── Disputes (portal → core, service-token authenticated) ─────────────────
+
+  # POST /internal/payments/:payment_id/disputes
+  # Simulates a network-raised dispute against a test-mode payment.
+  def create_dispute(payment_id, reason:, network: "simulator")
+    post("/internal/payments/#{payment_id}/disputes", { reason: reason, network: network })
+  end
 
   # POST /internal/disputes/:id/evidence
   def create_dispute_evidence(dispute_core_id)
@@ -880,6 +898,18 @@ class CoreApiClient
   # GET /internal/risk/flagged-payments/:id
   def get_flagged_payment(id)
     get("/internal/risk/flagged-payments/#{id}")
+  end
+
+  # GET /internal/webhook-events
+  def list_incoming_webhooks(provider_code: nil, event_type: nil, state: nil, mode: nil, after: nil, limit: 50)
+    get("/internal/webhook-events",
+        { provider_code: provider_code, event_type: event_type, state: state,
+          mode: mode, after: after, limit: limit }.compact)
+  end
+
+  # GET /internal/webhook-events/:id
+  def get_incoming_webhook(id)
+    get("/internal/webhook-events/#{id}")
   end
 
   # POST /internal/risk/flagged-payments/:id/dispose

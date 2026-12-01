@@ -10,6 +10,9 @@ Rails.application.routes.draw do
   post "signup",  to: "merchants/registrations#create", as: :merchant_registration
   get  "welcome", to: "merchants/welcome#show",         as: :welcome
 
+  # Public sales lead capture — called from yagye_web contact/sales form (no auth)
+  post "leads", to: "public/leads#create", as: :public_leads
+
   authenticated :user do
     root "dashboard#index", as: :authenticated_root
     get "dashboard/provider-split", to: "dashboard#provider_split_breakdown", as: :dashboard_provider_split
@@ -146,12 +149,23 @@ Rails.application.routes.draw do
     post "risk/screening-hits/:id/dispose",  to: "screening_hits#dispose",   as: :dispose_risk_screening_hit
   end
 
+  # ── Sales leads (internal_staff only) ───────────────────────────────────
+  scope module: "ops" do
+    get   "ops/leads",     to: "leads#index",  as: :ops_leads
+    get   "ops/leads/:id", to: "leads#show",   as: :ops_lead
+    patch "ops/leads/:id", to: "leads#update"
+  end
+
   # ── Refund approvals (internal_staff only) ──────────────────────────────
   scope module: "ops" do
     get  "ops/refund-approvals",          to: "refund_approvals#index",   as: :ops_refund_approvals
     post "ops/refund-approvals/:id/approve", to: "refund_approvals#approve", as: :approve_ops_refund_approval
     post "ops/refund-approvals/:id/reject",  to: "refund_approvals#reject",  as: :reject_ops_refund_approval
     get  "ops/payout-ledger-audit",       to: "payout_ledger_audit#index", as: :ops_payout_ledger_audit
+
+    # Incoming webhooks — index merged into Webhook Activity; show drawer kept here
+    get  "ops/incoming-webhooks",    to: redirect("/developers/deliveries?tab=inbound"), as: :ops_incoming_webhooks
+    get  "ops/incoming-webhooks/:id", to: "incoming_webhooks#show", as: :ops_incoming_webhook
   end
 
   # ── Bank statements (internal_staff only) ───────────────────────────────
@@ -218,8 +232,10 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
   end
 
   scope module: "payments" do
-    get  "payments/:id/refund-modal", to: "transactions#refund_modal", as: :refund_modal_payment
-    post "payments/:id/refund",       to: "transactions#refund",       as: :payment_refund
+    get  "payments/:id/refund-modal",             to: "transactions#refund_modal",             as: :refund_modal_payment
+    post "payments/:id/refund",                   to: "transactions#refund",                   as: :payment_refund
+    get  "payments/:id/simulate-dispute-modal",   to: "transactions#simulate_dispute_modal",   as: :simulate_dispute_modal_payment
+    post "payments/:id/simulate-dispute",         to: "transactions#simulate_dispute",         as: :simulate_dispute_payment
   end
 
   # ── Developers — write actions ───────────────────────────────────────────

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_16_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -639,17 +639,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_000001) do
     t.boolean "otp_required_for_login", default: false, null: false
     t.string "otp_secret"
     t.string "phone_number", comment: "E.164 format, e.g. +233201234567. Optional; SMS notifications sent only when present."
+    t.string "provider"
     t.datetime "remember_created_at"
     t.datetime "reset_password_sent_at"
     t.string "reset_password_token"
     t.integer "sign_in_count", default: 0, null: false
     t.string "theme_preference", default: "system", null: false
+    t.string "uid"
     t.string "unlock_token"
     t.datetime "updated_at", null: false
     t.text "user_code"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["invitation_token_digest"], name: "index_users_on_invitation_token_digest", unique: true, where: "(invitation_token_digest IS NOT NULL)"
     t.index ["phone_number"], name: "index_users_on_phone_number", unique: true, where: "(phone_number IS NOT NULL)"
+    t.index ["provider", "uid"], name: "index_users_on_provider_and_uid", unique: true, where: "(uid IS NOT NULL)"
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
     t.index ["unlock_token"], name: "index_users_on_unlock_token", unique: true
     t.index ["user_code"], name: "index_users_on_user_code", unique: true

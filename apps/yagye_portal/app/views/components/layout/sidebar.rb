@@ -49,6 +49,8 @@ module Layout
         label: "OPERATIONS",
         internal_only: true,
         items: [
+          { key: :sales_leads,        icon: :users,          label: "Sales Leads",        path: :ops_leads_path,
+            internal_only: true },
           { key: :merchants,          icon: :building,       label: "Merchants",          path: :merchants_path },
           { key: :kyb_reviews,        icon: :shield,         label: "KYB Review",         path: :kyb_reviews_path },
           { key: :approvals,          icon: :check_circle,   label: "Approvals",          path: :compliance_approvals_path },
@@ -57,7 +59,7 @@ module Layout
           { key: :reconciliation,     icon: :trending_up,    label: "Reconciliation",     path: :reconciliation_path },
           { key: :bank_statements,    icon: :file,           label: "Bank Statements",    path: :payments_bank_statements_path },
           { key: :settlements,        icon: :wallet,         label: "Settlements",        path: :settlements_path },
-          { key: :webhook_deliveries, icon: :refresh,        label: "Webhook Deliveries", path: :developers_deliveries_path,
+          { key: :webhook_activity,   icon: :refresh,        label: "Webhook Activity",   path: :developers_deliveries_path,
             internal_only: true },
           { key: :risk,               icon: :alert_triangle, label: "Risk & Fraud",       path: :risk_flagged_payments_path,
             internal_only: true }
@@ -76,6 +78,7 @@ module Layout
         label: "ACCOUNT",
         items: [
           { key: :activity,         icon: :clock,    label: "Activity",       path: :activity_path },
+          { key: :notifications,    icon: :bell,     label: "Notifications",  path: :notifications_path },
           { key: :ai_chat,          icon: :sparkles, label: "AI Assistant",   path: :ai_merchant_chat_path,
             staff_path: :ai_ops_chat_path },
           { key: :settings,         icon: :settings, label: "Settings",       path: :settings_path },
@@ -191,7 +194,8 @@ module Layout
             render UI::Icon.new(item[:icon], class: ICON_NAV)
           end
           span(class: "sidebar-nav-label") { item[:label] }
-          risk_nav_badge if item[:key] == :risk
+          risk_nav_badge  if item[:key] == :risk
+          notif_nav_badge if item[:key] == :notifications
         end
       end
     end
@@ -215,6 +219,23 @@ module Layout
           render UI::Icon.new(:lock, class: "w-full h-full")
         end
       end
+    end
+
+    def notif_nav_badge
+      return unless Current.user
+      count = PortalNotification.for_user(Current.user).unread.count
+      style = "display:inline-flex;align-items:center;justify-content:center;min-width:16px;" \
+              "height:16px;border-radius:8px;background:#3b82f6;color:#fff;font-size:9px;" \
+              "font-weight:700;padding:0 4px;margin-left:4px;flex-shrink:0;"
+      if count.positive?
+        span(id: "notif-sidebar-badge", class: "sidebar-nav-label", style: style) do
+          plain count > 99 ? "99+" : count.to_s
+        end
+      else
+        span(id: "notif-sidebar-badge", style: "display:none;")
+      end
+    rescue StandardError
+      span(id: "notif-sidebar-badge", style: "display:none;")
     end
 
     def risk_nav_badge

@@ -101,6 +101,11 @@ class KarafkaApp < Karafka::App
       consumer SettlementEventsConsumer
       dead_letter_queue(topic: "yagye.settlements.v1.dlq", max_retries: 3)
     end
+
+    topic "yagye.leads.v1" do
+      consumer LeadEventsConsumer
+      dead_letter_queue(topic: "yagye.leads.v1.dlq", max_retries: 3)
+    end
   end
 
   # Uncomment this if you want Karafka to manage your topics configuration
