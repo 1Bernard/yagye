@@ -93,7 +93,9 @@ defmodule YagyeCore do
       Splits.Schemas.SplitRule,
       Splits.Schemas.SplitRuleLeg,
       Splits.Schemas.SplitRecord,
-      Repo
+      Repo,
+      Sales,
+      Sales.Schemas.SalesLead
     ]
 
   @moduledoc """

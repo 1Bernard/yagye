@@ -34,6 +34,7 @@ defmodule YagyeCoreWeb.Router do
   alias YagyeCoreWeb.Controllers.Internal.ReconciliationController,
     as: InternalReconciliationController
 
+  alias YagyeCoreWeb.Controllers.Internal.LeadsController, as: InternalLeadsController
   alias YagyeCoreWeb.Controllers.Internal.PayoutDestinationsController
   alias YagyeCoreWeb.Controllers.Internal.PayoutsController, as: InternalPayoutsController
   alias YagyeCoreWeb.Controllers.Internal.RefundApprovalsController
@@ -73,6 +74,7 @@ defmodule YagyeCoreWeb.Router do
   alias YagyeCoreWeb.Controllers.Internal.RefundsController, as: InternalRefundsController
   alias YagyeCoreWeb.Controllers.Internal.ReservesController, as: InternalReservesController
   alias YagyeCoreWeb.Controllers.Internal.SplitRulesController
+  alias YagyeCoreWeb.Controllers.Internal.WebhookEventsController
 
   alias YagyeCoreWeb.Controllers.Fx.FxRateController
   alias YagyeCoreWeb.Controllers.Invoices.InvoiceController
@@ -148,6 +150,10 @@ defmodule YagyeCoreWeb.Router do
     # Self-service merchant signup — creates merchant + issues first test key atomically
     post("/merchant-registrations", MerchantRegistrationsController, :create)
 
+    # Sales lead capture — called by Portal on form submission
+    post("/leads", InternalLeadsController, :create)
+    get("/leads", InternalLeadsController, :index)
+
     # Internal key provisioning — portal uses service token, not merchant API key
     post("/merchants/:code/keys", InternalApiKeysController, :create)
     delete("/merchants/:code/keys/:key_id", InternalApiKeysController, :delete)
@@ -157,6 +163,10 @@ defmodule YagyeCoreWeb.Router do
 
     # Ledger integrity — paid payouts with no payout_completed entry
     get("/payouts/ledger-gaps", PayoutLedgerAuditController, :index)
+
+    # Ops — inbound provider webhooks (MoMo, Paystack, Stripe, Simulator, …)
+    get("/webhook-events", WebhookEventsController, :index)
+    get("/webhook-events/:id", WebhookEventsController, :show)
 
     # P13 — Routing rules management (Yagye ops + enterprise merchants at P16)
     get("/routing-rules", RoutingController, :index)
