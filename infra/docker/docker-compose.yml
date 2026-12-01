@@ -252,8 +252,9 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       RAILS_LOG_TO_STDOUT: "true"
       RUBY_IO_BUFFERING: "0"
-      PORTAL_ORIGIN: http://localhost:3000
-      PORTAL_HOST: localhost
+      PORTAL_ORIGIN: ${PORTAL_ORIGIN:-http://localhost:3000}
+      PORTAL_HOST: ${PORTAL_HOST:-localhost}
+      PORTAL_EXTRA_HOSTS: ${PORTAL_EXTRA_HOSTS:-localhost:3000}
       PORTAL_DISABLE_SSL: "true"
       # SKIP_MFA: "true"  # Uncomment to bypass MFA in local dev
       # Thruster (the Go HTTP/2 proxy that normally wraps Puma) caches responses in
@@ -344,9 +345,8 @@ services:
 
   # Dev-mode marketing site — Astro HMR on :4321.
   # Source is live-mounted; node_modules stay inside the container image.
-  # Usage: docker compose --profile dev up yagye_web_dev
   yagye_web_dev:
-    profiles: ["dev"]
+    profiles: ["full", "dev"]
     build:
       context: ../../apps/yagye_web
       dockerfile: Dockerfile
@@ -440,17 +440,15 @@ services:
   # Compose waits for service_completed_successfully before starting dependents.
   floci_init:
     image: amazon/aws-cli:2.22.3
-    entrypoint: ["/bin/sh", "-c"]
-    command: >
-      "aws --endpoint-url http://floci:4566 s3 mb s3://tempo-traces --region us-east-1 2>/dev/null || true;
-       aws --endpoint-url http://floci:4566 kms list-aliases --region us-east-1
-         --query \"Aliases[?AliasName=='alias/yagye-kyb-dev'].AliasName\" --output text 2>/dev/null
-         | grep -q yagye-kyb-dev
-       || (KEY=$(aws --endpoint-url http://floci:4566 kms create-key --region us-east-1
-                   --description 'Yagye KYB dev key'
-                   --query 'KeyMetadata.KeyId' --output text)
-           && aws --endpoint-url http://floci:4566 kms create-alias --region us-east-1
-                --alias-name alias/yagye-kyb-dev --target-key-id \"$KEY\") 2>/dev/null || true"
+    entrypoint: ["/bin/sh"]
+    command:
+      - -c
+      - |
+        aws --endpoint-url http://floci:4566 s3 mb s3://tempo-traces --region us-east-1 2>/dev/null || true
+        if ! aws --endpoint-url http://floci:4566 kms list-aliases --region us-east-1 --query "Aliases[?AliasName=='alias/yagye-kyb-dev'].AliasName" --output text 2>/dev/null | grep -q yagye-kyb-dev; then
+          KEY=$$(aws --endpoint-url http://floci:4566 kms create-key --region us-east-1 --description 'Yagye KYB dev key' --query 'KeyMetadata.KeyId' --output text)
+          aws --endpoint-url http://floci:4566 kms create-alias --region us-east-1 --alias-name alias/yagye-kyb-dev --target-key-id "$$KEY"
+        fi
     environment:
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
