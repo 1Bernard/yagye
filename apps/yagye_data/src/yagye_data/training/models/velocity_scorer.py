@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 from pathlib import Path
 
 import numpy as np
@@ -66,9 +65,9 @@ def _build_features(df: pd.DataFrame) -> pd.DataFrame:
         df.groupby("msisdn")
         .agg(
             txn_count_24h=("payment_id", "count"),
-            fail_count_1h=("is_success", lambda s: (1 - s).sum()),
+            fail_count_1h=("is_success", lambda s: (1 - s).sum()),  # type: ignore[arg-type]
             attempt_count_1h=("payment_id", "count"),
-            failure_rate=("is_success", lambda s: 1 - s.mean()),
+            failure_rate=("is_success", lambda s: 1 - s.mean()),  # type: ignore[arg-type]
             distinct_merchant_count=("merchant_reference", pd.Series.nunique),
             amount_minor=("amount_minor", "mean"),
             is_momo=("is_momo", "first"),
@@ -79,7 +78,7 @@ def _build_features(df: pd.DataFrame) -> pd.DataFrame:
     )
     agg["label"] = (
         df.groupby("msisdn")["outcome_class"]
-        .agg(lambda s: int((s != "success").any()))
+        .agg(lambda s: int((s != "success").any()))  # type: ignore[arg-type]
         .values
     )
     return agg

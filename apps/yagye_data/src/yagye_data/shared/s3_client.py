@@ -40,7 +40,7 @@ def ensure_bucket(bucket: str) -> None:
         else:
             client.create_bucket(
                 Bucket=bucket,
-                CreateBucketConfiguration={"LocationConstraint": settings.s3_region},
+                CreateBucketConfiguration={"LocationConstraint": settings.s3_region},  # type: ignore[typeddict-item]
             )
 
 

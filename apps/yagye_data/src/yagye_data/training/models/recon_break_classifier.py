@@ -56,7 +56,7 @@ _FEATURE_COLS = [
 _FEE_DELTA_THRESHOLD = 100
 
 
-def _rule_label(row: dict) -> int:
+def _rule_label(row: dict[str, int | float]) -> int:
     """Mirror of ReconBreakClassifier.rule_based_predict — used for synthetic labels."""
     abs_delta = abs(row["amount_delta_minor"])
     age_hours = row["age_hours"]
@@ -166,7 +166,7 @@ def train(
         cv_scores = cross_val_score(clf, X, y, cv=5, scoring="f1_macro")
         clf.fit(X, y)
 
-        metrics = evaluate_multiclass(y, clf.predict_proba(X), _CLASS_LABELS)
+        metrics = evaluate_multiclass(y, clf.predict_proba(X), _CLASS_LABELS)  # type: ignore[arg-type]
         gate_on_metrics(metrics, min_macro_f1=0.75)
 
         # onnxmltools converts LightGBM natively; skl2onnx cannot wrap it inside

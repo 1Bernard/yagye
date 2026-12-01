@@ -24,7 +24,7 @@ logger = get_logger(__name__)
 _MIN_IMPROVEMENT = 0.005  # challenger must beat champion by at least 0.5% AUCPR
 
 
-def gate_on_metrics(metrics: dict, **min_thresholds: float) -> None:
+def gate_on_metrics(metrics: dict[str, float], **min_thresholds: float) -> None:
     """Raise ValueError if any metric in `metrics` is below its threshold.
 
     Usage::
@@ -52,7 +52,7 @@ def should_promote(
 ) -> bool:
     """Return True if challenger beats champion on the validation set (AUCPR)."""
     challenger_score = _score_onnx_bytes(
-        challenger_onnx.SerializeToString(),  # type: ignore[union-attr]
+        challenger_onnx.SerializeToString(),  # type: ignore[attr-defined]
         X_val,
         y_val,
     )

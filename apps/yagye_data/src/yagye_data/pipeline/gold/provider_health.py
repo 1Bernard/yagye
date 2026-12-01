@@ -37,7 +37,7 @@ def run(
 
     silver_glob = s3_uri(
         settings.silver_bucket,
-        f"payments/dt=*/part.parquet",
+        "payments/dt=*/part.parquet",
     )
     gold_prefix = s3_uri(
         settings.gold_bucket,
@@ -57,9 +57,10 @@ def run(
 
     # Bail gracefully when no Silver files exist yet.
     try:
-        file_count = con.execute(
+        row = con.execute(
             f"SELECT COUNT(*) FROM glob('{silver_glob}')"
-        ).fetchone()[0]
+        ).fetchone()
+        file_count = row[0] if row is not None else 0
     except Exception:
         file_count = 0
 

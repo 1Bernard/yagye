@@ -4,9 +4,8 @@ These tests run against the local dev DB (postgresql://postgres:postgres@localho
 They are tagged :db and are excluded from pure-unit CI jobs.
 """
 
-import pytest
 import pandas as pd
-
+import pytest
 
 # ── VelocityFromDB ─────────────────────────────────────────────────────────────
 

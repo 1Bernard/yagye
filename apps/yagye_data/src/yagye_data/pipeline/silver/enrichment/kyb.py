@@ -42,7 +42,7 @@ def _call_llm(client: Anthropic, rows: list[dict[str, Any]]) -> list[dict[str, A
         system=_SYSTEM_PROMPT,
         messages=[{"role": "user", "content": json.dumps(texts)}],
     )
-    return json.loads(response.content[0].text)  # type: ignore[index]
+    return json.loads(response.content[0].text)  # type: ignore[union-attr, no-any-return]
 
 
 def enrich_batch(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:

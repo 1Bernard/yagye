@@ -170,13 +170,12 @@ def demo_risk_scorer() -> None:
 def demo_reserve_recommender() -> None:
     """Reserve recommender — regressor (target reserve %)."""
     from sklearn.datasets import make_regression
-    from yagye_data.training.evaluation import evaluate_regressor
 
     mlflow.set_experiment("reserve_recommender")
 
     X, y = make_regression(n_samples=1500, n_features=len(_REGRESSOR_FEATURES), noise=1.5, random_state=3)
     X = X.astype(np.float32)
-    y = (y - y.min()) / (y.max() - y.min()) * 20  # scale to 0–20% reserve range
+    y = (y - y.min()) / (y.max() - y.min()) * 20  # scale to 0-20% reserve range
     y = y.astype(np.float32)
     X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.25, random_state=3)
 

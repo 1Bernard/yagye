@@ -33,14 +33,13 @@ from sklearn.metrics import (
     ConfusionMatrixDisplay,
     average_precision_score,
     confusion_matrix,
+    f1_score,
     mean_absolute_error,
     mean_squared_error,
     precision_recall_curve,
     roc_auc_score,
     roc_curve,
 )
-
-from sklearn.metrics import f1_score
 
 from yagye_data.shared.logging import get_logger
 
@@ -325,7 +324,7 @@ def _try_save_shap(
         if isinstance(shap_values, list):
             shap_values = shap_values[1]
 
-        fig, ax = plt.subplots(figsize=(8, max(5, len(feature_names) * 0.45)))
+        _fig, _ax = plt.subplots(figsize=(8, max(5, len(feature_names) * 0.45)))
         shap.summary_plot(
             shap_values,
             X_sample,

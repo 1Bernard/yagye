@@ -73,8 +73,8 @@ def test_score_onnx_bytes_returns_float_in_range() -> None:
 
 def test_score_onnx_bytes_uses_aucpr_not_auc_roc() -> None:
     """The gate score must be AUCPR (average_precision_score), not AUC-ROC."""
-    from sklearn.metrics import average_precision_score, roc_auc_score
     import onnxruntime as ort
+    from sklearn.metrics import average_precision_score, roc_auc_score
 
     X_val, y_val = _make_val_data()
     model_bytes = _make_onnx_bytes()
@@ -117,9 +117,9 @@ def test_should_promote_returns_true_when_no_champion() -> None:
 
 
 def test_should_promote_returns_true_when_challenger_is_better() -> None:
-    from sklearn.datasets import make_classification
     from skl2onnx import to_onnx
     from skl2onnx.common.data_types import FloatTensorType
+    from sklearn.datasets import make_classification
     from sklearn.ensemble import RandomForestClassifier
 
     n_features = 6

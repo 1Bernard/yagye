@@ -110,7 +110,8 @@ def run(window_start: datetime, window_end: datetime) -> None:
         (FORMAT parquet, COMPRESSION zstd)
     """)
 
-    output_rows = result[0] if result else 0
+    row = result.fetchone()
+    output_rows = row[0] if row is not None else 0
     logger.info("silver.reconciliation.done", date=ds, rows=output_rows)
     emit_quality("reconciliation", ds, silver_prefix, output_rows, source_rows,
                  amount_col=None, con=con)

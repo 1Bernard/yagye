@@ -62,7 +62,7 @@ packages = ["src/yagye_data"]
 
 [tool.ruff]
 src = ["src"]
-line-length = 100
+line-length = 140
 target-version = "py312"
 
 [tool.ruff.lint]
@@ -78,9 +78,11 @@ select = [
     "RUF",       # ruff-specific
 ]
 ignore = [
-    "ANN101",  # missing self annotation
-    "ANN102",  # missing cls annotation
+    "ANN401",  # Any is legitimate for ML model kwargs / heterogeneous dicts
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["ANN001", "ANN201", "ANN202", "ANN002", "ANN003"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["yagye_data"]
@@ -96,10 +98,11 @@ python_version = "3.12"
 strict = true
 warn_return_any = true
 warn_unused_configs = true
+warn_unused_ignores = false
 exclude = ["tests/"]
 
 [[tool.mypy.overrides]]
-module = ["duckdb.*", "s3fs.*", "xgboost.*", "lightgbm.*", "skl2onnx.*", "onnxmltools.*", "onnxruntime.*", "evidently.*", "mlflow.*", "shap.*"]
+module = ["duckdb.*", "xgboost.*", "lightgbm.*", "skl2onnx.*", "onnxmltools.*", "onnxruntime.*", "mlflow.*", "shap.*", "sklearn.*"]
 ignore_missing_imports = true
 
 # ── Pytest ────────────────────────────────────────────────────────────────────

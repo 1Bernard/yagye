@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 
-import pandas as pd
+import pandas as pd  # noqa: TC002
 
 from yagye_data.config import settings
 

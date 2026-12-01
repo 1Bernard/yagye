@@ -7,7 +7,7 @@ Grafana/Loki alert rules can fire on it.
 
 from __future__ import annotations
 
-import duckdb
+import duckdb  # noqa: TC002
 
 from yagye_data.shared.logging import get_logger
 

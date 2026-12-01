@@ -20,11 +20,11 @@ ONNX export: s3://yagye-ml-models/routing_predictor/{version}/model.onnx
 
 import io
 import tempfile
-from datetime import datetime
+from datetime import UTC, datetime
+from typing import Any
 
 import boto3
 import mlflow
-import onnxmltools
 import xgboost as xgb
 from onnxmltools.convert.xgboost.operator_converters.XGBoost import convert_xgboost
 from skl2onnx import to_onnx, update_registered_converter
@@ -39,12 +39,12 @@ update_registered_converter(
     options={"nocl": [True, False], "zipmap": [True, False, "columns"]},
 )
 
-from yagye_data.config import settings
-from yagye_data.shared.duckdb_client import get_connection
-from yagye_data.shared.logging import get_logger
-from yagye_data.shared.s3_client import s3_uri
-from yagye_data.training.evaluation import evaluate_classifier
-from yagye_data.training.gate import should_promote
+from yagye_data.config import settings  # noqa: E402
+from yagye_data.shared.duckdb_client import get_connection  # noqa: E402
+from yagye_data.shared.logging import get_logger  # noqa: E402
+from yagye_data.shared.s3_client import s3_uri  # noqa: E402
+from yagye_data.training.evaluation import evaluate_classifier  # noqa: E402
+from yagye_data.training.gate import should_promote  # noqa: E402
 
 logger = get_logger(__name__)
 
@@ -205,7 +205,7 @@ def _train_inner() -> None:
     # Use .values so XGBoost assigns f0,f1,... feature names, which onnxmltools requires.
     model.fit(X_train.values, y_train.values, eval_set=[(X_val.values, y_val.values)], verbose=False)
 
-    y_score = model.predict_proba(X_val.values)[:, 1]
+    y_score = model.predict_proba(X_val.values)[:, 1]  # type: ignore[union-attr]
     metrics = evaluate_classifier(
         y_true=y_val.values,
         y_score=y_score,
@@ -239,13 +239,13 @@ def _train_inner() -> None:
 
 
 def _upload_onnx(model_name: str, onnx_model: object) -> str:
-    version = datetime.utcnow().strftime("v%Y%m%d_%H%M%S")
+    version = datetime.now(tz=UTC).strftime("v%Y%m%d_%H%M%S")
     model_key = f"{model_name}/{version}/model.onnx"
     flag_key = f"{model_name}/champion.flag"
 
     model_bytes = onnx_model.SerializeToString()  # type: ignore[attr-defined]
 
-    kwargs: dict = {
+    kwargs: dict[str, Any] = {
         "region_name": settings.s3_region,
         "aws_access_key_id": settings.s3_access_key_id,
         "aws_secret_access_key": settings.s3_secret_access_key,

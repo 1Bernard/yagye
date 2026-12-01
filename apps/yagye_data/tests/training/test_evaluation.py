@@ -9,9 +9,6 @@ MLflow run so they run without a server.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any
-
 import numpy as np
 import pytest
 
@@ -76,7 +73,7 @@ def regression_dataset() -> tuple[np.ndarray, np.ndarray, xgb.XGBRegressor, np.n
 def test_evaluate_classifier_returns_metrics(
     binary_dataset: tuple,
 ) -> None:
-    X_val, y_val, y_score, model, X_train = binary_dataset
+    X_val, y_val, y_score, model, _X_train = binary_dataset
     feature_names = [f"f{i}" for i in range(X_val.shape[1])]
 
     metrics = evaluate_classifier(
@@ -237,7 +234,7 @@ def test_save_roc_curve_writes_file(
 ) -> None:
     from pathlib import Path
 
-    X_val, y_val, y_score, _, _ = binary_dataset
+    _X_val, y_val, y_score, _, _ = binary_dataset
     out = Path(tmp_path) / "roc.png"
     _save_roc_curve(y_val, y_score, out)
     assert out.exists()
@@ -249,7 +246,7 @@ def test_save_pr_curve_writes_file(
 ) -> None:
     from pathlib import Path
 
-    X_val, y_val, y_score, _, _ = binary_dataset
+    _X_val, y_val, y_score, _, _ = binary_dataset
     out = Path(tmp_path) / "pr.png"
     _save_pr_curve(y_val, y_score, out)
     assert out.exists()

@@ -12,7 +12,6 @@ from __future__ import annotations
 import logging
 import random
 
-import numpy as np
 import pandas as pd
 
 from yagye_data.config import settings
@@ -47,7 +46,7 @@ def _build_features(
     age_hours: float,
     has_right_ref: bool,
     settlement_offset_days: int = 0,
-) -> dict:
+) -> dict[str, int | float]:
     abs_delta = abs(difference)
     # Use the larger of expected/actual as the reference to avoid division by zero
     # when one side is 0 (e.g. missing_on_left has expected_amount=0).

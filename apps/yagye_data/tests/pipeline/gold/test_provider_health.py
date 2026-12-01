@@ -56,7 +56,7 @@ def _write_silver_payments(tmp_lake: Path, rows: list[dict], date: str = "2026-1
 
 
 def _gold_path(tmp_lake: Path) -> Path:
-    return tmp_lake / "gold" / "provider_health_hourly" / f"dt=2026-10-22" / "part.parquet"
+    return tmp_lake / "gold" / "provider_health_hourly" / "dt=2026-10-22" / "part.parquet"
 
 
 def test_success_rate_aggregation(

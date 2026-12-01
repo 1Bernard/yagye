@@ -15,7 +15,8 @@ ONNX export: s3://yagye-ml-models/risk_scorer/{version}/model.onnx
 
 import io
 import tempfile
-from datetime import datetime
+from datetime import UTC, datetime
+from typing import Any
 
 import boto3
 import lightgbm as lgb
@@ -57,7 +58,7 @@ def train() -> None:
 def _train_inner() -> None:
     logger.info("training.risk_scorer.start")
 
-    hyperparams = {
+    hyperparams: dict[str, Any] = {
         "n_estimators": 300,
         "max_depth": 5,
         "learning_rate": 0.03,
@@ -108,7 +109,7 @@ def _train_inner() -> None:
     )
     model.fit(X_train, y_train, eval_set=[(X_val, y_val)])
 
-    y_score = model.predict_proba(X_val)[:, 1]
+    y_score = model.predict_proba(X_val)[:, 1]  # type: ignore[call-overload]
     metrics = evaluate_classifier(
         y_true=y_val.values,
         y_score=y_score,
@@ -141,13 +142,13 @@ def _train_inner() -> None:
 
 
 def _upload_onnx(model_name: str, onnx_model: object) -> str:
-    version = datetime.utcnow().strftime("v%Y%m%d_%H%M%S")
+    version = datetime.now(tz=UTC).strftime("v%Y%m%d_%H%M%S")
     model_key = f"{model_name}/{version}/model.onnx"
     flag_key = f"{model_name}/champion.flag"
 
     model_bytes = onnx_model.SerializeToString()  # type: ignore[attr-defined]
 
-    kwargs: dict = {
+    kwargs: dict[str, Any] = {
         "region_name": settings.s3_region,
         "aws_access_key_id": settings.s3_access_key_id,
         "aws_secret_access_key": settings.s3_secret_access_key,

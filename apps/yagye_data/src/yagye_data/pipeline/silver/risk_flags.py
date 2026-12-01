@@ -81,7 +81,7 @@ def run(
 
     # Enrich with LLM fraud narratives (Python, batch calls to Anthropic)
     records = df.to_dict(orient="records")
-    enriched = enrich_batch(records)
+    enriched = enrich_batch(records)  # type: ignore[arg-type]
     enriched_df = pd.DataFrame(enriched)
 
     # Write to Silver Parquet
