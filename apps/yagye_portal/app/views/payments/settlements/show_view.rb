@@ -61,8 +61,6 @@ module Payments
                 plain @settlement.period_label
               end
               p(class: "#{TYPE_CAPTION} mt-[5px]") do
-                plain @settlement.provider_code&.humanize || "—"
-                plain " · "
                 plain (@settlement.mode || "live").capitalize
               end
             end
@@ -315,11 +313,8 @@ module Payments
                   span(class: TYPE_MONO) { plain code.presence || "—" }
                 end
               end
-              list.row("Rail") do
-                div do
-                  span(class: "#{TYPE_MONO} text-gray-800") { plain @settlement.provider_code || "—" }
-                  span(class: "block #{TYPE_CAPTION} capitalize mt-px") { plain @settlement.mode || "—" }
-                end
+              list.row("Mode") do
+                span(class: "#{TYPE_MONO} text-gray-800 capitalize") { plain @settlement.mode || "—" }
               end
               list.row("Dispatch ref", stacked: true) { copyable_mono(@settlement.bank_dispatch_ref || "Pending") }
               list.row("Dispatched at",

@@ -81,6 +81,17 @@ defmodule YagyeCore.Reserves do
     |> Repo.update()
   end
 
+  @doc """
+  Creates a reserve policy that is immediately active, bypassing the two-person
+  approval and merchant acknowledgment workflow. Used at KYB approval to provision
+  default reserve settings for newly live merchants.
+  """
+  def system_create_policy(merchant_id, attrs) do
+    %MerchantReserve{}
+    |> MerchantReserve.system_create_changeset(Map.put(attrs, :merchant_id, merchant_id))
+    |> Repo.insert()
+  end
+
   def auto_activate_policy(%MerchantReserve{} = reserve) do
     reserve
     |> MerchantReserve.auto_activate_changeset()

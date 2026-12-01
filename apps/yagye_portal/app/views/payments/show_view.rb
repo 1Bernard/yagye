@@ -4,14 +4,15 @@ module Payments
   class ShowView < ApplicationComponent
     include UI::Theme
 
-    def initialize(payment:, events: [], can_refund: false, can_view_pii: false, other_payments: [], dispute: nil, reserve_hold: nil)
-      @payment        = payment
-      @events         = events
-      @can_refund     = can_refund
-      @can_view_pii   = can_view_pii
-      @other_payments = other_payments
-      @dispute        = dispute
-      @reserve_hold   = reserve_hold
+    def initialize(payment:, events: [], can_refund: false, can_view_pii: false, other_payments: [], dispute: nil, reserve_hold: nil, can_simulate_dispute: false)
+      @payment               = payment
+      @events                = events
+      @can_refund            = can_refund
+      @can_view_pii          = can_view_pii
+      @other_payments        = other_payments
+      @dispute               = dispute
+      @reserve_hold          = reserve_hold
+      @can_simulate_dispute  = can_simulate_dispute
     end
 
     def view_template
@@ -47,7 +48,7 @@ module Payments
       div(class: "flex flex-col gap-5") do
         timeline_card
         receipt_card if @payment.core_payment_id.present?
-        actions_card if @can_refund && @payment.status == "paid"
+        actions_card if (@can_refund || @can_simulate_dispute) && @payment.status == "paid"
         customer_payments_card if @other_payments.any?
       end
     end
@@ -245,15 +246,33 @@ module Payments
       render UI::Card.new do |c|
         c.header("Actions")
         c.body do
-          div(class: "flex flex-col gap-2") do
-            a(href: refund_modal_payment_path(@payment),
-              class: "#{BTN_DANGER} w-full justify-center",
-              data: { turbo_frame: "modal-frame" }) do
-              render UI::Icon.new(:refresh, class: ICON_SM)
-              plain "Issue refund"
+          div(class: "flex flex-col gap-3") do
+            if @can_refund
+              div(class: "flex flex-col gap-2") do
+                a(href: refund_modal_payment_path(@payment),
+                  class: "#{BTN_DANGER} w-full justify-center",
+                  data: { turbo_frame: "modal-frame" }) do
+                  render UI::Icon.new(:refresh, class: ICON_SM)
+                  plain "Issue refund"
+                end
+                p(class: "#{TYPE_CAPTION} text-center") do
+                  plain "Refunds are processed within 5–10 business days."
+                end
+              end
             end
-            p(class: "#{TYPE_CAPTION} text-center mt-1") do
-              plain "Refunds are processed within 5–10 business days."
+
+            if @can_simulate_dispute
+              div(class: "#{@can_refund ? 'border-t border-gray-100 pt-3' : ''}") do
+                a(href: simulate_dispute_modal_payment_path(@payment),
+                  class: "#{BTN_SECONDARY} w-full justify-center",
+                  data: { turbo_frame: "modal-frame" }) do
+                  render UI::Icon.new(:flag, class: ICON_SM)
+                  plain "Simulate dispute"
+                end
+                p(class: "#{TYPE_CAPTION} text-center mt-1") do
+                  plain "Test mode only — raises a simulated chargeback."
+                end
+              end
             end
           end
         end

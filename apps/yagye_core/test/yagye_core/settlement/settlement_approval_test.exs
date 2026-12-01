@@ -29,6 +29,16 @@ defmodule YagyeCore.Settlement.SettlementApprovalTest do
     )
   end
 
+  defp period_args(batch) do
+    %{
+      "merchant_id" => Ecto.UUID.cast!(batch.merchant_id),
+      "currency" => batch.currency,
+      "mode" => batch.mode,
+      "period_start" => DateTime.to_iso8601(batch.period_start),
+      "period_end" => DateTime.to_iso8601(batch.period_end)
+    }
+  end
+
   defp insert_controls(merchant, attrs \\ %{}) do
     Repo.insert!(
       %MerchantSettlementControls{
@@ -90,7 +100,7 @@ defmodule YagyeCore.Settlement.SettlementApprovalTest do
       assert updated.dispatch_approved_by == "USR-APPROVER1"
       assert updated.dispatch_approved_at != nil
 
-      assert_enqueued(worker: BankDispatchWorker, args: %{"batch_id" => batch.id})
+      assert_enqueued(worker: BankDispatchWorker, args: period_args(batch))
     end
 
     test "fails with unauthorized_approver for user not in list", %{
@@ -183,7 +193,7 @@ defmodule YagyeCore.Settlement.SettlementApprovalTest do
       insert_controls(merchant, %{approval_threshold: 100_000})
       batch = insert_batch(merchant, provider, %{gross_amount: 500_000, state: "settled"})
 
-      assert :ok = perform_job(BankDispatchWorker, %{"batch_id" => batch.id})
+      assert :ok = perform_job(BankDispatchWorker, period_args(batch))
 
       reloaded = Repo.get!(SettlementBatch, batch.id)
       assert reloaded.state == "awaiting_approval"
@@ -194,7 +204,7 @@ defmodule YagyeCore.Settlement.SettlementApprovalTest do
 
       # Will attempt the provider call; without a credential/simulator it errors,
       # but it must NOT enter awaiting_approval — it should try to dispatch.
-      perform_job(BankDispatchWorker, %{"batch_id" => batch.id})
+      perform_job(BankDispatchWorker, period_args(batch))
 
       reloaded = Repo.get!(SettlementBatch, batch.id)
       assert reloaded.state != "awaiting_approval"
@@ -214,7 +224,7 @@ defmodule YagyeCore.Settlement.SettlementApprovalTest do
         })
 
       # Tries to call provider, not enter gate
-      perform_job(BankDispatchWorker, %{"batch_id" => batch.id})
+      perform_job(BankDispatchWorker, period_args(batch))
 
       reloaded = Repo.get!(SettlementBatch, batch.id)
       assert reloaded.state != "awaiting_approval"

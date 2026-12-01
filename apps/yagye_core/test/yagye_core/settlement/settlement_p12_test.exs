@@ -10,6 +10,15 @@ defmodule YagyeCore.Settlement.SettlementP12Test do
   setup do
     merchant = Fixtures.approved_merchant_fixture()
     provider = Fixtures.simulator_provider_fixture()
+
+    # Zero out the auto-provisioned reserve so settlement fee calculations
+    # are unaffected by reserves in these mechanics-focused tests.
+    SettlementContext.upsert_settlement_controls(merchant.id, %{
+      merchant_id: merchant.id,
+      reserve_rate_bps: 0,
+      updated_by: "test"
+    })
+
     %{merchant: merchant, provider: provider}
   end
 

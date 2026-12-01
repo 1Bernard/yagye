@@ -30,8 +30,27 @@ defmodule YagyeCore.Settlement.Workers.SettlementSchedulerWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
+    combos = fetch_unsettled_combos()
+
+    # Simulation-mode payments settle on every scheduler run, bypassing business-
+    # day and provider-cutoff checks since no real bank is involved.  On-hold and
+    # frequency guards still apply — they are merchant policy, not bank availability.
+    combos
+    |> Enum.filter(&(&1.mode == "simulation"))
+    |> Enum.each(fn %{merchant_id: mid, provider_id: pid, currency: cur, mode: mode} ->
+      controls = Settlement.get_settlement_controls(mid)
+
+      cond do
+        on_hold?(controls) -> :skip
+        not frequency_day?(controls) -> :skip
+        true -> dispatch_batch(mid, pid, cur, mode)
+      end
+    end)
+
+    # Live / sandbox payments respect the business calendar and provider cutoffs.
     if business_day?() do
-      fetch_unsettled_combos()
+      combos
+      |> Enum.reject(&(&1.mode == "simulation"))
       |> Enum.each(&maybe_schedule_batch/1)
     end
 

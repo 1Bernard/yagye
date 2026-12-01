@@ -12,6 +12,7 @@ module Payouts
 
     def call
       scope   = @merchant_code ? PortalSettlement.for_merchant(@merchant_code) : PortalSettlement.all
+      scope   = scope.where(mode: Current.mode) if Current.mode.present?
       pending = scope.where(state: PENDING_STATES)
 
       {

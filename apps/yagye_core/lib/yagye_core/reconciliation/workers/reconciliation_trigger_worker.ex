@@ -34,8 +34,15 @@ defmodule YagyeCore.Reconciliation.Workers.ReconciliationTriggerWorker do
              merchant_id: batch.merchant_id,
              currency: batch.currency
            ) do
-        {:ok, _run} -> :ok
-        {:error, reason} -> {:error, reason}
+        {:ok, run} ->
+          batch
+          |> Ecto.Changeset.change(reconciliation_run_id: run.id)
+          |> Repo.update!()
+
+          :ok
+
+        {:error, reason} ->
+          {:error, reason}
       end
     else
       :ok

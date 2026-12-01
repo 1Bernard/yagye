@@ -13,7 +13,7 @@ module Payments
           head do
             meta(charset: "UTF-8")
             meta(name: "viewport", content: "width=device-width, initial-scale=1")
-            title { plain "Payout Statement — #{@payout.payout_code}" }
+            title { plain "Payout Statement — #{@payout.settlement_code}" }
             style do
               raw safe(<<~CSS)
                 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -55,15 +55,15 @@ module Payments
               div(class: "meta") do
                 plain "Generated #{fmt_datetime_utc(Time.current)}"
                 br
-                plain "Payout code: #{@payout.payout_code}"
+                plain "Settlement ref: #{@payout.settlement_code}"
               end
             end
 
             div(class: "stat-grid") do
-              stat_cell("Amount",       @payout.formatted_amount)
+              stat_cell("Net amount",   @payout.formatted_expected_net)
               stat_cell("Status",       @payout.state.humanize)
-              stat_cell("Destination",  @payout.destination_type&.humanize || "—")
-              stat_cell("Scheduled",    fmt_date(@payout.scheduled_for))
+              stat_cell("Period",       @payout.period_label)
+              stat_cell("Dispatched",   @payout.bank_dispatched_at ? fmt_date(@payout.bank_dispatched_at) : "—")
               stat_cell("Merchant",     @payout.merchant_code || "—")
               stat_cell("Currency",     @payout.currency)
             end
@@ -76,17 +76,19 @@ module Payments
                 end
               end
               tbody do
-                detail_row("Payout code",        @payout.payout_code,                    mono: true)
-                detail_row("Merchant code",       @payout.merchant_code || "—",           mono: true)
-                detail_row("Amount",              @payout.formatted_amount)
-                detail_row("Currency",            @payout.currency)
-                detail_row("Status",              @payout.state.humanize)
-                detail_row("Mode",                @payout.mode&.capitalize || "—")
-                detail_row("Destination type",    @payout.destination_type&.humanize || "—")
-                detail_row("Destination",         @payout.destination_fingerprint || "—", mono: true)
-                detail_row("Scheduled for",       fmt_datetime_utc(@payout.scheduled_for))
-                detail_row("Last updated",        fmt_datetime_utc(@payout.last_applied_at))
-                detail_row("Failure code",        @payout.failure_code || "—",            mono: true) if @payout.failure_code.present?
+                detail_row("Settlement ref",  @payout.settlement_code,                              mono: true)
+                detail_row("Merchant code",   @payout.merchant_code || "—",                         mono: true)
+                detail_row("Period",          @payout.period_label)
+                detail_row("Net amount",      @payout.formatted_expected_net)
+                detail_row("Gross amount",    @payout.formatted_gross_amount)
+                detail_row("Platform fees",   @payout.formatted_platform_fees)
+                detail_row("Currency",        @payout.currency)
+                detail_row("Status",          @payout.state.humanize)
+                detail_row("Mode",            @payout.mode&.capitalize || "—")
+                detail_row("Dispatch ref",    @payout.bank_dispatch_ref || "—",                     mono: true)
+                detail_row("Dispatched at",   @payout.bank_dispatched_at ? fmt_datetime_utc(@payout.bank_dispatched_at) : "—")
+                detail_row("Last updated",    fmt_datetime_utc(@payout.last_applied_at))
+                detail_row("Rejection reason", @payout.dispatch_rejection_reason, mono: false) if @payout.dispatch_rejection_reason.present?
               end
             end
 

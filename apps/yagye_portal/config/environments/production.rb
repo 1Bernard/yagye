@@ -73,11 +73,13 @@ Rails.application.configure do
   # config.action_mailer.raise_delivery_errors = false
 
   # Set host to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: ENV.fetch("PORTAL_HOST", "portal.yagye.com") }
+  _url_protocol = ENV["PORTAL_DISABLE_SSL"] ? "http" : "https"
+  config.action_mailer.default_url_options = { host: ENV.fetch("PORTAL_HOST", "portal.yagye.com"), protocol: _url_protocol }
 
   # Allow route URL helpers used outside of request context (e.g. models) to generate absolute URLs.
   config.after_initialize do
-    Rails.application.routes.default_url_options = { host: ENV.fetch("PORTAL_HOST", "portal.yagye.com"), protocol: "https" }
+    _proto = ENV["PORTAL_DISABLE_SSL"] ? "http" : "https"
+    Rails.application.routes.default_url_options = { host: ENV.fetch("PORTAL_HOST", "portal.yagye.com"), protocol: _proto }
   end
 
   # SMTP relay for transactional email.
@@ -105,8 +107,11 @@ Rails.application.configure do
   # Only use :id for inspections in production.
   config.active_record.attributes_for_inspect = [ :id ]
 
-  # DNS rebinding protection — only accept requests for our own host.
-  config.hosts = [ ENV.fetch("PORTAL_HOST", "portal.yagye.com") ]
+  # DNS rebinding protection — only accept requests for known hosts.
+  # PORTAL_EXTRA_HOSTS allows comma-separated additional hosts (e.g. localhost:3000
+  # when running behind Docker with port mapping, or an ngrok URL for external access).
+  extra_hosts = ENV.fetch("PORTAL_EXTRA_HOSTS", "").split(",").map(&:strip).reject(&:empty?)
+  config.hosts = [ ENV.fetch("PORTAL_HOST", "portal.yagye.com") ] + extra_hosts
   config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
 
   # Request logging is handled by config/initializers/request_logging.rb which

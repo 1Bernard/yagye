@@ -3,6 +3,7 @@ defmodule YagyeCore.Settlement.Workers.SettlementProcessorWorker do
 
   use Oban.Worker, queue: :settlement, max_attempts: 3
 
+  require Logger
   require OpenTelemetry.Tracer
 
   alias Ecto.Multi
@@ -29,6 +30,7 @@ defmodule YagyeCore.Settlement.Workers.SettlementProcessorWorker do
 
   defp process(%SettlementBatch{} = batch) do
     fee_totals = compute_fee_totals(batch)
+    maybe_warn_missing_reserve(batch, fee_totals)
     cross_net_amount = compute_cross_net_amount(batch)
     net_after_cross_net = fee_totals.expected_net - cross_net_amount
 
@@ -68,7 +70,21 @@ defmodule YagyeCore.Settlement.Workers.SettlementProcessorWorker do
         })
       end)
       |> Multi.run(:bank_dispatch_job, fn _repo, %{settled: b} ->
-        BankDispatchWorker.new(%{batch_id: b.id}) |> Oban.insert()
+        BankDispatchWorker.new(
+          %{
+            merchant_id: b.merchant_id,
+            currency: b.currency,
+            mode: b.mode,
+            period_start: DateTime.to_iso8601(b.period_start),
+            period_end: DateTime.to_iso8601(b.period_end)
+          },
+          unique: [
+            period: :infinity,
+            fields: [:args],
+            keys: [:merchant_id, :currency, :mode, :period_start, :period_end]
+          ]
+        )
+        |> Oban.insert()
       end)
       |> Repo.transaction()
 
@@ -82,6 +98,20 @@ defmodule YagyeCore.Settlement.Workers.SettlementProcessorWorker do
         {:error, reason}
     end
   end
+
+  defp maybe_warn_missing_reserve(%SettlementBatch{mode: "live"} = batch, fee_totals) do
+    if Map.get(fee_totals, :reserved_amount, 0) == 0 do
+      Logger.warning(
+        "[SettlementProcessorWorker] live batch has no reserve deduction",
+        merchant_id: batch.merchant_id,
+        batch_id: batch.id,
+        gross_amount: batch.gross_amount,
+        currency: batch.currency
+      )
+    end
+  end
+
+  defp maybe_warn_missing_reserve(_batch, _fee_totals), do: :ok
 
   defp compute_fee_totals(batch) do
     case Settlement.compute_batch_fee_totals(batch) do

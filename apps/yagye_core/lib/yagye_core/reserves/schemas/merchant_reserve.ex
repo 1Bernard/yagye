@@ -83,6 +83,43 @@ defmodule YagyeCore.Reserves.Schemas.MerchantReserve do
     change(reserve, %{active: true, status: "active"})
   end
 
+  @doc """
+  Creates a reserve policy that is immediately active, bypassing the two-person
+  approval and merchant acknowledgment workflow. Intended only for system-initiated
+  provisioning (e.g. at KYB approval). Operator-created policies must go through
+  the standard approval workflow.
+  """
+  def system_create_changeset(reserve, attrs) do
+    now = DateTime.utc_now()
+
+    reserve
+    |> cast(attrs, [
+      :merchant_id,
+      :mode,
+      :kind,
+      :percentage_bps,
+      :fixed_amount,
+      :currency,
+      :hold_days,
+      :reason,
+      :created_by
+    ])
+    |> validate_required([:merchant_id, :mode, :kind, :currency])
+    |> validate_inclusion(:mode, @valid_modes)
+    |> validate_inclusion(:kind, @valid_kinds)
+    |> validate_length(:currency, is: 3)
+    |> validate_kind_fields()
+    |> validate_number(:percentage_bps, greater_than: 0, less_than_or_equal_to: 10_000)
+    |> validate_number(:fixed_amount, greater_than: 0)
+    |> validate_number(:hold_days, greater_than: 0)
+    |> foreign_key_constraint(:merchant_id)
+    |> put_change(:status, "active")
+    |> put_change(:active, true)
+    |> put_change(:approved_by, "system")
+    |> put_change(:acknowledged_by, "system")
+    |> put_change(:acknowledged_at, now)
+  end
+
   def deactivate_changeset(reserve) do
     change(reserve, %{active: false, status: "inactive"})
   end

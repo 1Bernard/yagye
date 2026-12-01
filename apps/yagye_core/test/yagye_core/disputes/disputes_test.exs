@@ -4,6 +4,7 @@ defmodule YagyeCore.Disputes.DisputesTest do
   alias YagyeCore.CheckoutSessions
   alias YagyeCore.Disputes
   alias YagyeCore.Fixtures
+  alias YagyeCore.Outbox.Schemas.OutboxMessage
   alias YagyeCore.Payments.Schemas.PaymentAttempt
   alias YagyeCore.Pricing.Schemas.FeeRecord
   alias YagyeCore.Repo
@@ -73,6 +74,80 @@ defmodule YagyeCore.Disputes.DisputesTest do
       # Fetch the now-resolved dispute
       {:ok, resolved} = Disputes.get_dispute(dispute.public_id)
       assert {:error, :already_resolved} = Disputes.resolve_dispute(resolved, :lost)
+    end
+
+    test "won outcome clears settlement_batch_id so payment is eligible for re-sweep", %{
+      merchant: merchant
+    } do
+      {payment, batch} = payment_in_batch(merchant)
+      assert payment.settlement_batch_id == batch.id
+
+      {:ok, {dispute, _}} = Disputes.create_dispute(payment, dispute_attrs(payment))
+      {:ok, {_dispute, resolved_payment}} = Disputes.resolve_dispute(dispute, :won)
+
+      # Reload from DB — transitioned_payment in Multi result predates the clear step.
+      assert is_nil(Repo.reload!(resolved_payment).settlement_batch_id)
+    end
+
+    test "lost outcome with no reserve hold emits dispute.chargeback_uncovered outbox event", %{
+      merchant: merchant
+    } do
+      payment = Fixtures.succeeded_payment_fixture(merchant)
+      {:ok, {dispute, _}} = Disputes.create_dispute(payment, dispute_attrs(payment))
+
+      {:ok, _} = Disputes.resolve_dispute(dispute, :lost)
+
+      uncovered =
+        Repo.one(
+          from m in OutboxMessage, where: m.event_type == "dispute.chargeback_uncovered", limit: 1
+        )
+
+      assert uncovered != nil
+      assert uncovered.mode == payment.mode
+    end
+
+    test "lost outcome WITH reserve hold draws the hold and does not emit chargeback_uncovered",
+         %{merchant: merchant} do
+      {:ok, _} =
+        YagyeCore.Reserves.system_create_policy(merchant.id, %{
+          mode: "live",
+          kind: "rolling",
+          currency: "GHS",
+          percentage_bps: 1_000,
+          hold_days: 60
+        })
+
+      payment = Fixtures.succeeded_payment_fixture(merchant, %{amount: 10_000, mode: "live"})
+      {:ok, _hold} = YagyeCore.Reserves.create_hold(payment)
+      {:ok, {dispute, _}} = Disputes.create_dispute(payment, dispute_attrs(payment))
+
+      {:ok, _} = Disputes.resolve_dispute(dispute, :lost)
+
+      count =
+        Repo.aggregate(
+          from(m in OutboxMessage, where: m.event_type == "dispute.chargeback_uncovered"),
+          :count
+        )
+
+      assert count == 0
+
+      holds = YagyeCore.Reserves.holds_for_payment(payment.id)
+      assert Enum.any?(holds, &(&1.state == "drawn"))
+    end
+
+    test "won outcome does not emit chargeback_uncovered outbox event", %{merchant: merchant} do
+      {payment, _batch} = payment_in_batch(merchant)
+
+      {:ok, {dispute, _}} = Disputes.create_dispute(payment, dispute_attrs(payment))
+      {:ok, _} = Disputes.resolve_dispute(dispute, :won)
+
+      count =
+        Repo.aggregate(
+          from(m in OutboxMessage, where: m.event_type == "dispute.chargeback_uncovered"),
+          :count
+        )
+
+      assert count == 0
     end
   end
 
@@ -381,5 +456,28 @@ defmodule YagyeCore.Disputes.DisputesTest do
 
   defp dispute_attrs(payment) do
     %{network: "MTN", reason: "fraud", amount: payment.amount}
+  end
+
+  # Creates a succeeded payment that has been swept into a settlement batch so
+  # settlement_batch_id is non-nil — mirrors the BankDispatchWorker test helper.
+  defp payment_in_batch(merchant) do
+    provider = Fixtures.simulator_provider_fixture()
+    payment = Fixtures.succeeded_payment_fixture(merchant)
+
+    Repo.insert!(
+      PaymentAttempt.changeset(%PaymentAttempt{}, %{
+        payment_id: payment.id,
+        provider_id: provider.id,
+        attempt_number: 1,
+        state: "succeeded",
+        provider_reference: "chg_batch_#{System.unique_integer([:positive])}",
+        idempotency_token: Uniq.UUID.uuid7()
+      })
+    )
+
+    {:ok, batch} =
+      YagyeCore.Settlement.create_batch(merchant.id, provider.id, payment.currency, payment.mode)
+
+    {Repo.reload!(payment), batch}
   end
 end

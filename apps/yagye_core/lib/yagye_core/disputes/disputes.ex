@@ -384,6 +384,22 @@ defmodule YagyeCore.Disputes do
     |> Multi.run(:transitioned_payment, fn _repo, %{payment: payment} ->
       transition_payment(payment, to_state)
     end)
+    |> Multi.run(:clear_batch_stamp, fn _repo, %{transitioned_payment: p} ->
+      # Won dispute: clear settlement_batch_id so the sweep picks it up again.
+      # Without this the payment stays excluded from sweepable_states and the
+      # merchant is never re-paid for the payment they won back.
+      if outcome == :won and not is_nil(p.settlement_batch_id) do
+        {_n, _} =
+          Repo.update_all(
+            from(pay in Payment, where: pay.id == ^p.id),
+            set: [settlement_batch_id: nil]
+          )
+
+        {:ok, :cleared}
+      else
+        {:ok, :no_op}
+      end
+    end)
     |> Multi.run(:event, fn _repo, %{transitioned_payment: p} ->
       insert_payment_event(p, "payment.#{to_state}", "disputed", to_state)
     end)
@@ -392,6 +408,35 @@ defmodule YagyeCore.Disputes do
     end)
     |> Multi.run(:draw_reserve, fn _repo, %{dispute: d, transitioned_payment: p} ->
       draw_reserve_if_lost(outcome, p, d.id)
+    end)
+    |> Multi.run(:exposure_alert, fn _repo,
+                                     %{
+                                       draw_reserve: reserve_result,
+                                       dispute: d,
+                                       transitioned_payment: p
+                                     } ->
+      # Lost dispute with no reserve hold: emit an alert so ops can manually
+      # recover via future settlement offset.  When a hold was drawn, the loss is
+      # already covered so no alert is needed.
+      if outcome == :lost and reserve_result == :no_hold do
+        Outbox.build_changeset(
+          p,
+          "dispute.chargeback_uncovered",
+          %{
+            dispute_id: d.public_id,
+            payment_id: p.public_id,
+            merchant_code: merchant_code(p.merchant_id),
+            amount: d.amount,
+            currency: d.currency,
+            mode: p.mode,
+            reason: d.reason
+          },
+          correlation_id: d.public_id
+        )
+        |> Repo.insert()
+      else
+        {:ok, :no_exposure}
+      end
     end)
     |> Multi.insert(:dispute_outbox, fn %{dispute: d, transitioned_payment: p} ->
       Outbox.build_changeset(

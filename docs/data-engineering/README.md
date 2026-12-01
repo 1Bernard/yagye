@@ -538,7 +538,7 @@ s3://yagye-lake-gold/                          (Gold)
     date={YYYY-MM-DD}/hour={HH}/
       part-0001.parquet
   merchant_features_weekly/
-    week={YYYY-W{WW}}/
+    week={YYYY-W{WW}}=\
       part-0001.parquet
   payments_daily/
     date={YYYY-MM-DD}/

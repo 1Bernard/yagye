@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
 class PortalIpAllowlistPolicy < ApplicationPolicy
-  def create?  = permitted?("team.manage") || internal_staff?
-  def destroy? = permitted?("team.manage") || internal_staff?
+  def create?  = permitted?("developers.manage_allowlists") || internal_staff?
+  def destroy? = permitted?("developers.manage_allowlists") || internal_staff?
 end

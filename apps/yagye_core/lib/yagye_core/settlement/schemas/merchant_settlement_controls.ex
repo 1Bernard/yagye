@@ -22,7 +22,7 @@ defmodule YagyeCore.Settlement.Schemas.MerchantSettlementControls do
     field :minimum_payout_pesewas, :integer, default: 5_000
     field :settlement_frequency, :string, default: "daily"
     field :reserve_rate_bps, :integer, default: 0
-    field :reserve_release_days, :integer, default: 90
+    field :reserve_release_days, :integer, default: 60
     field :early_settlement_enabled, :boolean, default: false
     field :on_hold, :boolean, default: false
     field :hold_reason, :string

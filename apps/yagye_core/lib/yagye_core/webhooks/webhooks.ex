@@ -46,6 +46,50 @@ defmodule YagyeCore.Webhooks do
     |> Repo.update()
   end
 
+  def list_webhook_events(opts \\ []) do
+    import Ecto.Query
+
+    provider_code = Keyword.get(opts, :provider_code)
+    event_type = Keyword.get(opts, :event_type)
+    state = Keyword.get(opts, :state)
+    limit = Keyword.get(opts, :limit, 50)
+    starting_after = Keyword.get(opts, :starting_after)
+
+    base =
+      from(w in WebhookEvent,
+        order_by: [desc: w.inserted_at],
+        limit: ^(limit + 1)
+      )
+
+    base = if provider_code, do: where(base, [w], w.provider_code == ^provider_code), else: base
+    base = if event_type, do: where(base, [w], w.event_type == ^event_type), else: base
+    base = if state, do: where(base, [w], w.state == ^state), else: base
+
+    base =
+      if starting_after do
+        case Repo.get(WebhookEvent, starting_after) do
+          nil -> base
+          cursor -> where(base, [w], w.inserted_at < ^cursor.inserted_at)
+        end
+      else
+        base
+      end
+
+    rows = Repo.all(base)
+    has_more = length(rows) > limit
+    data = Enum.take(rows, limit)
+    next = if has_more, do: List.last(data) && List.last(data).id, else: nil
+
+    %{data: data, has_more: has_more, next: next}
+  end
+
+  def get_webhook_event(id) do
+    case Repo.get(WebhookEvent, id) do
+      nil -> {:error, :not_found}
+      evt -> {:ok, evt}
+    end
+  end
+
   def mark_failed(%WebhookEvent{} = webhook, error) do
     webhook
     |> WebhookEvent.changeset(%{state: "failed", error: error})

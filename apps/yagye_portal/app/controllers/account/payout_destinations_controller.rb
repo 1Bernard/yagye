@@ -6,7 +6,7 @@ module Account
     skip_before_action :require_merchant_user!, only: %i[verify_modal verify reject_modal reject]
 
     def create
-      skip_authorization
+      authorize :payout_destinations, :create?
       attrs = build_attrs
       result = CoreApiClient.new.create_payout_destination(current_user.merchant_code, attrs)
 
@@ -19,7 +19,7 @@ module Account
     end
 
     def set_default
-      skip_authorization
+      authorize :payout_destinations, :set_default?
       result = CoreApiClient.new.update_default_payout_destination(
         current_user.merchant_code,
         params[:id]
@@ -34,7 +34,7 @@ module Account
     end
 
     def remove_modal
-      skip_authorization
+      authorize :payout_destinations, :destroy?
       render UI::ConfirmModal.new(
         title:          "Remove payout account",
         body:           "This payout account will be permanently removed. This cannot be undone.",
@@ -46,7 +46,7 @@ module Account
     end
 
     def destroy
-      skip_authorization
+      authorize :payout_destinations, :destroy?
       result = CoreApiClient.new.deactivate_payout_destination(
         current_user.merchant_code,
         params[:id]
@@ -142,7 +142,7 @@ module Account
 
       {
         kind:            kind,
-        mode:            Current.mode || "live",
+        mode:            Current.mode == "live" ? "live" : "simulation",
         currency:        "GHS",
         account_details: account_details,
         added_by:        current_user.user_code

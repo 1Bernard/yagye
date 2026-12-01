@@ -28,7 +28,7 @@ module Payments
             title:    "Payouts",
             subtitle: "Scheduled and completed disbursements to your bank account."
           ) do
-            if helpers.policy(PortalPayoutRequest).create?
+            if Current.mode == "live" && helpers.policy(PortalPayoutRequest).create?
               render UI::Button.new(variant: :primary, href: new_payout_request_path,
                                    data: { turbo_frame: "drawer-frame" }) do
                 render UI::Icon.new(:plus, class: ICON_SM)
@@ -215,14 +215,14 @@ module Payments
           end
 
           p(class: "text-[20px] font-bold text-gray-900 tabular-nums leading-tight mb-1") do
-            plain p.formatted_amount
+            plain p.formatted_expected_net
           end
-          p(class: "#{TYPE_CAPTION} mb-4") { plain p.destination_type&.humanize || "—" }
+          p(class: "#{TYPE_CAPTION} mb-4") { plain p.period_label }
 
           div(class: "flex items-center justify-between pt-3 border-t border-gray-50") do
             div do
-              p(class: "text-[10.5px] text-gray-400 font-medium uppercase tracking-wide") { plain "Scheduled" }
-              p(class: TYPE_BODY_MD) { plain fmt_date(p.scheduled_for) }
+              p(class: "text-[10.5px] text-gray-400 font-medium uppercase tracking-wide") { plain "Dispatched" }
+              p(class: TYPE_BODY_MD) { plain p.bank_dispatched_at ? fmt_date(p.bank_dispatched_at) : "—" }
             end
             span(class: "flex w-[13px] h-[13px] text-gray-300 flex-shrink-0 " \
                         "group-hover:text-gray-500 group-hover:translate-x-[2px] transition-all") do
@@ -244,12 +244,11 @@ module Payments
           t.column("#", class: "text-gray-400 tabular-nums text-right w-8") do |_, i|
             plain((offset + i + 1).to_s)
           end
-          t.column("Payout code") { |p| span(class: TYPE_MONO) { plain p.payout_code.first(16) } }
-          t.column("Amount", class: "text-right tabular-nums font-medium") { |p| plain p.formatted_amount }
-          t.column("Destination") { |p| plain p.destination_type&.humanize || "—" }
-          t.column("Status")       { |p| render UI::StatusBadge.new(status: p.state) }
-          t.column("Scheduled")   { |p| plain fmt_date(p.scheduled_for) }
-          t.column("Updated")     { |p| plain fmt_datetime(p.last_applied_at) }
+          t.column("Ref") { |p| span(class: TYPE_MONO) { plain p.settlement_code.first(16) } }
+          t.column("Period")                                                   { |p| plain p.period_label }
+          t.column("Net amount", class: "text-right tabular-nums font-medium") { |p| plain p.formatted_expected_net }
+          t.column("Status")                                                   { |p| render UI::StatusBadge.new(status: p.state) }
+          t.column("Dispatched")                                               { |p| plain p.bank_dispatched_at ? fmt_date(p.bank_dispatched_at) : "—" }
 
           t.actions do |p|
             a(href: payout_path(p), class: DROPDOWN_ITEM) do

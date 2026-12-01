@@ -6,10 +6,10 @@ module Portal
   # known role key so views never hardcode parallel arrays.
   module RoleMetadata
     MERCHANT = [
-      { key: "merchant_owner",     label: "Owner",     hint: "Full account access",            icon: :shield,   palette: "brand"  },
-      { key: "merchant_finance",   label: "Finance",   hint: "Payouts, settlements & reports", icon: :wallet,   palette: "green"  },
-      { key: "merchant_developer", label: "Developer", hint: "API keys, webhooks, event logs", icon: :key,      palette: "purple" },
-      { key: "merchant_support",   label: "Support",   hint: "View payments and disputes",     icon: :headset,  palette: "teal"   }
+      { key: "merchant_owner",     label: "Owner",     hint: "Full access including payout accounts, team, and dispute approval",    icon: :shield,   palette: "brand"  },
+      { key: "merchant_finance",   label: "Finance",   hint: "Payments, payouts, settlements, invoices and payment links",           icon: :wallet,   palette: "green"  },
+      { key: "merchant_developer", label: "Developer", hint: "API keys, webhooks, payment view, and allowlist management",           icon: :key,      palette: "purple" },
+      { key: "merchant_support",   label: "Support",   hint: "View payments with customer details and handle dispute evidence",      icon: :headset,  palette: "teal"   }
     ].freeze
 
     INTERNAL = [

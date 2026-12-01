@@ -176,7 +176,14 @@ defmodule YagyeCore.Settlement do
         })
       end)
       |> Multi.run(:re_enqueue, fn _repo, %{batch: b} ->
-        BankDispatchWorker.new(%{batch_id: b.id}) |> Oban.insert()
+        BankDispatchWorker.new(%{
+          merchant_id: b.merchant_id,
+          currency: b.currency,
+          mode: b.mode,
+          period_start: DateTime.to_iso8601(b.period_start),
+          period_end: DateTime.to_iso8601(b.period_end)
+        })
+        |> Oban.insert()
       end)
       |> Repo.transaction()
       |> case do
@@ -263,22 +270,31 @@ defmodule YagyeCore.Settlement do
   end
 
   defp insert_batch(merchant_id, provider_id, currency, mode, payments) do
-    oldest = Enum.min_by(payments, & &1.inserted_at, DateTime)
-    newest = Enum.max_by(payments, & &1.inserted_at, DateTime)
+    {period_start, period_end} = settlement_period()
 
     attrs = %{
       merchant_id: merchant_id,
       provider_id: provider_id,
       currency: currency,
       mode: mode,
-      period_start: oldest.inserted_at,
-      # period_end is an exclusive upper bound; must be > period_start
-      period_end: DateTime.add(newest.inserted_at, 1, :microsecond),
+      period_start: period_start,
+      period_end: period_end,
       payment_count: length(payments),
       gross_amount: Enum.sum(Enum.map(payments, &(&1.amount - (&1.refunded_amount || 0))))
     }
 
     Repo.insert(SettlementBatch.changeset(%SettlementBatch{}, attrs))
+  end
+
+  # Settlement periods are calendar days (UTC).  All provider batches created on
+  # the same day share the same period window, allowing BankDispatchWorker to
+  # aggregate them into one bank transfer regardless of exact payment timestamps.
+  defp settlement_period do
+    today = Date.utc_today()
+    tomorrow = Date.add(today, 1)
+    start = DateTime.new!(today, ~T[00:00:00], "Etc/UTC")
+    stop = DateTime.new!(tomorrow, ~T[00:00:00], "Etc/UTC")
+    {start, stop}
   end
 
   defp stamp_payments(payment_ids, batch_id) do

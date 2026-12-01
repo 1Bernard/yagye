@@ -10,15 +10,15 @@ module Payouts
     end
 
     def call
-      now = Time.current
+      now        = Time.current
+      paid_scope = @scope.where(state: %w[dispatched reconciling reconciled])
 
-      paid_mtd   = @scope.where(state: "paid")
-                         .where("last_applied_at >= ?", now.beginning_of_month)
-                         .sum(:amount)
-      failed_30d = @scope.where(state: "failed")
+      paid_mtd   = paid_scope.where("bank_dispatched_at >= ?", now.beginning_of_month)
+                             .sum(:expected_net)
+      failed_30d = @scope.where(state: %w[dispatch_rejected failed])
                          .where("last_applied_at >= ?", 30.days.ago)
                          .count
-      currency   = @scope.where(state: "paid").pick(:currency) || "GHS"
+      currency   = paid_scope.pick(:currency) || "GHS"
 
       settlement = PendingSettlementQuery.new(@merchant_code).call
 

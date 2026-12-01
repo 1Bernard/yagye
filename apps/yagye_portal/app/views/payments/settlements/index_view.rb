@@ -175,20 +175,14 @@ module Payments
             end
           end
           t.column("Period") { |s| plain s.period_label }
-          t.column("Rail") do |s|
+          t.column("Mode") do |s|
             mode_cls = case s.mode
-            when "live"       then "text-green-700 bg-green-50"
-            when "sandbox"    then "text-amber-700 bg-amber-50"
-            else                   "text-gray-500 bg-gray-100"
+            when "live"    then "text-green-700 bg-green-50"
+            when "sandbox" then "text-amber-700 bg-amber-50"
+            else                "text-gray-500 bg-gray-100"
             end
-            provider = s.provider_code.to_s
-            div do
-              span(class: "block text-[12px] font-mono text-gray-700 truncate max-w-[120px]") do
-                plain provider.length > 20 ? provider.first(8) + "…" : provider
-              end
-              span(class: "inline-flex items-center px-[5px] py-px rounded text-[10px] font-semibold capitalize #{mode_cls} mt-[3px]") do
-                plain s.mode
-              end
+            span(class: "inline-flex items-center px-[5px] py-px rounded text-[10px] font-semibold capitalize #{mode_cls}") do
+              plain s.mode
             end
           end
           t.column("Status")     { |s| render UI::StatusBadge.new(status: s.state) }

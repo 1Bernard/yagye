@@ -49,7 +49,7 @@ class DisputeEventsConsumer < ApplicationConsumer
         urgency:         "critical",
         source_event_id: event.event_id.presence && "#{event.event_id}:dispute_opened"
       )
-    when "resolved", "won", "lost"
+    when "resolved", "won"
       Notifications::DeliveryService.schedule(
         merchant_code:   event.merchant_code,
         event_type:      "dispute_resolved",
@@ -60,6 +60,18 @@ class DisputeEventsConsumer < ApplicationConsumer
         mode:            "live",
         urgency:         "info",
         source_event_id: event.event_id.presence && "#{event.event_id}:dispute_resolved"
+      )
+    when "lost", "chargebacked"
+      Notifications::DeliveryService.schedule(
+        merchant_code:   event.merchant_code,
+        event_type:      "dispute_chargeback_charged",
+        title:           "Chargeback charged — funds debited",
+        body:            "#{format_minor_units(event.amount, event.currency)} · Ref: #{event.reference}",
+        link:            "/disputes",
+        metadata:        { core_dispute_id: event.core_dispute_id, reference: event.reference },
+        mode:            "live",
+        urgency:         "critical",
+        source_event_id: event.event_id.presence && "#{event.event_id}:dispute_chargeback"
       )
     end
   rescue StandardError => e

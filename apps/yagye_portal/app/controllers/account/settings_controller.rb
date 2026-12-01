@@ -28,7 +28,8 @@ module Account
       merchant        = tab == "verification" && is_merchant ? PortalMerchant.find_for(merchant_code) : nil
 
       sso_configs     = tab == "sso" ? SsoConfiguration.order(:name) : []
-      allowed_methods = tab == "payment_methods" && is_merchant ? load_allowed_methods : nil
+      allowed_methods  = tab == "payment_methods" && is_merchant ? load_allowed_methods : nil
+      psp_connections  = tab == "payment_methods" && is_merchant ? load_active_psp_connections : []
 
       payout_controls, payout_destinations, next_value_date, unsettled_amount, payout_currency =
         tab == "payouts" && is_merchant ? load_payouts_data(merchant_code) : [ {}, [], nil, 0, "GHS" ]
@@ -45,7 +46,8 @@ module Account
         active_sessions: active_sessions, current_session_digest: current_session_digest,
         payout_controls: payout_controls, payout_destinations: payout_destinations,
         next_value_date: next_value_date, unsettled_amount: unsettled_amount, payout_currency: payout_currency,
-        allowed_methods: allowed_methods, receipt_settings: receipt_settings
+        allowed_methods: allowed_methods, psp_connections: psp_connections,
+        receipt_settings: receipt_settings
       )
     end
 
@@ -161,6 +163,17 @@ module Account
       %w[mobile_money card bank_transfer]
     end
 
+    def load_active_psp_connections
+      result = CoreApiClient.new.list_provider_connections(current_user.merchant_code)
+      return [] unless result.success?
+
+      Array(result.body["data"]).select do |c|
+        c["provider_kind"] == "external_psp" && c["status"] == "active"
+      end
+    rescue StandardError
+      []
+    end
+
     def load_payouts_data(merchant_code)
       client          = CoreApiClient.new
       controls_result = client.get_settlement_controls(merchant_code)
@@ -168,9 +181,26 @@ module Account
       dest_result     = client.list_payout_destinations(merchant_code)
       destinations    = dest_result.success? ? (dest_result.body["data"] || []) : []
 
-      settlement = Payouts::PendingSettlementQuery.new(merchant_code).call
+      codes = destinations.flat_map { |d| [d["added_by"], d["verified_by"]] }.compact.uniq
+      user_names = User.where(user_code: codes).each_with_object({}) { |u, h| h[u.user_code] = u.full_name }
+      destinations = destinations.map do |d|
+        d.merge(
+          "added_by_name"    => user_names[d["added_by"]] || d["added_by"],
+          "verified_by_name" => user_names[d["verified_by"]] || d["verified_by"]
+        )
+      end
 
-      [ controls, destinations, settlement[:next_value_date], settlement[:amount], settlement[:currency] ]
+      pending  = Payouts::PendingSettlementQuery.new(merchant_code).call
+      balance  = Payouts::BalanceSummaryQuery.new(
+        Payment.for_merchant(merchant_code),
+        PortalPayout.for_merchant(merchant_code),
+        settlement_relation: PortalSettlement.for_merchant(merchant_code)
+      ).call
+
+      unsettled_amount = balance&.dig(:balance) || 0
+      currency         = balance&.dig(:currency) || pending[:currency] || "GHS"
+
+      [ controls, destinations, pending[:next_value_date], unsettled_amount, currency ]
     rescue StandardError
       [ {}, [], nil, 0, "GHS" ]
     end

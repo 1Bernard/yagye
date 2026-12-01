@@ -83,6 +83,60 @@ defmodule YagyeCore.Reserves.ReservesTest do
     end
   end
 
+  describe "system_create_policy/2" do
+    test "creates a policy that is immediately active without approval flow", %{
+      merchant: merchant
+    } do
+      {:ok, reserve} =
+        Reserves.system_create_policy(merchant.id, %{
+          mode: "live",
+          kind: "rolling",
+          currency: "GHS",
+          percentage_bps: 1_000,
+          hold_days: 60,
+          reason: "auto-provisioned"
+        })
+
+      assert reserve.status == "active"
+      assert reserve.active == true
+      assert reserve.approved_by == "system"
+      assert reserve.acknowledged_by == "system"
+      assert reserve.acknowledged_at != nil
+      assert reserve.percentage_bps == 1_000
+      assert reserve.hold_days == 60
+      assert reserve.merchant_id == merchant.id
+    end
+
+    test "is immediately returned by reserve_policy_for/3", %{merchant: merchant} do
+      {:ok, _} =
+        Reserves.system_create_policy(merchant.id, %{
+          mode: "live",
+          kind: "rolling",
+          currency: "GHS",
+          percentage_bps: 1_000,
+          hold_days: 60
+        })
+
+      assert Reserves.reserve_policy_for(merchant.id, "GHS", "live") != nil
+    end
+
+    test "create_hold works for a system-created policy", %{merchant: merchant} do
+      {:ok, _} =
+        Reserves.system_create_policy(merchant.id, %{
+          mode: "live",
+          kind: "rolling",
+          currency: "GHS",
+          percentage_bps: 1_000,
+          hold_days: 60
+        })
+
+      payment = Fixtures.succeeded_payment_fixture(merchant, %{amount: 10_000, mode: "live"})
+      assert {:ok, hold} = Reserves.create_hold(payment)
+      assert hold != nil
+      assert hold.amount == 1_000
+    end
+  end
+
   describe "approve_policy/2" do
     test "approves a policy when approver differs from creator", %{merchant: merchant} do
       {:ok, policy} =
@@ -115,6 +169,8 @@ defmodule YagyeCore.Reserves.ReservesTest do
 
   describe "list_reserves/2" do
     test "returns all policies for a merchant, newest first", %{merchant: merchant} do
+      # Approved merchant has 1 auto-provisioned rolling policy from KYB.
+      # Add 2 more to verify ordering.
       {:ok, _} =
         Reserves.create_policy(merchant.id, %{
           kind: "fixed",
@@ -132,18 +188,28 @@ defmodule YagyeCore.Reserves.ReservesTest do
         })
 
       assert {:ok, policies} = Reserves.list_reserves(merchant.id)
-      assert length(policies) == 2
+      assert length(policies) == 3
       [newest | _] = policies
       assert newest.fixed_amount == 1_000
     end
 
     test "returns empty list when merchant has no policies", %{merchant: merchant} do
+      # Delete the auto-provisioned policy so the list starts clean.
+      import Ecto.Query
+
+      Repo.delete_all(
+        from(r in YagyeCore.Reserves.Schemas.MerchantReserve,
+          where: r.merchant_id == ^merchant.id
+        )
+      )
+
       assert {:ok, []} = Reserves.list_reserves(merchant.id)
     end
   end
 
   describe "create_hold/1" do
-    test "returns {:ok, nil} when no active policy", %{payment: payment} do
+    test "returns {:ok, nil} when no active policy", %{merchant: merchant, payment: payment} do
+      deactivate_all_reserves!(merchant)
       assert {:ok, nil} = Reserves.create_hold(payment)
     end
 
@@ -226,7 +292,10 @@ defmodule YagyeCore.Reserves.ReservesTest do
       merchant: merchant,
       payment: payment
     } do
-      # payment.mode is "live" (approved merchant grants live mode); "simulation" policy won't match
+      # payment.mode is "live"; deactivate auto-provisioned live policy so only the
+      # "simulation" policy remains — which won't match the live payment.
+      deactivate_all_reserves!(merchant)
+
       {:ok, _} =
         Reserves.create_policy(merchant.id, %{
           kind: "fixed",
@@ -239,7 +308,10 @@ defmodule YagyeCore.Reserves.ReservesTest do
     end
 
     test "returns {:ok, nil} when rolling bps produces a zero hold amount", %{merchant: merchant} do
-      # 1 bps of 50 pesewas = div(50, 10_000) = 0
+      # 1 bps of 50 pesewas = div(50 * 1, 10_000) = 0.
+      # Deactivate the auto-provisioned 1000 bps policy so it doesn't overshadow.
+      deactivate_all_reserves!(merchant)
+
       tiny_payment = Fixtures.succeeded_payment_fixture(merchant, %{amount: 50, currency: "GHS"})
 
       {:ok, _} =
@@ -426,6 +498,17 @@ defmodule YagyeCore.Reserves.ReservesTest do
     reserve
     |> Ecto.Changeset.change(%{status: "active", active: true})
     |> Repo.update!()
+  end
+
+  defp deactivate_all_reserves!(merchant) do
+    import Ecto.Query
+
+    Repo.update_all(
+      from(r in YagyeCore.Reserves.Schemas.MerchantReserve,
+        where: r.merchant_id == ^merchant.id
+      ),
+      set: [active: false, status: "inactive"]
+    )
   end
 
   describe "ReserveReleaseWorker" do

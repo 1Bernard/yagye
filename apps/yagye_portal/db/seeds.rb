@@ -1,11 +1,24 @@
 now = Time.current
 
 # ── Roles ──────────────────────────────────────────────────────────────────────
+# RBAC design note — two-track access control:
+#
+#   Track 1 (internal_staff? gate in policies): ops-exclusive actions that no merchant role
+#   should ever have — verify payout destinations, resolve disputes, approve KYB, view bank
+#   statements, manage routing rules, etc. These never need a permission row; any internal_staff
+#   user passes. Equivalent to CanCan's `can :manage, :all` for ops-only features.
+#
+#   Track 2 (permitted?() gate in policies): actions shared between merchant and ops users,
+#   e.g. view payments, view settlements. Both merchant roles and ops roles hold these
+#   permissions explicitly in the grant matrix so access is auditable.
+#
+# When adding a new feature: ops-exclusive → gate on internal_staff? only (no seeds change).
+# Both merchant and ops use it → add a permission, update grant matrix for all relevant roles.
 ROLE_DEFS = [
-  { key: "merchant_owner",     name: "Merchant Owner",       scope: "merchant", description: "Full access to the merchant account, including team management and API keys." },
-  { key: "merchant_finance",   name: "Finance Manager",      scope: "merchant", description: "Payment, payout, and settlement visibility. Cannot manage API keys or team." },
-  { key: "merchant_developer", name: "Developer",            scope: "merchant", description: "API keys, webhooks, and payment read access. No financial actions." },
-  { key: "merchant_support",   name: "Support Agent",        scope: "merchant", description: "Read-only payment and dispute view for merchant support staff." },
+  { key: "merchant_owner",     name: "Merchant Owner",       scope: "merchant", description: "Full access including payout account management, team, API keys, and dispute approval." },
+  { key: "merchant_finance",   name: "Finance Manager",      scope: "merchant", description: "Payments, payouts, settlements, invoices and payment links. Can request early payouts." },
+  { key: "merchant_developer", name: "Developer",            scope: "merchant", description: "API keys, webhooks, payment view, and allowlist management. No financial actions." },
+  { key: "merchant_support",   name: "Support Agent",        scope: "merchant", description: "View payments with full customer details. Submit dispute evidence drafts." },
   { key: "ops_analyst",        name: "Ops Analyst",          scope: "internal", description: "Yagye ops read access — view payments, merchants, KYB, and settlements." },
   { key: "ops_manager",        name: "Ops Manager",          scope: "internal", description: "Full ops access including merchant approvals, suspensions, and platform finance." },
   { key: "compliance_analyst", name: "Compliance Analyst",   scope: "internal", description: "AML screening review, KYB document review, merchant profile read access." },
@@ -50,10 +63,15 @@ PERMISSION_DEFS = [
   { key: "kyb.view",                  resource: "kyb",             action: "view",              description: "View KYB documents, beneficial owners, and screening subjects." },
   { key: "kyb.disposition",           resource: "kyb",             action: "disposition",       description: "Disposition a screening hit as false positive or true match." },
   { key: "kyb.approve_merchant",      resource: "kyb",             action: "approve_merchant",  description: "Approve a merchant's KYB application after review." },
+  # account management (merchant-side)
+  { key: "account.manage_payout_destinations", resource: "account",    action: "manage_payout_destinations", description: "Add, remove, and set the default payout destination. Owner only — prevents any team member from redirecting where settlement funds are sent." },
+  # payments — commercial actions
+  { key: "payments.manage",           resource: "payments",        action: "manage",            description: "Create and manage payment links, invoices, and split rules." },
   # developers
   { key: "developers.view_api_keys",  resource: "developers",      action: "view_api_keys",     description: "View API key list (prefix only, never the full key)." },
   { key: "developers.manage_api_keys", resource: "developers",      action: "manage_api_keys",   description: "Create and revoke API keys." },
   { key: "developers.manage_webhooks", resource: "developers",      action: "manage_webhooks",   description: "Create, update, and delete webhook endpoints." },
+  { key: "developers.manage_allowlists", resource: "developers",    action: "manage_allowlists", description: "Manage IP, MSISDN, and email allowlists and blocklists." },
   # team
   { key: "team.view",                 resource: "team",            action: "view",              description: "View team member list and their roles." },
   { key: "team.manage",               resource: "team",            action: "manage",            description: "Invite new members, update roles, and remove members." },
@@ -81,15 +99,16 @@ end
 # This is the single source of truth for the access control policy.
 GRANT_MATRIX = {
   "merchant_owner" => %w[
-    payments.view payments.view_customer_pii payments.refund payments.export
+    payments.view payments.view_customer_pii payments.refund payments.export payments.manage
     disputes.view disputes.submit_evidence disputes.approve_evidence
     payouts.view payouts.request
     settlements.view
-    developers.view_api_keys developers.manage_api_keys developers.manage_webhooks
+    account.manage_payout_destinations
+    developers.view_api_keys developers.manage_api_keys developers.manage_webhooks developers.manage_allowlists
     team.view team.manage
   ],
   "merchant_finance" => %w[
-    payments.view payments.export
+    payments.view payments.export payments.manage
     disputes.view disputes.submit_evidence
     payouts.view payouts.request
     settlements.view
@@ -97,7 +116,7 @@ GRANT_MATRIX = {
   ],
   "merchant_developer" => %w[
     payments.view
-    developers.view_api_keys developers.manage_api_keys developers.manage_webhooks
+    developers.view_api_keys developers.manage_api_keys developers.manage_webhooks developers.manage_allowlists
     team.view
   ],
   "merchant_support" => %w[

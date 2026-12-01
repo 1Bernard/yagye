@@ -2264,6 +2264,52 @@ TableGroup merchant_product {
   invoice_deliveries
 }
 
+TableGroup sales_pipeline {
+  sales_leads
+}
+
+Table sales_leads [headercolor: #1F6B4A] {
+  id uuid [pk]
+  public_id text [unique, not null, note: 'sl_01J… — stable handle returned in submission response']
+  status text [not null, default: 'new', note: 'new|contacted|qualified|converted|disqualified']
+
+  // Contact info (PII — handle with care)
+  email text [not null, note: '[PII]']
+  first_name text [not null, note: '[PII]']
+  last_name text [not null, note: '[PII]']
+  phone text [note: '[PII]']
+  country char(2) [not null]
+
+  // Qualification signals captured from the form
+  revenue_band text [note: 'Revenue range selected on the sales form']
+  job_level text [note: 'C-level|VP/SVP/EVP|Director|Manager|Non-Manager']
+  job_function text [note: 'Product|Engineering|Finance|...']
+  use_case text [note: 'psp|orch|both']
+  website_url text
+  notes text [note: 'Free-text field from step 3 of the form']
+  marketing_opt_in boolean [not null, default: false]
+
+  // Source and ops tracking
+  source text [not null, default: 'web_form', note: 'web_form|referral|event|inbound_email']
+  assigned_to text [note: 'Ops user code of the SDR/AE assigned to this lead']
+  contacted_at timestamptz
+  qualified_at timestamptz
+
+  // Conversion — when lead becomes a merchant
+  converted_merchant_id uuid [note: 'Set when status=converted; nullable many-to-one']
+
+  inserted_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    email [note: 'dedup check — one active lead per email']
+    status [note: 'ops queue filter']
+    inserted_at [note: 'recency ordering']
+  }
+
+  Note: 'Sales prospects captured from the yagye_web contact/sales form. Status progresses new → contacted → qualified → converted. Converted leads have converted_merchant_id set.'
+}
+
 TableGroup bank_reconciliation {
   bank_statements
   bank_statement_lines

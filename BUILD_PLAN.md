@@ -647,6 +647,30 @@ treasury routing (that is out of PSP scope).
       directors, good standing via RGD API.
 - [ ] Full AML provider integration (ComplyAdvantage or LexisNexis) — replace screening stubs
       with real API calls.
+- [ ] **DB-level audit triggers on all SoD-enforced tables** — a single `financial_audit_log`
+      table (`id`, `table_name`, `record_id uuid`, `operation`, `changed_by_db_role`, `old_data jsonb`,
+      `new_data jsonb`, `changed_at`) fed by a shared trigger template applied to every sensitive table.
+      Captures `current_user` (the Postgres role) so raw-SQL changes are distinguishable from
+      app-driven ones.
+      **Tables in scope (all 6 have SoD CHECKs confirmed in DB):**
+        - `payout_destinations` — `verified_by` forgery
+        - `adjustment_approvals` — `approved_by` forgery → self-approved ledger write-off
+        - `merchant_reserves` — `approved_by` forgery
+        - `payouts` — `approved_by` forgery
+        - `merchants` — `reviewed_by` / `approved_by` forgery → self-approved KYB
+        - `screening_hits` — `dispositioned_by` forgery → clear own AML hit
+        - `pricing_rules` — `approved_by` forgery (SoD CHECK already live in DB)
+      **NOT in scope — already protected by immutability triggers:**
+        - `ledger_entries` — `trg_prevent_ledger_entries_mutation` blocks all UPDATE/DELETE
+        - `ledger_postings` — `trg_prevent_ledger_postings_mutation` + balance-check trigger
+      **Why:** the DB CHECKs prevent self-verification even via raw SQL, but they cannot prevent
+      impersonation — an actor with direct DB write access can set any `*_by` field to a different
+      user's ID, forging an approval trail. The triggers make every change immutably auditable
+      regardless of how it was made.
+      **Why deferred:** prod DB access is currently a small trusted group; the insider threat model
+      does not yet exist. Add before onboarding a dedicated DBA, before SOC 2 / PCI-DSS audit
+      (auditors will specifically ask for DML-level audit on financial controls), or when merchant
+      scale makes a rogue-insider-with-DB-access scenario realistic.
 
 ---
 

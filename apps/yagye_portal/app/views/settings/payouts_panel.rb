@@ -141,8 +141,11 @@ module Settings
           if dest["added_by"].present? || dest["verified_by"].present?
             p(class: "#{TYPE_CAPTION} mt-[2px]") do
               parts = []
-              parts << "Added by #{dest['added_by']}"   if dest["added_by"].present?
-              parts << "Verified by #{dest['verified_by']}" if dest["verified_by"].present?
+              parts << "Added by #{dest['added_by_name'] || dest['added_by']}"     if dest["added_by"].present?
+              if dest["verified_by"].present?
+                label = dest["verified_by"] == "system" ? "Auto-verified (test mode)" : "Verified by #{dest['verified_by_name'] || dest['verified_by']}"
+                parts << label
+              end
               plain parts.join(" · ")
             end
           end

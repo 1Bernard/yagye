@@ -345,19 +345,33 @@ what generic models flag as normal — and vice versa. Every transaction
 processed makes the model more accurate. This edge compounds monthly and
 cannot be replicated by a competitor entering from outside.
 
-### 6.6 Predictive Network Routing
+### 6.6 Multi-Provider Routing
 
-The scoring service (`docs/data-engineering/ml-architecture.md`) handles
-routing scores. The Ghana-specific product value is in what the model learns:
+The MNO a transaction uses is fixed by the customer's MSISDN prefix — an MTN
+number goes through MTN MoMo, an AirtelTigo number through AirtelTigo, and so
+on. That is a hard network constraint the platform cannot override.
 
-- MTN volumes spike every Friday at 5–7pm (payday → airtime top-up rush)
-  and the network success rate drops
-- AirtelTigo performs more reliably in Northern Ghana on weekday afternoons
-- Specific Accra corridors have degraded Telecel signal on weekends
+Routing decisions apply when a merchant has **two or more external PSPs
+connected**. When a payment arrives, the routing graph — a set of rules
+configured by ops or the merchant (priority order, percentage splits,
+conditions on amount, time-of-day, or provider health scores) — determines
+which PSP connection handles it. If the first choice fails or is circuit-broken,
+the next candidate in the graph takes over automatically.
 
-The AI routes transactions to the most likely-to-succeed network **before
-the customer sees an error.** From the user's perspective: payment always
-succeeds on the first try. The loyalty this builds is invisible but deep.
+The Ghana-specific value is in what those rules can encode:
+- Known high-load windows (Friday evening payday rush) can deprioritise a
+  provider that degrades at peak before it starts failing
+- Regional reliability differences between aggregators can be captured as
+  weighted routing conditions
+- A provider's real-time circuit-breaker state is always factored in — a
+  broken provider is excluded automatically, not just after a failure
+
+The routing model in the scoring service (`docs/data-engineering/ml-architecture.md`)
+is in **shadow mode** — it observes every routing decision after the fact to
+accumulate labelled training data, but does not influence the choice yet. It
+will be promoted to active routing once ≥ 10k labelled payments per provider
+instance are collected post-launch and a 7-day shadow run confirms it
+outperforms the rule baseline.
 
 ### 6.7 Voice Commerce (Feature Phone Bridge)
 
@@ -394,7 +408,7 @@ operating in Ghana for years.
 
 | Data Yagye accumulates | What it enables |
 |---|---|
-| Local payment timing patterns (by hour, day, telco) | Superior routing + proactive failure avoidance |
+| Local payment timing patterns (by hour, day, telco) | Superior provider selection + proactive failure avoidance |
 | Merchant business cycles (seasonal, event-driven) | Credit scoring, working capital advances |
 | Customer retention patterns per merchant category | Churn prediction, merchant advisory insights |
 | Network reliability by time/location | Pre-emptive routing before failures |
@@ -442,7 +456,7 @@ also track:
 | **Community collection pages created per month** | Measures penetration into the susu/funeral/church segment |
 | **Merchant 90-day retention by onboarding channel** | Does WhatsApp onboarding retain better than web form? |
 | **Average settlement latency (time to MoMo credit)** | Settlement speed is a primary merchant satisfaction driver |
-| **Network routing success rate before first retry** | Measures AI routing effectiveness |
+| **Provider routing success rate before first retry** | Measures multi-PSP routing effectiveness (rule-based today, ML-augmented post-launch) |
 | **Merchants who accessed AI credit after 6 months** | Measures whether the financial visibility → credit funnel works |
 
 ---

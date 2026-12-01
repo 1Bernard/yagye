@@ -163,11 +163,11 @@ class DisputeEventsConsumerTest < ActiveSupport::TestCase
     assert_equal "dispute_resolved", notif[:event_type]
   end
 
-  test "schedules dispute_resolved notification when status is lost" do
+  test "schedules dispute_chargeback_charged notification when status is lost" do
     notif = capture_notification do
       consume(base_payload("status" => "lost", "resolved_at" => Time.current.iso8601))
     end
-    assert_equal "dispute_resolved", notif[:event_type]
+    assert_equal "dispute_chargeback_charged", notif[:event_type]
   end
 
   test "dispute_resolved notification urgency is info" do
@@ -175,6 +175,32 @@ class DisputeEventsConsumerTest < ActiveSupport::TestCase
       consume(base_payload("status" => "won", "resolved_at" => Time.current.iso8601))
     end
     assert_equal "info", notif[:urgency]
+  end
+
+  test "lost notification urgency is critical" do
+    notif = capture_notification do
+      consume(base_payload("status" => "lost", "resolved_at" => Time.current.iso8601))
+    end
+    assert_equal "critical", notif[:urgency]
+  end
+
+  test "chargebacked status schedules dispute_chargeback_charged with critical urgency" do
+    notif = capture_notification do
+      consume(base_payload("status" => "chargebacked"))
+    end
+    assert_equal "dispute_chargeback_charged", notif[:event_type]
+    assert_equal "critical",                   notif[:urgency]
+  end
+
+  test "chargeback notification body includes formatted amount and reference" do
+    notif = capture_notification do
+      consume(base_payload("status"    => "lost",
+                           "amount"    => 10_000,
+                           "currency"  => "GHS",
+                           "reference" => "DSP-CHBK-01"))
+    end
+    assert_match "GHS 100.00",   notif[:body]
+    assert_match "DSP-CHBK-01", notif[:body]
   end
 
   test "dispute_resolved body includes reference and status" do

@@ -40,7 +40,7 @@ module Payments
       if filters[:q].present?
         pattern = "%#{ActiveRecord::Base.sanitize_sql_like(filters[:q].to_s.strip)}%"
         scoped = scoped.where(
-          "portal_settlements.settlement_code ILIKE :q OR portal_settlements.merchant_code ILIKE :q OR portal_settlements.provider_code ILIKE :q",
+          "portal_settlements.settlement_code ILIKE :q OR portal_settlements.merchant_code ILIKE :q",
           q: pattern
         )
       end

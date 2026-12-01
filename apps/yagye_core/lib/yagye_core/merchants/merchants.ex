@@ -50,6 +50,8 @@ defmodule YagyeCore.Merchants do
 
   alias YagyeCore.Outbox
   alias YagyeCore.Repo
+  alias YagyeCore.Reserves
+  alias YagyeCore.Settlement
 
   # ── Public API ───────────────────────────────────────────────────────────────
 
@@ -672,6 +674,9 @@ defmodule YagyeCore.Merchants do
     |> Multi.run(:mode, fn _repo, %{approved: merchant} ->
       grant_mode(merchant.id, :live)
     end)
+    |> Multi.run(:provision_reserves, fn _repo, %{approved: merchant} ->
+      provision_live_defaults(merchant.id)
+    end)
     |> Multi.insert(:outbox, fn %{approved: merchant} ->
       Outbox.build_changeset(merchant, "merchant.approved", %{
         merchant_code: merchant.public_id,
@@ -1034,5 +1039,32 @@ defmodule YagyeCore.Merchants do
     Repo.get!(Merchant, merchant_id)
     |> Merchant.onboarding_changeset(%{onboarding_state: "documents_submitted"})
     |> Repo.update()
+  end
+
+  # Provisions default reserve policy (Track A) and settlement controls (Track B)
+  # for a newly live merchant. The 10% rolling reserve / 60-day hold is calibrated
+  # to Ghana's 30-day MoMo dispute window plus a 30-day buffer. Both tracks default
+  # to zero without this step, so a live merchant would have no reserve protection.
+  defp provision_live_defaults(merchant_id) do
+    reserve_attrs = %{
+      mode: "live",
+      kind: "rolling",
+      currency: "GHS",
+      percentage_bps: 1_000,
+      hold_days: 60,
+      reason: "Default rolling reserve auto-provisioned at KYB approval"
+    }
+
+    controls_attrs = %{
+      merchant_id: merchant_id,
+      reserve_rate_bps: 1_000,
+      reserve_release_days: 60,
+      updated_by: "system"
+    }
+
+    with {:ok, _} <- Reserves.system_create_policy(merchant_id, reserve_attrs),
+         {:ok, _} <- Settlement.upsert_settlement_controls(merchant_id, controls_attrs) do
+      {:ok, :provisioned}
+    end
   end
 end

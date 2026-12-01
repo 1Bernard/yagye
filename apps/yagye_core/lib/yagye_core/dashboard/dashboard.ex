@@ -5,6 +5,7 @@ defmodule YagyeCore.Dashboard do
 
   alias YagyeCore.Ledger.Schemas.{Account, Balance}
   alias YagyeCore.Merchants.Schemas.Merchant
+  alias YagyeCore.Payouts.Schemas.PayoutDestination
   alias YagyeCore.Providers.Schemas.Provider
   alias YagyeCore.Repo
   alias YagyeCore.Settlement.Schemas.{MerchantSettlementControls, SettlementBatch}
@@ -138,10 +139,49 @@ defmodule YagyeCore.Dashboard do
   end
 
   defp settlement_destination(merchant_id) do
-    case Repo.get_by(MerchantSettlementControls, merchant_id: merchant_id) do
-      nil ->
-        %{type: "none"}
+    payout_dest =
+      from(d in PayoutDestination,
+        where:
+          d.merchant_id == ^merchant_id and
+            d.verification_state == "verified" and
+            d.is_default == true and
+            d.active == true,
+        limit: 1
+      )
+      |> Repo.one()
 
+    case payout_dest do
+      %PayoutDestination{} = dest -> payout_dest_summary(dest)
+      nil -> controls_dest_summary(merchant_id)
+    end
+  end
+
+  defp payout_dest_summary(%PayoutDestination{kind: "mobile_money"} = dest) do
+    case PayoutDestination.decrypt_details(dest) do
+      {:ok, details} -> %{type: "mobile_wallet", msisdn: details["msisdn"]}
+      _ -> %{type: "none"}
+    end
+  end
+
+  defp payout_dest_summary(%PayoutDestination{kind: "bank"} = dest) do
+    case PayoutDestination.decrypt_details(dest) do
+      {:ok, details} ->
+        %{
+          type: "bank_account",
+          bank_code: details["bank_code"],
+          account_number: details["account_number"],
+          account_name: details["account_name"]
+        }
+
+      _ ->
+        %{type: "none"}
+    end
+  end
+
+  defp payout_dest_summary(_), do: %{type: "none"}
+
+  defp controls_dest_summary(merchant_id) do
+    case Repo.get_by(MerchantSettlementControls, merchant_id: merchant_id) do
       %{settlement_msisdn: msisdn} when is_binary(msisdn) and msisdn != "" ->
         %{type: "mobile_wallet", msisdn: msisdn}
 

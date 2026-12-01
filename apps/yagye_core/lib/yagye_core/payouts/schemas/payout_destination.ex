@@ -54,6 +54,7 @@ defmodule YagyeCore.Payouts.Schemas.PayoutDestination do
     |> foreign_key_constraint(:merchant_id)
     |> put_encrypted_details()
     |> put_fingerprint()
+    |> put_simulation_verification()
     |> unique_constraint([:merchant_id, :mode, :fingerprint])
     |> unique_constraint(:public_id)
     |> put_public_id()
@@ -95,6 +96,20 @@ defmodule YagyeCore.Payouts.Schemas.PayoutDestination do
 
   def verification_changeset(dest, state) when state in @valid_verification_states do
     change(dest, verification_state: state)
+  end
+
+  # In simulation mode, destinations are auto-verified on creation — no SoD step needed.
+  # Merchants testing alone can exercise the full settlement flow without ops involvement.
+  defp put_simulation_verification(%{valid?: false} = cs), do: cs
+
+  defp put_simulation_verification(cs) do
+    if get_field(cs, :mode) == "simulation" do
+      cs
+      |> put_change(:verification_state, "verified")
+      |> put_change(:verified_by, "system")
+    else
+      cs
+    end
   end
 
   defp put_encrypted_details(%{valid?: false} = cs), do: cs

@@ -3,6 +3,8 @@ defmodule YagyeCore.Merchants.MerchantsTest do
 
   alias YagyeCore.Fixtures
   alias YagyeCore.Merchants
+  alias YagyeCore.Reserves
+  alias YagyeCore.Settlement
 
   describe "create_merchant/1" do
     test "creates a merchant with simulation mode" do
@@ -144,6 +146,30 @@ defmodule YagyeCore.Merchants.MerchantsTest do
 
     test "returns not_found for unknown public_id" do
       assert {:error, :not_found} = Merchants.approve("mch_nonexistent", "user:director_001")
+    end
+
+    test "auto-provisions Track A reserve policy and Track B settlement controls on approval",
+         %{} do
+      merchant = Fixtures.merchant_fixture()
+      {:ok, {merchant, _}} = Merchants.submit_basic_info(merchant.public_id, "user:owner_001")
+      {:ok, {merchant, _}} = Merchants.submit_documents(merchant.public_id, "user:owner_001")
+      {:ok, {merchant, _}} = Merchants.start_review(merchant.public_id, "user:compliance_001")
+      {:ok, {approved, _}} = Merchants.approve(merchant.public_id, "user:director_001")
+
+      # Track A: active reserve policy with 10% / 60 days
+      policy = Reserves.reserve_policy_for(approved.id, "GHS", "live")
+      assert policy != nil
+      assert policy.status == "active"
+      assert policy.active == true
+      assert policy.percentage_bps == 1_000
+      assert policy.hold_days == 60
+      assert policy.approved_by == "system"
+
+      # Track B: settlement controls with 10% reserve deduction
+      controls = Settlement.get_settlement_controls(approved.id)
+      assert controls != nil
+      assert controls.reserve_rate_bps == 1_000
+      assert controls.reserve_release_days == 60
     end
   end
 

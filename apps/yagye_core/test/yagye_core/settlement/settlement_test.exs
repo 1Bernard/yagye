@@ -91,14 +91,19 @@ defmodule YagyeCore.Settlement.SettlementTest do
       assert msg.mode == "simulation"
     end
 
-    test "sets period_start to the earliest payment's inserted_at",
+    test "sets period_start to the start of the current UTC day",
          %{merchant: merchant, provider: provider} do
-      p1 = succeeded_payment_with_attempt(merchant, provider)
-      _p2 = succeeded_payment_with_attempt(merchant, provider)
+      _p1 = succeeded_payment_with_attempt(merchant, provider)
 
       {:ok, batch} = Settlement.create_batch(merchant.id, provider.id, "GHS", "simulation")
 
-      assert DateTime.compare(batch.period_start, p1.inserted_at) in [:lt, :eq]
+      today = Date.utc_today()
+      tomorrow = Date.add(today, 1)
+      assert DateTime.to_date(batch.period_start) == today
+      assert DateTime.to_date(batch.period_end) == tomorrow
+      assert batch.period_start.hour == 0
+      assert batch.period_start.minute == 0
+      assert batch.period_start.second == 0
     end
 
     test "only sweeps payments matching the given currency",
@@ -165,12 +170,23 @@ defmodule YagyeCore.Settlement.SettlementTest do
                Settlement.create_batch(merchant.id, provider.id, "GHS", "simulation")
     end
 
-    test "allows a new batch after the previous one is settled",
+    test "allows a new batch after the previous one is settled (different period)",
          %{merchant: merchant, provider: provider} do
       succeeded_payment_with_attempt(merchant, provider)
       {:ok, batch} = Settlement.create_batch(merchant.id, provider.id, "GHS", "simulation")
       {:ok, batch} = Settlement.transition_batch(batch, "processing")
       {:ok, _} = Settlement.transition_batch(batch, "settled")
+
+      # Shift the settled batch to yesterday so today's period is free for a new batch.
+      yesterday_start =
+        DateTime.new!(Date.add(Date.utc_today(), -1), ~T[00:00:00.000000], "Etc/UTC")
+
+      yesterday_end = DateTime.new!(Date.utc_today(), ~T[00:00:00.000000], "Etc/UTC")
+
+      Repo.update_all(
+        from(b in SettlementBatch, where: b.id == ^batch.id),
+        set: [period_start: yesterday_start, period_end: yesterday_end]
+      )
 
       succeeded_payment_with_attempt(merchant, provider)
 

@@ -3,11 +3,14 @@
 module Payments
   class PayoutsController < ApplicationController
     def index
-      authorize PortalPayout, :index?
-      filtered = ::Payouts::PayoutsQuery.new(policy_scope(PortalPayout)).call(
+      authorize PortalSettlement, :index?
+      filtered = ::Payouts::PayoutsQuery.new(policy_scope(PortalSettlement)).call(
         state: params[:state], from: params[:from], to: params[:to], q: params[:q]
       )
-      pagy, payouts = pagy(filtered, limit: 25)
+      # PayoutsQuery uses GROUP BY — ActiveRecord#count on a grouped relation
+      # returns a Hash, not an Integer.  Wrap in a subquery to get a row count.
+      count = PortalSettlement.from(filtered.except(:order), :sub).count
+      pagy, payouts = pagy(filtered, limit: 25, count: count)
       render Payments::Payouts::IndexView.new(
         payouts:                payouts,
         pagy:                   pagy,
@@ -16,13 +19,13 @@ module Payments
         from:                   params[:from],
         to:                     params[:to],
         view:                   params[:view].presence_in(%w[list grid]) || "list",
-        stats:                  payout_stats(policy_scope(PortalPayout)),
+        stats:                  payout_stats(policy_scope(PortalSettlement)),
         pending_requests_count: pending_requests_count
       )
     end
 
     def filter
-      authorize PortalPayout, :index?
+      authorize PortalSettlement, :index?
       render Payments::Payouts::FilterView.new(
         state: params[:state],
         query: params[:q],
@@ -32,14 +35,14 @@ module Payments
     end
 
     def show
-      payout = find_owned!(PortalPayout)
+      payout = find_owned!(PortalSettlement)
       authorize payout
       render Payments::Payouts::ShowView.new(payout: payout)
     end
 
     def statement
-      authorize PortalPayout, :index?
-      payout = find_owned!(PortalPayout)
+      authorize PortalSettlement, :index?
+      payout = find_owned!(PortalSettlement)
       render Payments::Payouts::StatementView.new(payout: payout), layout: false
     end
 

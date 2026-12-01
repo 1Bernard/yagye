@@ -94,13 +94,14 @@ module Payments
         : nil
 
       render Payments::ShowView.new(
-        payment:         payment,
-        events:          events,
-        can_refund:      policy(payment).refund?,
-        can_view_pii:    policy(payment).view_customer_pii?,
-        other_payments:  customer_other_payments(payment),
-        dispute:         dispute,
-        reserve_hold:    reserve_hold
+        payment:              payment,
+        events:               events,
+        can_refund:           policy(payment).refund?,
+        can_view_pii:         policy(payment).view_customer_pii?,
+        other_payments:       customer_other_payments(payment),
+        dispute:              dispute,
+        reserve_hold:         reserve_hold,
+        can_simulate_dispute: policy(payment).simulate_dispute? && payment.status == "paid" && dispute.nil?
       )
     end
 
@@ -108,6 +109,30 @@ module Payments
       payment = find_payment!
       authorize payment, :refund?
       render Payments::RefundModalView.new(payment: payment)
+    end
+
+    def simulate_dispute_modal
+      payment = find_payment!
+      authorize payment, :simulate_dispute?
+      render Payments::SimulateDisputeModalView.new(payment: payment)
+    end
+
+    def simulate_dispute
+      payment = find_payment!
+      authorize payment, :simulate_dispute?
+
+      reason = params[:reason].presence_in(%w[fraud duplicate not_received unrecognised]) || "fraud"
+      result = CoreApiClient.new.create_dispute(payment.core_payment_id, reason: reason, network: "simulator")
+
+      if result.success?
+        audit(action: "dispute.simulated", resource_type: "payment",
+              outcome: "succeeded", resource_code: payment.core_payment_id,
+              metadata: { reason: reason })
+        redirect_to payment_path(payment),
+                    notice: "Dispute simulated. It will appear in Disputes shortly once the event pipeline processes it."
+      else
+        redirect_to payment_path(payment), alert: "Could not simulate the dispute. Please try again."
+      end
     end
 
     REFUND_ERROR_MESSAGES = {

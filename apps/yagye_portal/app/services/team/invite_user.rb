@@ -47,9 +47,28 @@ module Team
 
       User.transaction do
         existing = User.find_by(email: @email)
+
         if existing
-          return Result.new(success?: false,
-                            error: "#{@email} is already registered. Ask them to sign in or contact support.")
+          existing_membership = MerchantMembership.find_by(user: existing, merchant_code: @merchant_code)
+
+          if existing_membership&.state == "invited"
+            # Pending invitation — refresh the token and resend rather than error.
+            existing_membership.update!(
+              invitation_token_digest: digest,
+              invitation_expires_at:   7.days.from_now,
+              invited_by:              @invited_by
+            )
+            UserMailer.invitation_instructions(existing, existing_membership, raw_token).deliver_later
+            audit_log(action: "team.user_reinvited", resource_type: "User",
+                      resource_code: existing.id, merchant_code: @merchant_code, outcome: "succeeded")
+            return Result.new(success?: true, user: existing)
+          elsif existing_membership
+            return Result.new(success?: false,
+                              error: "#{@email} is already a team member.")
+          else
+            return Result.new(success?: false,
+                              error: "#{@email} is already registered. Ask them to sign in or contact support.")
+          end
         end
 
         user = User.create!(

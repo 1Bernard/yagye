@@ -38,15 +38,43 @@ module Notifications
 
     def notifications_list
       if @notifications.empty?
-        div(class: "bg-white border border-gray-100 rounded-2xl p-12 text-center") do
-          p(class: TYPE_BODY) { plain "You have no notifications." }
+        div(class: "#{SURFACE_CARD} rounded-2xl p-12 text-center") do
+          div(class: "flex justify-center mb-3") do
+            span(class: "flex w-8 h-8 text-gray-300") do
+              render UI::Icon.new(:bell, class: "w-full h-full")
+            end
+          end
+          p(class: TYPE_BODY) { plain "You're all caught up — no notifications." }
         end
       else
-        div(class: "bg-white border border-gray-100 rounded-2xl overflow-hidden") do
-          @notifications.each do |notif|
-            render Notifications::RowComponent.new(notification: notif)
+        grouped = @notifications.group_by { |n| date_group_label(n.created_at) }
+        grouped.each do |label, group|
+          div(class: "mb-5") do
+            p(class: "text-[11px] font-semibold tracking-wider uppercase text-gray-400 mb-2 px-1") do
+              plain label
+            end
+            div(class: "#{SURFACE_CARD} rounded-2xl overflow-hidden") do
+              group.each { |n| render Notifications::RowComponent.new(notification: n) }
+            end
           end
         end
+      end
+    end
+
+    def date_group_label(time)
+      date = time.to_date
+      today     = Date.current
+      yesterday = Date.yesterday
+      if date == today
+        "Today"
+      elsif date == yesterday
+        "Yesterday"
+      elsif date >= today - 7
+        date.strftime("%A")
+      elsif date.year == today.year
+        date.strftime("%-d %B")
+      else
+        date.strftime("%-d %B %Y")
       end
     end
 

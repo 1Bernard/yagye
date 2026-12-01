@@ -41,6 +41,7 @@ module Developers
         else
           stat_band
           connections_table
+          routing_context_note unless @connections.empty?
         end
       end
     end
@@ -167,6 +168,23 @@ module Developers
                 end
               end
             end
+          end
+        end
+      end
+    end
+
+    def routing_context_note
+      div(class: "mt-3 bg-white border border-gray-100 rounded-2xl px-6 py-4 flex items-start gap-3") do
+        span(class: "flex w-[14px] h-[14px] flex-shrink-0 text-gray-400 mt-[1px]") do
+          render UI::Icon.new(:info_circle, class: "w-full h-full")
+        end
+        div do
+          p(class: "text-[12.5px] font-semibold text-gray-700") { plain "Routing vs checkout display are separate" }
+          p(class: "#{TYPE_CAPTION} mt-[3px] leading-snug") do
+            plain "These connections control how payments are routed. What customers see on the checkout page is set in "
+            a(href: settings_path(tab: "payment_methods"),
+              class: "underline text-gray-500 hover:text-gray-700") { plain "Settings → Payment Methods" }
+            plain "."
           end
         end
       end

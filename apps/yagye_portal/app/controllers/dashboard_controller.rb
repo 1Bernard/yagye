@@ -138,7 +138,8 @@ class DashboardController < ApplicationController
     code       = current_user.merchant_code
     Payouts::BalanceSummaryQuery.new(
       Payment.for_merchant(code),
-      PortalPayout.for_merchant(code)
+      PortalPayout.for_merchant(code),
+      settlement_relation: PortalSettlement.for_merchant(code)
     ).call
   rescue StandardError
     nil

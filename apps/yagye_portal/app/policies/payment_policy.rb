@@ -21,6 +21,10 @@ class PaymentPolicy < ApplicationPolicy
     permitted?("payments.view_customer_pii")
   end
 
+  def simulate_dispute?
+    user.merchant_user? && record.portal_mode == "test"
+  end
+
   class Scope < ApplicationPolicy::Scope
     def resolve
       return scope.all if user.internal_staff?

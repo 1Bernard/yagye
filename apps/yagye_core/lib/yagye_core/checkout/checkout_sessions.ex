@@ -84,6 +84,7 @@ defmodule YagyeCore.CheckoutSessions do
       |> Map.put(:url_token_hash, url_token_hash)
       |> Map.put_new(:expires_at, expires_at)
       |> Map.put_new(:merchant_reference, generate_reference())
+      |> resolve_api_session_methods(merchant_id)
 
     line_items = Map.pop(session_attrs, :line_items) |> elem(0) || []
     session_attrs = Map.delete(session_attrs, :line_items)
@@ -659,7 +660,17 @@ defmodule YagyeCore.CheckoutSessions do
 
   defp effective_methods(%PaymentLink{allowed_methods: [_ | _] = methods}), do: methods
 
-  defp effective_methods(%PaymentLink{merchant_id: merchant_id}) do
+  defp effective_methods(%PaymentLink{merchant_id: merchant_id}),
+    do: merchant_default_methods(merchant_id)
+
+  # Applies the merchant's global allowed_methods config as a fallback for API
+  # sessions that do not explicitly include allowed_methods in their attrs.
+  defp resolve_api_session_methods(%{allowed_methods: [_ | _]} = attrs, _merchant_id), do: attrs
+
+  defp resolve_api_session_methods(attrs, merchant_id),
+    do: Map.put(attrs, :allowed_methods, merchant_default_methods(merchant_id))
+
+  defp merchant_default_methods(merchant_id) do
     case Repo.get(MerchantCheckoutConfig, merchant_id) do
       %MerchantCheckoutConfig{allowed_methods: [_ | _] = methods} -> methods
       _ -> ["mobile_money", "card", "bank_transfer"]

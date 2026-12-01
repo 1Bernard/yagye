@@ -40,6 +40,8 @@ module Checkout
       @errors          = errors
       @mode            = mode
       @checkout_config = checkout_config
+      @global_methods  = Array(checkout_config["allowed_methods"]).presence ||
+                         %w[mobile_money card bank_transfer]
     end
 
     def view_template
@@ -298,7 +300,7 @@ module Checkout
           value: value,
           id:    "method_#{value}",
           class: "w-[14px] h-[14px] rounded flex-shrink-0 accent-[#3D47F5] cursor-pointer",
-          checked: true,
+          checked: @global_methods.include?(value),
           data:  { action: "change->payment-link-compose#syncPreview" }
         )
         div do
