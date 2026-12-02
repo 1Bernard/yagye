@@ -53,6 +53,8 @@ defmodule YagyeCore.Merchants do
   alias YagyeCore.Reserves
   alias YagyeCore.Settlement
 
+  @max_active_keys_per_mode 20
+
   # ── Public API ───────────────────────────────────────────────────────────────
 
   def submit_application(attrs) do
@@ -705,6 +707,22 @@ defmodule YagyeCore.Merchants do
     Multi.new()
     |> Multi.run(:merchant, fn _repo, _changes ->
       resolve_merchant(cmd.merchant_id)
+    end)
+    |> Multi.run(:key_count_check, fn repo, %{merchant: merchant} ->
+      count =
+        from(k in ApiKey,
+          where: k.merchant_id == ^merchant.id,
+          where: k.mode == ^cmd.mode,
+          where: is_nil(k.revoked_at),
+          select: count(k.id)
+        )
+        |> repo.one()
+
+      if count >= @max_active_keys_per_mode do
+        {:error, :key_limit_reached}
+      else
+        {:ok, count}
+      end
     end)
     |> Multi.insert(:api_key, fn %{merchant: merchant} ->
       attrs = %{

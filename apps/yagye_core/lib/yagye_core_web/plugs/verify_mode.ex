@@ -56,4 +56,19 @@ defmodule YagyeCoreWeb.Plugs.VerifyMode do
       |> halt()
     end
   end
+
+  def call(conn, _opts) do
+    conn
+    |> put_resp_content_type("application/json")
+    |> send_resp(
+      403,
+      Jason.encode!(%{
+        error: %{
+          code: "forbidden_mode",
+          message: "API key mode is not recognised"
+        }
+      })
+    )
+    |> halt()
+  end
 end

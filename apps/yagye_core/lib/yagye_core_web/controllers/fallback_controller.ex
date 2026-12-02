@@ -141,5 +141,13 @@ defmodule YagyeCoreWeb.FallbackController do
         "Merchant account is currently suspended"
       )
 
+  def call(conn, {:error, :key_limit_reached}),
+    do:
+      Response.unprocessable(
+        conn,
+        "key_limit_reached",
+        "Maximum number of active API keys reached for this mode"
+      )
+
   def call(conn, {:error, changeset}), do: Response.validation_error(conn, changeset)
 end
