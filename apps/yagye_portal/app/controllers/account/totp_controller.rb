@@ -58,15 +58,24 @@ module Account
     def recovery_codes
       authorize :settings, :update?
 
-      codes = session.delete(:totp_recovery_codes) || session.delete(:totp_just_enrolled_codes)
+      codes = session[:totp_recovery_codes] || session[:totp_just_enrolled_codes]
       unless codes.present?
         return redirect_to settings_path(tab: "security")
       end
 
       render Settings::TotpRecoveryCodesView.new(
-        current_user: current_user,
-        recovery_codes: codes
+        current_user:   current_user,
+        recovery_codes: codes,
+        csrf_token:     form_authenticity_token
       )
+    end
+
+    # POST /settings/totp/recovery-codes/acknowledge
+    def acknowledge_recovery_codes
+      authorize :settings, :update?
+      session.delete(:totp_recovery_codes)
+      session.delete(:totp_just_enrolled_codes)
+      redirect_to root_path, notice: "Recovery codes saved. You're all set."
     end
 
     # DELETE /settings/totp

@@ -79,7 +79,8 @@ module Onboarding
       end
 
       allowed_types = %w[application/pdf image/jpeg image/png image/webp]
-      unless allowed_types.include?(file.content_type)
+      detected_type = Marcel::MimeType.for(file.tempfile, name: file.original_filename)
+      unless allowed_types.include?(detected_type)
         return redirect_to verify_step_path("documents"),
                            alert: "Unsupported file type. Upload PDF, JPEG, PNG, or WebP."
       end
@@ -136,6 +137,64 @@ module Onboarding
       # Step 3: confirm upload with Core
       result = CoreApiClient.new.update_document_upload(document_id, checksum: checksum)
       handle_step_result(result, current_step: "documents", next_step: "documents")
+    end
+
+    def document_upload_intent
+      authorize :onboarding, :create?
+
+      kind         = params[:kind].presence || "id"
+      filename     = params[:filename].presence
+      content_type = params[:content_type].presence
+      size_bytes   = params[:size_bytes].to_i
+
+      allowed_types = %w[application/pdf image/jpeg image/png image/webp]
+      unless allowed_types.include?(content_type)
+        return render json: { error: "Unsupported file type." }, status: :unprocessable_entity
+      end
+
+      if size_bytes > 10.megabytes
+        return render json: { error: "File must be under 10 MB." }, status: :unprocessable_entity
+      end
+
+      intent = CoreApiClient.new.create_document_upload_intent(
+        merchant_code,
+        kind:         kind,
+        filename:     filename,
+        content_type: content_type,
+        size_bytes:   size_bytes,
+        uploaded_by:  "merchant:#{current_user.id}",
+        label:        nil
+      )
+
+      unless intent.success?
+        return render json: { error: "Could not initiate upload. Please try again." },
+                      status: :unprocessable_entity
+      end
+
+      render json: {
+        presigned_url: rewrite_presigned_url(intent.body["presigned_url"]),
+        document_id:   intent.body["document_id"]
+      }
+    end
+
+    def confirm_document_upload
+      authorize :onboarding, :create?
+
+      document_id = params[:document_id].presence
+      checksum    = params[:checksum].presence
+
+      unless document_id && checksum
+        return render json: { error: "Missing document_id or checksum." }, status: :unprocessable_entity
+      end
+
+      result = CoreApiClient.new.update_document_upload(document_id, checksum: checksum)
+      if result.success?
+        invalidate_kyb_banner_cache
+        render json: { ok: true }
+      else
+        render json: { error: result.error_message || "Could not confirm upload." },
+               status: :unprocessable_entity
+      end
     end
 
     def destroy_document

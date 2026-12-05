@@ -31,6 +31,10 @@ module Payments
           title:       "Escrow Holds",
           breadcrumbs: [ { label: "Escrow Holds" } ]
         ) do
+          render UI::PageHeader.new(
+            title:    "Escrow Holds",
+            subtitle: "Funds held in trust pending buyer confirmation or auto-release."
+          )
           stat_band
           tab_bar
           holds_table
@@ -40,12 +44,36 @@ module Payments
       private
 
       def stat_band
-        all    = @holds
+        held      = @holds.select { |h| h["state"] == "held" }
+        disputed  = @holds.select { |h| h["state"] == "disputed" }
+        currency  = @holds.first&.dig("currency") || "GHS"
+
+        held_amount     = held.sum { |h| h["amount"].to_i }
+        disputed_amount = disputed.sum { |h| h["amount"].to_i }
+        releasing_soon  = held.select { |h| parse_ts(h["release_at"])&.<=(7.days.from_now) }
+        releasing_amount = releasing_soon.sum { |h| h["amount"].to_i }
+
         render UI::Grid.new(columns: 4) do
-          stat_cell("Held",     all.count { |h| h["state"] == "held"     }.to_s, sub: "Active escrow funds held")
-          stat_cell("Disputed", all.count { |h| h["state"] == "disputed" }.to_s, sub: "Frozen due to buyer dispute")
-          stat_cell("Released", all.count { |h| h["state"] == "released" }.to_s, sub: "Settled to merchant balance")
-          stat_cell("Refunded", all.count { |h| h["state"] == "refunded" }.to_s, sub: "Returned to customer")
+          stat_cell(
+            "Currently Held",
+            held_amount > 0 ? format_money(held_amount, currency: currency) : "—",
+            sub: held.size == 1 ? "1 active hold" : "#{held.size} active holds"
+          )
+          stat_cell(
+            "In Dispute",
+            disputed_amount > 0 ? format_money(disputed_amount, currency: currency) : "—",
+            sub: disputed.empty? ? "No active disputes" : "#{disputed.size} awaiting resolution"
+          )
+          stat_cell(
+            "Auto-releasing Soon",
+            releasing_amount > 0 ? format_money(releasing_amount, currency: currency) : "—",
+            sub: "Within the next 7 days"
+          )
+          stat_cell(
+            "Released",
+            @holds.count { |h| h["state"] == "released" }.to_s,
+            sub: "Settled to merchant balance"
+          )
         end
       end
 

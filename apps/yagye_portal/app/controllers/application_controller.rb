@@ -16,8 +16,10 @@ class ApplicationController < ActionController::Base
   before_action :set_locale
   before_action :set_paper_trail_whodunnit
   before_action :load_kyb_banner_progress
+  before_action :load_setup_guide_progress
 
   helper_method :kyb_banner_progress
+  helper_method :setup_guide_progress
 
   after_action :verify_authorized, unless: :devise_controller?
 
@@ -209,12 +211,38 @@ class ApplicationController < ActionController::Base
 
   def kyb_banner_progress = @_kyb_banner_progress
 
+  def load_setup_guide_progress
+    return unless current_user&.merchant_user?
+    return unless Current.mode == "test"
+
+    kyb_ok = kyb_banner_progress&.approved? || false
+    @_setup_guide_progress = SetupGuideProgress.new(
+      merchant_code: current_user.merchant_code,
+      kyb_approved:  kyb_ok
+    )
+  rescue StandardError
+    # Suppress — a missing guide is harmless.
+  end
+
+  def setup_guide_progress = @_setup_guide_progress
+
   def invalidate_kyb_banner_cache
     session.delete(:kyb_progress_cache)
   end
 
   # In dev, Core issues presigned URLs with its internal Docker hostname (e.g. floci:4566).
   # S3_PRESIGNED_URL_HOST rewrites that to a host the portal process can actually reach.
+  # Filters an array of Core API hashes to only those matching the current portal mode.
+  # Test mode shows simulation/sandbox records; live mode shows live records only.
+  def filter_by_portal_mode(items)
+    portal_mode = Current.mode || "live"
+    if portal_mode == "live"
+      items.select { |i| i["mode"] == "live" }
+    else
+      items.select { |i| Payment::TEST_MODES.include?(i["mode"]) }
+    end
+  end
+
   def rewrite_presigned_url(url)
     override = ENV["S3_PRESIGNED_URL_HOST"].presence
     return url unless override

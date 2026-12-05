@@ -24,6 +24,9 @@ export default class extends Controller {
   }
 
   _reload() {
+    // Don't replace the page while a modal is open — it would destroy the modal DOM.
+    const overlay = document.querySelector('[data-controller~="modal"]')
+    if (overlay && !overlay.classList.contains("opacity-0")) return
     Turbo.visit(window.location.href, { action: "replace" })
   }
 

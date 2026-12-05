@@ -94,16 +94,21 @@ module Payments
             end
           end
 
-          t.column("Network") do |c|
-            msisdn  = c["merchant_customer_ref"]
-            network = networks[msisdn]
-            logo    = Payment::PROVIDER_LOGOS[network.to_s]
-            if logo && msisdn
+          t.column("Payment Method") do |c|
+            ref = c["merchant_customer_ref"]
+            if ref.to_s.include?("@")
               div(class: "flex items-center gap-1.5") do
-                div(class: "w-6 h-6 rounded-full bg-white border border-gray-100 flex items-center justify-center flex-shrink-0 overflow-hidden p-0.5") do
-                  img(src: helpers.asset_path(logo), alt: network.to_s, class: "w-full h-full object-contain")
+                span(class: "w-4 h-4 text-gray-400 flex-shrink-0") do
+                  render UI::Icon.new(:credit_card, class: "w-full h-full")
                 end
-                span(class: "text-[11.5px] text-gray-600") { plain Payment::PROVIDERS.fetch(network.to_s, "—") }
+                span(class: "text-[11.5px] text-gray-600") { plain "Card" }
+              end
+            elsif networks[ref].present? || ref.to_s.match?(/\A\+?\d[\d\s\-]{6,}\z/)
+              div(class: "flex items-center gap-1.5") do
+                span(class: "w-4 h-4 text-gray-400 flex-shrink-0") do
+                  render UI::Icon.new(:phone, class: "w-full h-full")
+                end
+                span(class: "text-[11.5px] text-gray-600") { plain "Mobile Money" }
               end
             else
               span(class: "text-gray-400 text-[12px]") { plain "—" }

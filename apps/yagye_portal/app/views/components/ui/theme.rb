@@ -297,7 +297,7 @@ module UI
     # ── Status dispatch ────────────────────────────────────────────────────
     STATUS_MAP = {
       # ── Green: terminal success ──────────────────────────────────────────
-      "settled"            => STATUS_SUCCESS,
+      "settled"            => STATUS_PENDING,  # queued for dispatch — money not yet wired
       "paid"               => STATUS_SUCCESS,
       "succeeded"          => STATUS_SUCCESS,
       "success"            => STATUS_SUCCESS,

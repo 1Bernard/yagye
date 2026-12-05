@@ -226,6 +226,7 @@ module Settings
               label(class: "block #{TYPE_LABEL} mb-1.5") { plain "Mobile Money Number" }
               input(type: "tel", name: "msisdn", placeholder: "024 000 0000", class: INPUT_FIELD)
             end
+            attestation_checkbox
             button(type: "submit", class: "#{BTN_PRIMARY} w-full justify-center") { plain "Add account" }
           end
         end
@@ -245,14 +246,33 @@ module Settings
             end
             div do
               label(class: "block #{TYPE_LABEL} mb-1.5") { plain "Account Number" }
-              input(type: "text", name: "account_number", placeholder: "1234567890", class: INPUT_FIELD)
+              input(type: "text", name: "account_number", placeholder: "1234567890",
+                    class: INPUT_FIELD, autocomplete: "off")
+            end
+            div do
+              label(class: "block #{TYPE_LABEL} mb-1.5") { plain "Confirm Account Number" }
+              input(type: "text", name: "account_number_confirmation", placeholder: "1234567890",
+                    class: INPUT_FIELD, autocomplete: "off")
             end
             div do
               label(class: "block #{TYPE_LABEL} mb-1.5") { plain "Account Name" }
               input(type: "text", name: "account_name", placeholder: "Business name on account", class: INPUT_FIELD)
             end
+            attestation_checkbox
             button(type: "submit", class: "#{BTN_PRIMARY} w-full justify-center") { plain "Add account" }
           end
+        end
+      end
+    end
+
+    def attestation_checkbox
+      div(class: "flex items-start gap-3 p-3 rounded-xl bg-gray-50 border border-gray-200") do
+        input(type: "checkbox", name: "owner_attestation", value: "1", required: true,
+              class: "mt-[2px] flex-shrink-0 accent-[#{BRAND}] cursor-pointer")
+        p(class: "text-[12px] text-gray-600 leading-relaxed") do
+          plain "I confirm that I am the sole owner of this account and that it is not " \
+                "owned or controlled by any third party. I authorise Yagye to disburse " \
+                "settlement funds to this account on my behalf."
         end
       end
     end

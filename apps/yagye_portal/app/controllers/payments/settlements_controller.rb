@@ -4,18 +4,25 @@ module Payments
   class SettlementsController < ApplicationController
     def index
       authorize PortalSettlement, :index?
-      base_scope  = Payments::SettlementsQuery.with_merchant_name(policy_scope(PortalSettlement))
-      mode_filter = if current_user.internal_staff?
-        params[:mode].presence_in(%w[live simulation all]) || "live"
+      base = policy_scope(PortalSettlement)
+
+      # Ops: explicit mode dropdown (live/simulation/all); merchant: locked to portal mode
+      mode_filter = current_user.internal_staff? ? params[:mode].presence_in(%w[live simulation all]) || "live" : nil
+      if current_user.internal_staff?
+        query_mode = mode_filter == "all" ? nil : mode_filter
+      else
+        base = base.for_portal_mode(Current.mode || "live")
+        query_mode = nil
       end
-      query_mode  = mode_filter == "all" ? nil : mode_filter
-      filtered    = Payments::SettlementsQuery.new(base_scope).call(
+
+      base_scope = Payments::SettlementsQuery.with_merchant_name(base)
+      filtered   = Payments::SettlementsQuery.new(base_scope).call(
         state: params[:state], from: params[:from], to: params[:to], mode: query_mode, q: params[:q]
       )
       pagy, settlements = pagy(filtered, limit: 25)
       core_result   = CoreApiClient.new.get_ops_settlement_dashboard
       ops_dashboard = core_result.success? ? core_result.body : {}
-      stats_scope   = Payments::SettlementsQuery.new(policy_scope(PortalSettlement)).call(mode: query_mode)
+      stats_scope   = Payments::SettlementsQuery.new(base).call(mode: query_mode)
       render Payments::Settlements::IndexView.new(
         settlements:   settlements,
         pagy:          pagy,

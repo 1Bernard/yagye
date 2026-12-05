@@ -80,6 +80,15 @@ module Shared
           end
 
           a(
+            href:  onboarding_ai_chat_path,
+            class: "flex-shrink-0 font-medium rounded-[8px] text-[12.5px] " \
+                   "px-3 py-[5px] transition-opacity hover:opacity-80 whitespace-nowrap cursor-pointer " \
+                   "hidden sm:inline-flex items-center gap-1.5 no-underline",
+            style: "background: #{cfg[:icon_bg]};color: #{cfg[:accent]};border: 1px solid #{cfg[:icon_border]}",
+            data:  { turbo_frame: "_top" }
+          ) { plain "Get AI help" }
+
+          a(
             href:  verify_step_path("agreement"),
             class: "flex-shrink-0 text-white font-medium rounded-[8px] text-[12.5px] " \
                    "px-3 py-[5px] transition-opacity hover:opacity-90 whitespace-nowrap cursor-pointer",
@@ -135,7 +144,7 @@ module Shared
           end
 
           a(
-            href:  verify_step_path(step.key),
+            href:  onboarding_ai_chat_path,
             class: "flex-shrink-0 text-white font-medium rounded-[8px] text-[12.5px] " \
                    "px-3 py-[5px] transition-opacity hover:opacity-90 whitespace-nowrap cursor-pointer",
             style: "background: #{cfg[:accent]}",

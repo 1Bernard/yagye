@@ -6,6 +6,7 @@ module Checkout
       authorize :checkout, :index?
       result = core.list_payment_links(merchant_code: current_user.merchant_code)
       links  = result.success? ? result.body["data"] : []
+      links  = filter_by_portal_mode(links)
       links  = filter_links(links)
       render Checkout::PaymentLinks::IndexView.new(
         links:         links,

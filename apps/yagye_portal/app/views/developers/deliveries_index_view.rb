@@ -271,7 +271,20 @@ module Developers
       ) do |t|
         t.header { inbound_toolbar }
 
-        t.column("Provider") { |e| provider_badge(e["provider_code"]) }
+        t.column("Provider") do |e|
+          code  = e["provider_code"].to_s
+          color = case code
+                  when "simulator"   then "#6366f1"
+                  when "mtn_momo_gh" then "#f59e0b"
+                  when "paystack"    then "#059669"
+                  when "flutterwave" then "#f97316"
+                  when "stripe"      then "#7c3aed"
+                  else "#6b7280"
+                  end
+          label = code.gsub("_", " ").split.map(&:capitalize).join(" ")
+          span(class: "inline-flex items-center gap-1.5 px-2 py-[2px] rounded-full text-[11px] font-semibold",
+               style: "background:#{color}18;color:#{color};border:1px solid #{color}33") { plain label }
+        end
 
         t.column("Event type") do |e|
           div do

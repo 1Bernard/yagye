@@ -57,6 +57,9 @@ gem "paper_trail"
 # Rate limiting — throttle login, invitation, and API endpoints
 gem "rack-attack"
 
+# CORS — allow yagye_web (marketing site) to POST to public endpoints
+gem "rack-cors"
+
 # Structured single-line JSON request logs
 gem "lograge"
 

@@ -12,6 +12,7 @@ class ApplicationComponent < Phlex::HTML
   register_value_helper :request
   register_value_helper :current_user
   register_value_helper :kyb_banner_progress
+  register_value_helper :setup_guide_progress
   register_value_helper :form_authenticity_token
   register_value_helper :number_to_currency
   register_value_helper :number_with_delimiter

@@ -39,6 +39,52 @@ module Notifications
       )
     end
 
+    # Delivers directly to a set of internal-staff users (ops maker-checker events).
+    # Skips the merchant-membership lookup; respects event-type opt-out preferences.
+    # Call from jobs only — use .schedule_to_users from controllers/consumers.
+    def self.deliver_to_users(users:, event_type:, title:, body:, link: nil,
+                              metadata: {}, urgency: "info", source_event_id: nil)
+      svc = new(
+        merchant_code:   nil,
+        event_type:      event_type,
+        title:           title,
+        body:            body,
+        link:            link,
+        metadata:        metadata,
+        mode:            "live",
+        urgency:         urgency,
+        source_event_id: source_event_id
+      )
+      users.each do |user|
+        next if user.notification_preferences.dig("events", event_type.to_s) == false
+
+        notif = svc.send(:create_notification, user)
+        next if notif.nil?
+
+        svc.send(:broadcast_to_topbar, user, notif)
+        svc.send(:deliver_email, user, notif) if svc.send(:email_enabled?, user) || urgency == "critical"
+        svc.send(:deliver_sms,   user, notif) if svc.send(:sms_enabled?,   user)
+      end
+    rescue StandardError => e
+      Rails.logger.error("[Notifications::DeliveryService.deliver_to_users] #{e.class}: #{e.message}")
+    end
+
+    # Enqueues ops notification delivery off the request thread.
+    def self.schedule_to_users(users:, event_type:, title:, body:, link: nil,
+                               metadata: {}, urgency: "info", source_event_id: nil)
+      user_ids = users.map(&:id)
+      Notifications::DeliverOpsNotificationJob.perform_later(
+        user_ids:        user_ids,
+        event_type:      event_type,
+        title:           title,
+        body:            body,
+        link:            link,
+        metadata:        metadata,
+        urgency:         urgency,
+        source_event_id: source_event_id
+      )
+    end
+
     def initialize(merchant_code:, event_type:, title:, body:, link: nil, metadata: {},
                    mode: "live", urgency: "info", source_event_id: nil)
       @merchant_code   = merchant_code

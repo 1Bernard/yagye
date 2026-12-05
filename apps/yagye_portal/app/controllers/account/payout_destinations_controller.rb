@@ -7,6 +7,18 @@ module Account
 
     def create
       authorize :payout_destinations, :create?
+
+      if params[:owner_attestation] != "1"
+        return redirect_to settings_path(tab: "payouts"),
+                            alert: "You must confirm ownership of the account before adding it."
+      end
+
+      if params[:kind] == "bank" &&
+         params[:account_number].to_s.strip != params[:account_number_confirmation].to_s.strip
+        return redirect_to settings_path(tab: "payouts"),
+                            alert: "Account numbers do not match — please re-enter."
+      end
+
       attrs = build_attrs
       result = CoreApiClient.new.create_payout_destination(current_user.merchant_code, attrs)
 

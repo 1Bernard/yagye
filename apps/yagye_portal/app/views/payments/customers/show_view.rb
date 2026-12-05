@@ -48,7 +48,7 @@ module Payments
       def right_column
         div(class: "flex flex-col gap-5") do
           kyc_card
-          velocity_card if velocity_limits_for(@c["kyc_tier"])
+          velocity_card if !card_customer? && velocity_limits_for(@c["kyc_tier"])
         end
       end
 
@@ -143,9 +143,11 @@ module Payments
               list.row("Name",          @c["name"] || "—")
               list.row("Email",         @c["email"] || "—")
               ref       = @c["merchant_customer_ref"]
-              ref_label = ref.to_s.match?(/\A\+?\d[\d\s\-]{6,}\z/) ? "MoMo MSISDN" : "Customer ref"
+              ref_label = mobile_money_customer? ? "MoMo MSISDN" : "Customer ref"
               list.row(ref_label, ref || "—", mono: true)
               list.row("Contact phone", @c["msisdn"] || "—", mono: true) if @c["msisdn"].present? && @c["msisdn"] != @c["merchant_customer_ref"]
+              list.row("Payment method") { payment_method_row }
+              network_row(list) if mobile_money_customer? && @network.present?
               ts = @c["inserted_at"] || @c["created_at"]
               list.row("Created", fmt_datetime_utc(ts ? Time.parse(ts) : nil))
             end
@@ -184,9 +186,9 @@ module Payments
       end
 
       KYC_TIERS = [
-        { n: 1, label: "Tier 1", desc: "Mobile number verified by network" },
-        { n: 2, label: "Tier 2", desc: "Name and national ID verified" },
-        { n: 3, label: "Tier 3", desc: "Address and liveness confirmed" }
+        { n: 1, label: "Tier 1", momo_desc: "Mobile number verified by network", card_desc: "Email address verified" },
+        { n: 2, label: "Tier 2", momo_desc: "Name and national ID verified",     card_desc: "Name and national ID verified" },
+        { n: 3, label: "Tier 3", momo_desc: "Address and liveness confirmed",    card_desc: "Address and liveness confirmed" }
       ].freeze
 
       KYC_CFG = {
@@ -232,7 +234,7 @@ module Payments
                 p(class: "text-[13px] #{done || current ? 'font-semibold text-gray-900' : 'font-medium text-gray-400'}") do
                   plain t[:label]
                 end
-                p(class: TYPE_CAPTION) { plain t[:desc] }
+                p(class: TYPE_CAPTION) { plain card_customer? ? t[:card_desc] : t[:momo_desc] }
               end
 
               if done
@@ -294,6 +296,46 @@ module Payments
           div(class: "h-2 bg-gray-100 rounded-full overflow-hidden") do
             div(class: "h-full rounded-full transition-all",
                 style: "width:#{pct}%;background:#{color}")
+          end
+        end
+      end
+
+      def card_customer?
+        @c["merchant_customer_ref"].to_s.include?("@")
+      end
+
+      def mobile_money_customer?
+        !card_customer? &&
+          (@network.present? || @c["merchant_customer_ref"].to_s.match?(/\A\+?\d[\d\s\-]{6,}\z/))
+      end
+
+      def payment_method_row
+        if card_customer?
+          div(class: "flex items-center gap-1.5") do
+            span(class: "w-3.5 h-3.5 text-gray-400") { render UI::Icon.new(:credit_card, class: "w-full h-full") }
+            plain "Card"
+          end
+        elsif mobile_money_customer?
+          div(class: "flex items-center gap-1.5") do
+            span(class: "w-3.5 h-3.5 text-gray-400") { render UI::Icon.new(:phone, class: "w-full h-full") }
+            plain "Mobile Money"
+          end
+        else
+          plain "—"
+        end
+      end
+
+      def network_row(list)
+        logo = Payment::PROVIDER_LOGOS[@network.to_s]
+        name = Payment::PROVIDERS.fetch(@network.to_s, @network.to_s.humanize)
+        list.row("Network") do
+          div(class: "flex items-center gap-1.5") do
+            if logo
+              div(class: "w-5 h-5 rounded-full bg-white border border-gray-100 flex items-center justify-center overflow-hidden p-0.5 flex-shrink-0") do
+                img(src: helpers.asset_path(logo), alt: name, class: "w-full h-full object-contain")
+              end
+            end
+            plain name
           end
         end
       end

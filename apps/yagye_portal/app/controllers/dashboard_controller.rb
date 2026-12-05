@@ -1,6 +1,27 @@
 # frozen_string_literal: true
 
 class DashboardController < ApplicationController
+  def kyb_modal
+    skip_authorization
+    return head :not_found unless current_user&.merchant_user?
+
+    render Dashboard::KybModalFrameView.new
+  end
+
+  def business_digest_drawer
+    authorize :dashboard, :index?
+    return head :not_found if current_user.internal_staff?
+
+    code = current_user.merchant_code
+    mode = Current.mode.presence || "live"
+    return head :not_found unless mode == "live"
+
+    advisory = MerchantAdvisory.latest_for(code)
+    return head :not_found if advisory.nil?
+
+    render Dashboard::BusinessDigestDrawerView.new(advisory: advisory)
+  end
+
   def provider_split_breakdown
     authorize :dashboard, :index?
     provider_code = params[:provider_code].to_s
@@ -21,15 +42,22 @@ class DashboardController < ApplicationController
     )
   end
 
+  VALID_PERIODS = %w[mtd 7d 30d 90d custom].freeze
+
   def index
     authorize :dashboard, :index?
+
+    period     = resolve_period
+    show_modal = show_kyb_onboarding_modal?
+
     scope        = payment_scope
-    summary      = Payments::VolumeSummaryQuery.new(scope).call
+    summary      = Payments::VolumeSummaryQuery.new(scope, from: period[:from], to: period[:to]).call
     fx_currency  = resolve_fx_currency
     fx_corridor  = fetch_corridor_rates
     cookies[:fx_currency] = fx_currency
 
-    chart = merchant_chart_data || { dates: summary[:chart_dates], values: summary[:chart_values] }
+    chart    = merchant_chart_data(period) || { dates: summary[:chart_dates], values: summary[:chart_values] }
+    advisory = merchant_advisory_data
 
     render Dashboard::IndexView.new(
       volume:             summary[:volume],
@@ -45,7 +73,7 @@ class DashboardController < ApplicationController
       failed_count:       summary[:failed_count],
       disputes_count:     disputes_count,
       kyb_pending_count:  current_user.internal_staff? ? kyb_pending_count : nil,
-      active_merchant_count: current_user.internal_staff? ? active_merchant_count : nil,
+      active_merchant_count: current_user.internal_staff? ? active_merchant_count(from: period[:from], to: period[:to]) : nil,
       chart_dates:        chart[:dates],
       chart_values:       chart[:values],
       provider_data:      summary[:provider_data],
@@ -60,13 +88,48 @@ class DashboardController < ApplicationController
       payout_balance:     payout_balance_data,
       wallet_balance:     wallet_balance_data,
       feed_stream_key:    merchant_feed_stream_key,
-      dashboard_api_keys: load_dashboard_api_keys
+      dashboard_api_keys: load_dashboard_api_keys,
+      advisory_mode:      advisory&.dig(:mode),
+      advisory:           advisory&.dig(:advisory),
+      show_kyb_modal:     show_modal,
+      period:             period[:key],
+      period_from:        period[:from].to_date,
+      period_to:          period[:to].to_date
     )
   end
 
   private
 
   FX_CURRENCIES = %w[GHS USD EUR GBP].freeze
+
+  def resolve_period
+    key = params[:period].to_s
+    key = "mtd" unless VALID_PERIODS.include?(key)
+    now = Time.current
+
+    if key == "custom"
+      to   = parse_date_param(params[:to])   || Date.current
+      from = parse_date_param(params[:from]) || (to - 30)
+      to   = [to,   Date.current].min
+      from = [from, to - 180].max
+      from = from < to ? from : to - 1
+      return { key: "custom", from: from.beginning_of_day, to: to.end_of_day }
+    end
+
+    from = case key
+           when "7d"  then 7.days.ago
+           when "30d" then 30.days.ago
+           when "90d" then 90.days.ago
+           else now.beginning_of_month
+           end
+    { key: key, from: from, to: now }
+  end
+
+  def parse_date_param(val)
+    Date.parse(val.to_s)
+  rescue ArgumentError, TypeError
+    nil
+  end
 
   def resolve_fx_currency
     requested = params[:fx_currency].to_s.upcase
@@ -111,9 +174,9 @@ class DashboardController < ApplicationController
     0
   end
 
-  def active_merchant_count
+  def active_merchant_count(from:, to:)
     Payment.where(mode: "live", status: "paid")
-           .where("paid_at >= ?", Time.current.beginning_of_month)
+           .where(paid_at: from..to)
            .distinct
            .count(:merchant_code)
   rescue StandardError
@@ -153,19 +216,20 @@ class DashboardController < ApplicationController
 
   # Returns pre-aggregated chart data from portal_daily_metrics when available.
   # Falls back to nil so the caller uses VolumeSummaryQuery's live aggregation.
-  def merchant_chart_data
+  def merchant_chart_data(period)
     return nil if current_user.internal_staff?
 
-    code   = current_user.merchant_code
-    modes  = (Current.mode || "live") == "live" ? [ "live" ] : Payment::TEST_MODES
-    from   = Payments::VolumeSummaryQuery::CHART_DAYS.days.ago.to_date
-    rows   = PortalDailyMetric.where(merchant_code: code, mode: modes)
-                               .where(day: from..)
-                               .order(:day)
+    code  = current_user.merchant_code
+    modes = (Current.mode || "live") == "live" ? [ "live" ] : Payment::TEST_MODES
+    from  = period[:from].to_date
+    to    = period[:to].to_date
+    rows  = PortalDailyMetric.where(merchant_code: code, mode: modes)
+                              .where(day: from..to)
+                              .order(:day)
     return nil unless rows.any?
 
     by_day = rows.group_by(&:day)
-    days   = Payments::VolumeSummaryQuery::CHART_DAYS
+    days   = (to - from).to_i + 1
     dates  = (0...days).map { |i| (from + i).strftime("%-d %b") }
     values = (0...days).map { |i| (by_day[from + i]&.sum(&:gross_volume) || 0) / 100.0 }
     { dates: dates, values: values }
@@ -187,6 +251,27 @@ class DashboardController < ApplicationController
                 .limit(4)
   rescue StandardError
     []
+  end
+
+  def show_kyb_onboarding_modal?
+    return false unless current_user.merchant_user?
+    return false unless current_user.sign_in_count == 1
+
+    mc = current_user.merchant_code
+    return false unless mc.present?
+
+    app = PortalMerchantApplication.find_by(merchant_code: mc)
+    app.nil? || (!app.approved? && !app.pending?)
+  end
+
+  def merchant_advisory_data
+    return nil if current_user.internal_staff?
+
+    mode     = Current.mode.presence || "live"
+    advisory = mode == "live" ? MerchantAdvisory.latest_for(current_user.merchant_code) : nil
+    { mode: mode, advisory: advisory }
+  rescue StandardError
+    nil
   end
 
   def wallet_balance_data

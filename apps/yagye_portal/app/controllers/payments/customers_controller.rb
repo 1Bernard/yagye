@@ -48,7 +48,12 @@ module Payments
     private
 
     def payment_scope
-      current_user.internal_staff? ? Payment.all : Payment.for_merchant(current_user.merchant_code)
+      if current_user.internal_staff?
+        Payment.all
+      else
+        Payment.for_merchant(current_user.merchant_code)
+               .for_portal_mode(Current.mode || "live")
+      end
     end
 
     def customers_from_payments

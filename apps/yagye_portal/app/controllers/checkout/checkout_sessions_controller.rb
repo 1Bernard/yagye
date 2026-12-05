@@ -26,6 +26,7 @@ module Checkout
         limit:           100
       )
       all_sessions = result.success? ? (result.body["data"] || []) : []
+      all_sessions = filter_by_portal_mode(all_sessions)
       all_sessions = filter_sessions(all_sessions)
 
       pagy, sessions = pagy(all_sessions, limit: 25)

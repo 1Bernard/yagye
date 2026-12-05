@@ -22,6 +22,7 @@ class ActivityController < ApplicationController
       )
       if result.success?
         core_events = result.body["data"] || []
+        core_events = filter_by_portal_mode(core_events)
         has_more    = result.body.dig("meta", "has_more") || false
         next_cursor = result.body.dig("meta", "next_cursor")
       end

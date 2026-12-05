@@ -76,8 +76,8 @@ module Merchants
       sign_in(:user, @user)
       session[:signup_secret_key]      = result.body["secret_key"]
       session[:signup_publishable_key] = result.body["publishable_key"]
-      redirect_to welcome_path,
-                  notice: "Welcome to Yagye! Your sandbox is ready."
+      session[:signup_key_mode]        = result.body["mode"].presence || "test"
+      redirect_to welcome_path
     rescue ActiveRecord::RecordInvalid => e
       @user.errors.add(:base, e.message)
       render signup_view, status: :unprocessable_entity

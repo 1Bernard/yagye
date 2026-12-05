@@ -92,20 +92,40 @@ module Payments
 
     def parse_csv_lines(raw, currency: "GHS")
       raw.lines.each_with_index.filter_map do |line, idx|
-        parts = line.strip.split(",")
+        stripped = line.strip
+        next if stripped.start_with?("#") || stripped.empty?
+
+        parts = stripped.split(",")
         next if parts.size < 3
-        value_date = parts[0].strip
+
+        raw_date   = parts[0].strip
         narrative  = parts[1].to_s.strip
         amount_str = parts[2].strip
-        next if value_date.blank? || amount_str.blank?
+        bank_ref   = parts[3].to_s.strip.presence
+
+        next if raw_date.blank? || amount_str.blank?
+
+        value_date = parse_csv_date(raw_date)
+        next if value_date.nil?
+
         amount = (amount_str.to_f * 100).round
         {
-          line_number: idx + 1,
-          value_date:  value_date,
-          narrative:   narrative,
-          amount:      amount,
-          currency:    currency
+          line_number:    idx + 1,
+          value_date:     value_date,
+          narrative:      narrative,
+          amount:         amount,
+          currency:       currency,
+          bank_reference: bank_ref
         }
+      end
+    end
+
+    def parse_csv_date(str)
+      if str.match?(/\A\d{2}\/\d{2}\/\d{4}\z/)
+        dd, mm, yyyy = str.split("/")
+        "#{yyyy}-#{mm}-#{dd}"
+      elsif str.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+        str
       end
     end
   end

@@ -61,7 +61,7 @@ module Ops
           end
 
           t.column("Initiated by") do |r|
-            span(class: TYPE_BODY_SM) { plain r["initiated_by"] || "—" }
+            span(class: TYPE_BODY_MD) { plain r["initiated_by"] || "—" }
           end
 
           t.column("Submitted") do |r|

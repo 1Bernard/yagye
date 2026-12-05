@@ -4,9 +4,10 @@ module Settings
   class TotpRecoveryCodesView < ApplicationComponent
     include UI::Theme
 
-    def initialize(current_user:, recovery_codes:)
+    def initialize(current_user:, recovery_codes:, csrf_token:)
       @current_user   = current_user
       @recovery_codes = recovery_codes
+      @csrf_token     = csrf_token
     end
 
     def view_template
@@ -166,16 +167,20 @@ module Settings
     end
 
     def done_button
-      a(
-        href: root_path,
-        id: "done-btn",
-        class: "w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3.5 " \
-               "text-[13.5px] font-semibold text-white no-underline pointer-events-none",
-        style: "background:#3D47F5;opacity:.38",
-        aria: { disabled: "true" }
-      ) do
-        span(class: "flex w-[15px] h-[15px]") { render UI::Icon.new(:check_circle, class: "w-full h-full") }
-        plain "I've saved my codes — take me to my dashboard"
+      form(action: settings_totp_acknowledge_path, method: :post) do
+        input(type: "hidden", name: "authenticity_token", value: @csrf_token)
+        button(
+          type: "submit",
+          id: "done-btn",
+          disabled: true,
+          class: "w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3.5 " \
+                 "text-[13.5px] font-semibold text-white",
+          style: "background:#3D47F5",
+          aria: { disabled: "true" }
+        ) do
+          span(class: "flex w-[15px] h-[15px]") { render UI::Icon.new(:check_circle, class: "w-full h-full") }
+          plain "I've saved my codes — take me to my dashboard"
+        end
       end
     end
 
@@ -193,11 +198,26 @@ module Settings
             const CHECK_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,8 6,12 14,4"/></svg>';
             const COPY_SVG  = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11V3a1 1 0 0 1 1-1h8"/></svg>';
 
+            // ── Cross-browser copy helper ───────────────────────────────────
+            function copyText(text) {
+              if (navigator.clipboard && window.isSecureContext) {
+                return navigator.clipboard.writeText(text);
+              }
+              const ta = document.createElement('textarea');
+              ta.value = text;
+              ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
+              document.body.appendChild(ta);
+              ta.focus();
+              ta.select();
+              const ok = document.execCommand('copy');
+              document.body.removeChild(ta);
+              return ok ? Promise.resolve() : Promise.reject(new Error('copy failed'));
+            }
+
             // ── Individual code copy ────────────────────────────────────────
             document.querySelectorAll('.code-pill').forEach(pill => {
               pill.addEventListener('click', () => {
-                const code = pill.dataset.code;
-                navigator.clipboard.writeText(code).then(() => {
+                copyText(pill.dataset.code).then(() => {
                   pill.classList.add('copied');
                   pill.querySelector('.pill-icon').innerHTML = CHECK_SVG;
                   setTimeout(() => {
@@ -217,14 +237,14 @@ module Settings
             const copyAllBtn   = document.getElementById('copy-all-btn');
             const copyAllLabel = document.getElementById('copy-all-label');
             copyAllBtn?.addEventListener('click', () => {
-              navigator.clipboard.writeText(CODES.join('\\n')).then(() => {
+              copyText(CODES.join('\\n')).then(() => {
                 copyAllBtn.classList.add('copied');
                 copyAllLabel.textContent = 'Copied!';
                 setTimeout(() => {
                   copyAllBtn.classList.remove('copied');
                   copyAllLabel.textContent = 'Copy all';
                 }, 2000);
-              });
+              }).catch(() => {});
             });
 
             // ── Download .txt ──────────────────────────────────────────────
@@ -241,22 +261,17 @@ module Settings
               const a = document.createElement('a');
               a.href     = 'data:text/plain;charset=utf-8,' + encodeURIComponent(content);
               a.download = 'yagye-recovery-codes.txt';
+              document.body.appendChild(a);
               a.click();
+              document.body.removeChild(a);
             });
 
             // ── Checkbox gate ──────────────────────────────────────────────
             const checkbox = document.getElementById('confirm-saved');
             const doneBtn  = document.getElementById('done-btn');
             checkbox?.addEventListener('change', () => {
-              if (checkbox.checked) {
-                doneBtn.style.opacity     = '1';
-                doneBtn.style.pointerEvents = '';
-                doneBtn.removeAttribute('aria-disabled');
-              } else {
-                doneBtn.style.opacity     = '.38';
-                doneBtn.style.pointerEvents = 'none';
-                doneBtn.setAttribute('aria-disabled', 'true');
-              }
+              doneBtn.disabled = !checkbox.checked;
+              doneBtn.setAttribute('aria-disabled', checkbox.checked ? 'false' : 'true');
             });
           })();
         JS

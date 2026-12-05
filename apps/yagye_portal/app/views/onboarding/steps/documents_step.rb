@@ -137,8 +137,10 @@ module Onboarding
                  "data-[dragging=true]:border-indigo-400 " \
                  "data-[dragging=true]:shadow-[0_0_0_3px_rgba(99,102,241,0.1)]",
           data: {
-            controller: "doc-upload",
-            action:     "dragover->doc-upload#dragover dragleave->doc-upload#dragleave drop->doc-upload#drop"
+            controller:                         "doc-upload",
+            "doc_upload_intent_url_value":      kyb_document_upload_intent_path,
+            "doc_upload_confirm_url_value":     confirm_kyb_document_upload_path,
+            action:                             "dragover->doc-upload#dragover dragleave->doc-upload#dragleave drop->doc-upload#drop"
           }
         ) do
           form(
@@ -248,8 +250,10 @@ module Onboarding
                  "data-[dragging=true]:border-indigo-400 " \
                  "data-[dragging=true]:shadow-[0_0_0_3px_rgba(99,102,241,0.1)]",
           data: {
-            controller: "doc-upload",
-            action:     "dragover->doc-upload#dragover dragleave->doc-upload#dragleave drop->doc-upload#drop"
+            controller:                     "doc-upload",
+            "doc_upload_intent_url_value":  kyb_document_upload_intent_path,
+            "doc_upload_confirm_url_value": confirm_kyb_document_upload_path,
+            action:                         "dragover->doc-upload#dragover dragleave->doc-upload#dragleave drop->doc-upload#drop"
           }
         ) do
           div(class: "flex items-center gap-3 px-4 py-3") do

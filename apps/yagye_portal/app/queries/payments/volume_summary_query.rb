@@ -30,45 +30,44 @@ module Payments
       "bank_transfer" => "#0EA5E9"    # sky     — distinct from success green (#16a34a)
     }.freeze
 
-    CHART_DAYS = 90
-
-    def initialize(relation = Payment.all)
+    def initialize(relation = Payment.all, from: nil, to: nil)
       @relation = relation
+      @to       = to   || Time.current
+      @from     = from || @to.beginning_of_month
     end
 
     def call
       @relation = @relation.where(mode: Current.mode) if Current.mode.present?
 
-      now        = Time.current
-      mtd_start  = now.beginning_of_month
-      prev_start = mtd_start.prev_month
-      prev_end   = prev_start + now.day.days
+      duration     = @to - @from
+      prev_start   = @from - duration
+      window_start = @from.to_date
+      window_days  = (@to.to_date - window_start).to_i + 1
 
       # "ever_paid" = payments that reached paid state, whether later refunded or not.
       # Gross volume is always computed over this set; net = gross − refunded.
-      ever_paid     = @relation.where(status: %w[paid partially_refunded refunded])
-      mtd_paid      = ever_paid.where(paid_at: mtd_start..now)
-      mtd_all       = @relation.where(created_at: mtd_start..now)
-      prev_paid     = ever_paid.where(paid_at: prev_start...prev_end)
-      prev_all      = @relation.where(created_at: prev_start...prev_end)
-      mtd_refunded  = @relation.where(status: "refunded", updated_at: mtd_start..now)
+      ever_paid       = @relation.where(status: %w[paid partially_refunded refunded])
+      window_paid     = ever_paid.where(paid_at: @from..@to)
+      window_all      = @relation.where(created_at: @from..@to)
+      prev_paid       = ever_paid.where(paid_at: prev_start...@from)
+      prev_all        = @relation.where(created_at: prev_start...@from)
+      window_refunded = @relation.where(status: "refunded", updated_at: @from..@to)
 
-      window_start = CHART_DAYS.days.ago.to_date
-      daily_sums   = ever_paid
-                       .where("paid_at >= ?", window_start.beginning_of_day)
-                       .group("DATE(paid_at)")
-                       .order("DATE(paid_at)")
-                       .sum(:amount)
+      daily_sums = ever_paid
+                     .where(paid_at: @from.beginning_of_day..@to)
+                     .group("DATE(paid_at)")
+                     .order("DATE(paid_at)")
+                     .sum(:amount)
 
-      provider_totals = ever_paid.where(paid_at: mtd_start..now).group(:provider).sum(:amount)
-      method_totals   = ever_paid.where(paid_at: mtd_start..now).group(:payment_method).sum(:amount)
+      provider_totals = window_paid.group(:provider).sum(:amount)
+      method_totals   = window_paid.group(:payment_method).sum(:amount)
       total_vol       = provider_totals.values.sum.to_f
 
-      success_count    = mtd_paid.count
-      tx_count         = mtd_all.count
-      gross_volume     = mtd_paid.sum(:amount)
-      refunded_volume  = mtd_refunded.sum(:amount)
-      refunded_count   = mtd_refunded.count
+      success_count   = window_paid.count
+      tx_count        = window_all.count
+      gross_volume    = window_paid.sum(:amount)
+      refunded_volume = window_refunded.sum(:amount)
+      refunded_count  = window_refunded.count
 
       {
         volume:          gross_volume,
@@ -76,27 +75,27 @@ module Payments
         refunded_volume: refunded_volume,
         refunded_count:  refunded_count,
         prev_volume:     prev_paid.sum(:amount),
-        tx_count:          tx_count,
-        prev_tx_count:     prev_all.count,
-        success_count:     success_count,
-        pending_count:     @relation.where(status: %w[created initiated processing requires_action]).count,
-        failed_count:      mtd_all.where(status: "failed").count,
-        success_rate:      tx_count.positive? ? (success_count.to_f / tx_count * 100).round(1) : nil,
-        chart_dates:       build_date_labels(window_start),
-        chart_values:      build_chart_values(daily_sums, window_start),
-        provider_data:     build_provider_data(provider_totals, total_vol),
-        method_data:       build_method_data(method_totals, total_vol)
+        tx_count:        tx_count,
+        prev_tx_count:   prev_all.count,
+        success_count:   success_count,
+        pending_count:   @relation.where(status: %w[created initiated processing requires_action]).count,
+        failed_count:    window_all.where(status: "failed").count,
+        success_rate:    tx_count.positive? ? (success_count.to_f / tx_count * 100).round(1) : nil,
+        chart_dates:     build_date_labels(window_start, window_days),
+        chart_values:    build_chart_values(daily_sums, window_start, window_days),
+        provider_data:   build_provider_data(provider_totals, total_vol),
+        method_data:     build_method_data(method_totals, total_vol)
       }
     end
 
     private
 
-    def build_date_labels(from)
-      (0...CHART_DAYS).map { |i| (from + i).strftime("%-d %b") }
+    def build_date_labels(from, days)
+      (0...days).map { |i| (from + i).strftime("%-d %b") }
     end
 
-    def build_chart_values(daily_sums, from)
-      (0...CHART_DAYS).map { |i| (daily_sums[from + i] || 0) / 100.0 }
+    def build_chart_values(daily_sums, from, days)
+      (0...days).map { |i| (daily_sums[from + i] || 0) / 100.0 }
     end
 
     def build_method_data(method_totals, total_vol)

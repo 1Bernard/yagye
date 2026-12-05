@@ -698,4 +698,36 @@ label:has(input[type="radio"]:checked) .role-card-check { opacity: 1; }
 /* ── KYB banner lazy-load reveal ────────────────────────────────────────── */
 /* The banner is a Turbo Frame loaded asynchronously. Without animation it  */
 
+/* ── AI panel persistent sidebar push ───────────────────────────────────── */
+#app-shell { transition: padding-right 300ms ease-out; }
+#app-shell[data-ai-open] { padding-right: 420px; }
+@media (max-width: 639px) { #app-shell[data-ai-open] { padding-right: 0; } }
+
+/* ── Flatpickr brand overrides ───────────────────────────────────────────── */
+.flatpickr-day.selected,
+.flatpickr-day.selected:hover,
+.flatpickr-day.startRange,
+.flatpickr-day.startRange:hover,
+.flatpickr-day.endRange,
+.flatpickr-day.endRange:hover {
+  background: #3D47F5;
+  border-color: #3D47F5;
+}
+.flatpickr-day.inRange {
+  background: #eef0fe;
+  border-color: #eef0fe;
+  box-shadow: -5px 0 0 #eef0fe, 5px 0 0 #eef0fe;
+}
+.flatpickr-day:hover:not(.selected):not(.today) {
+  background: #eef0fe;
+  border-color: #eef0fe;
+}
+.flatpickr-day.today:not(.selected) {
+  border-color: #3D47F5;
+}
+.flatpickr-months .flatpickr-prev-month:hover svg,
+.flatpickr-months .flatpickr-next-month:hover svg {
+  fill: #3D47F5;
+}
+
 

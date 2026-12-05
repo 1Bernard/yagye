@@ -8,6 +8,7 @@ module Checkout
       state  = tab == "all" ? nil : tab
       result = core.list_invoices(merchant_code: current_user.merchant_code, state: state)
       invoices = result.success? ? (result.body["data"] || []) : []
+      invoices = filter_by_portal_mode(invoices)
       invoices = filter_invoices(invoices)
       render Checkout::Invoices::IndexView.new(
         invoices: invoices,
