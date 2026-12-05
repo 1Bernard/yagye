@@ -14,8 +14,12 @@ module Settings
     end
 
     def view_template
-      totp_on = @current_user&.otp_required_for_login
-      score   = totp_on ? 100 : 50
+      totp_on    = @current_user&.otp_required_for_login
+      has_passkey = @current_user&.passkey_credentials&.any?
+      score      = if totp_on && has_passkey then 100
+      elsif totp_on             then 85
+      else                           50
+      end
       div(class: "flex flex-col gap-5") do
         security_health_card(score, totp_on)
         authentication_card(totp_on)

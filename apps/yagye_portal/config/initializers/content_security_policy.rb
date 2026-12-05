@@ -24,13 +24,16 @@ Rails.application.configure do
                        "https://cdn.jsdelivr.net",
                        "https://fonts.googleapis.com"
 
-    # ActionCable / SolidCable WebSocket connection.
-    policy.connect_src :self,
-                       "wss:",   # WebSocket (Solid Cable in production)
-                       "ws:"     # WebSocket (development)
+    # ActionCable / SolidCable WebSocket connection + browser-direct S3 upload.
+    # S3_PRESIGNED_URL_HOST is the host the browser PUTs documents to (Floci in dev,
+    # real S3 endpoint in production). Without it here the CSP blocks the fetch.
+    s3_upload_host = ENV["S3_PRESIGNED_URL_HOST"].presence
+    connect_src_values = [ :self, "wss:", "ws:" ]
+    connect_src_values << s3_upload_host if s3_upload_host
+    policy.connect_src(*connect_src_values)
 
     # Turbo Drive prefetch and frame requests stay on the same origin.
-    policy.frame_src   :none
+    policy.frame_src :none
 
     # Report-only in staging/development so we don't break pages silently.
     # Flip to enforcement by removing the report_only line in production.

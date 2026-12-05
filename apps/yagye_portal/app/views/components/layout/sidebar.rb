@@ -78,7 +78,6 @@ module Layout
         label: "ACCOUNT",
         items: [
           { key: :activity,         icon: :clock,    label: "Activity",       path: :activity_path },
-          { key: :notifications,    icon: :bell,     label: "Notifications",  path: :notifications_path },
           { key: :settings,         icon: :settings, label: "Settings",       path: :settings_path },
           { key: :settings_pricing, icon: :tag,      label: "Pricing & Fees", path: :settings_pricing_path,
             merchant_only: true },
@@ -278,7 +277,7 @@ module Layout
       dot     = live ? "#16a34a" : "#d97706"
 
       div(style: "padding:10px 12px 12px;border-top:1px solid #{BORDER};flex-shrink:0") do
-        #Collapsed-only status dot
+        # Collapsed-only status dot
         div(class: "sidebar-dock-collapsed",
             style: "align-items:center;justify-content:center;padding:6px 0",
             title: "#{live ? 'Live mode' : 'Test mode'} · Tier #{tier}") do

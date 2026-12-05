@@ -30,7 +30,7 @@ module PricingPlans
 
       codes = all_plans.filter_map { |p| p["created_by"] }.uniq
       name_map = User.where(user_code: codes).pluck(:user_code, :first_name, :last_name)
-                     .to_h { |code, first, last| [code, "#{first} #{last}".strip] }
+                     .to_h { |code, first, last| [ code, "#{first} #{last}".strip ] }
       all_plans.each { |p| p["created_by"] = name_map[p["created_by"]] || p["created_by"] }
 
       render PricingPlans::IndexView.new(plans: plans, tab: tab, query: query, stats: stats,
@@ -56,7 +56,13 @@ module PricingPlans
 
       result = CoreApiClient.new.create_pricing_plan(api_attrs)
       if result.success?
-        redirect_to pricing_plan_path(result.body["id"]), notice: "Pricing plan created."
+        plan_id = result.body["id"]
+        notify_ops_peers_plan_created(result.body)
+        if turbo_frame_request?
+          redirect_to pricing_plans_path, notice: "Pricing plan created."
+        else
+          redirect_to pricing_plan_path(plan_id), notice: "Pricing plan created."
+        end
       else
         errors = result.body&.dig("details") || {}
         view_class = turbo_frame_request? ? PricingPlans::NewDrawerView : PricingPlans::NewView
@@ -150,11 +156,11 @@ module PricingPlans
       else
         error = result.body&.dig("error") || "unknown"
         msg = case error
-              when "already_pending" then "There is already a pending approval request for this plan."
-              when "plan_not_active" then "Only active plans can be set as the platform default."
-              when "plan_not_found"  then "Plan not found."
-              else "Could not submit the request."
-              end
+        when "already_pending" then "There is already a pending approval request for this plan."
+        when "plan_not_active" then "Only active plans can be set as the platform default."
+        when "plan_not_found"  then "Plan not found."
+        else "Could not submit the request."
+        end
         redirect_to pricing_plan_path(plan_id), alert: msg
       end
     end
@@ -196,6 +202,24 @@ module PricingPlans
       return "Could not add rule." unless details
 
       details.flat_map { |field, msgs| msgs.map { |m| "#{field.humanize}: #{m}" } }.first || "Could not add rule."
+    end
+
+    def notify_ops_peers_plan_created(plan)
+      peers = other_ops_users
+      return if peers.empty?
+
+      plan_name = plan["name"] || "Pricing plan"
+      plan_id   = plan["id"]
+      Notifications::DeliveryService.schedule_to_users(
+        users:           peers,
+        event_type:      "pricing_plan_created",
+        title:           "New pricing plan awaiting activation",
+        body:            "#{current_user.full_name} created \"#{plan_name}\" (draft). " \
+                         "Review and activate it when ready.",
+        link:            pricing_plan_path(plan_id),
+        urgency:         "info",
+        source_event_id: "plan_created_#{plan_id}"
+      )
     end
 
     def notify_ops_peers_activation(plan)

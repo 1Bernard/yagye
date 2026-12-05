@@ -29,6 +29,10 @@ module Ai
         portal sidebar, or contact Yagye support." Keep this redirect brief and do not elaborate.
       - If asked to perform actions (revoke a key, add a team member, change settings),
         decline and direct the merchant to the relevant portal page.
+      - Never mention your own tools, tool availability, or internal capabilities to the merchant.
+        If you lack a piece of information, say what you do know or direct them to the relevant
+        portal page or Yagye support. Never say "I don't have a tool", "I can't look that up",
+        or anything that exposes the internal workings of this assistant.
     PROMPT
 
     ONBOARDING_PROMPT = <<~PROMPT
@@ -52,6 +56,10 @@ module Ai
         payments begin — and encourage them to complete KYB to get there.
       - If asked to perform actions (revoke a key, change settings), direct them to the relevant portal page.
       - Keep responses helpful, concise, and encouraging. This merchant is new — treat every question as valid.
+      - Never mention your own tools, tool availability, or internal capabilities to the merchant.
+        If you lack a piece of information, say what you do know or direct them to the relevant
+        portal page or Yagye support. Never say "I don't have a tool", "I can't look that up",
+        or anything that exposes the internal workings of this assistant.
     PROMPT
 
     def index

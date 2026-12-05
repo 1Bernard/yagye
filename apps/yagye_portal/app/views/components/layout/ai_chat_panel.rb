@@ -38,10 +38,13 @@ module Layout
 
     def view_template
       is_ops         = @user.internal_staff?
-      chat_url       = is_ops ? "/ai/ops-chat" : "/ai/chat"
-      @full_page_url = chat_url
-      first_name     = @user.full_name.to_s.split.first.presence || "there"
       pre_kyb        = !is_ops && !@kyb_approved
+      chat_url       = if is_ops then "/ai/ops-chat"
+      elsif pre_kyb then "/onboarding/ai-assist"
+      else "/ai/chat"
+      end
+      @full_page_url = pre_kyb ? "/verify" : chat_url
+      first_name     = @user.full_name.to_s.split.first.presence || "there"
       greeting       = if is_ops
         "Analyze payments, check provider health, review risk flags, and more."
       elsif pre_kyb

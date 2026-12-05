@@ -307,8 +307,7 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
 
   # ── Onboarding / KYB self-serve (merchant users only) ───────────────────
   scope module: "onboarding" do
-    get    "onboarding/ai-assist",                       to: "ai_chat#index",          as: :onboarding_ai_chat
-    post   "onboarding/ai-assist",                       to: "ai_chat#create"
+    post   "onboarding/ai-assist",                       to: "ai_chat#create",         as: :onboarding_ai_chat
     get    "onboarding/ai-assist/threads",               to: "ai_chat#threads",        as: :onboarding_ai_chat_threads
     get    "onboarding/ai-assist/threads/:thread_id",    to: "ai_chat#messages",       as: :onboarding_ai_chat_thread_messages
     delete "onboarding/ai-assist/threads/:thread_id",    to: "ai_chat#destroy_thread", as: :onboarding_ai_chat_delete_thread

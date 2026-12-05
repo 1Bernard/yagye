@@ -243,8 +243,12 @@ module Settings
 
     def account_overview_card
       u      = @current_user
-      totp   = u&.otp_required_for_login
-      score  = totp ? 85 : 50
+      totp        = u&.otp_required_for_login
+      has_passkey = u&.passkey_credentials&.any?
+      score       = if totp && has_passkey then 100
+      elsif totp             then 85
+      else                        50
+      end
       color  = totp ? "#16a34a" : "#d97706"
       bg     = totp ? "rgba(22,163,74,0.07)" : "rgba(217,119,6,0.07)"
       border = totp ? "rgba(22,163,74,0.28)" : "rgba(217,119,6,0.28)"

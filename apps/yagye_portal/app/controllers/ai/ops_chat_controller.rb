@@ -20,6 +20,8 @@ module Ai
       - Never discuss individual customer PII (names, MSISDNs, card numbers).
       - Keep answers concise and factual. If you don't know, say so.
       - Only answer questions about payments, providers, risk, and settlements.
+      - Never mention your own tools, tool availability, or internal capabilities. If you lack
+        data, say the information isn't available rather than referencing internal tooling.
     PROMPT
 
     def index

@@ -56,7 +56,7 @@ class KybProgress
 
   private
 
-  def profile_complete?   = merchant["business_type"].present?
+  def profile_complete?   = merchant["business_type"].present? && merchant["registration_type"].present?
   def contact_complete?   = contact&.dig("general_email").present? || contact&.dig("phone_number").present?
   def settlement_complete? = settlement&.dig("settlement_msisdn").present? || settlement&.dig("settlement_account_number").present?
   def documents_complete? = documents.any? { |d| %w[uploaded approved].include?(d["status"]) }

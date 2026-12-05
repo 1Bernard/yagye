@@ -83,6 +83,8 @@ module Ai
         { kind: d["kind"], filename: d["filename"], status: d["status"] }
       end
 
+      m = @kyb_progress.merchant
+
       {
         overall_status:   if @kyb_progress.rejected? then "rejected"
                           elsif @kyb_progress.all_complete? then "submitted_for_review"
@@ -93,7 +95,14 @@ module Ai
         next_step:        @kyb_progress.current_step&.label,
         rejection_reason: @kyb_progress.rejection_reason,
         steps:            steps,
-        uploaded_documents: docs
+        uploaded_documents: docs,
+        profile_fields: {
+          business_type:       m["business_type"],
+          registration_type:   m["registration_type"],
+          category:            m["category"],
+          tin:                 m["tin"],
+          registration_number: m["registration_number"]
+        }
       }
     end
 

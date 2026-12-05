@@ -249,7 +249,7 @@ export default class extends Controller {
     el.innerHTML = `
       <div class="w-full max-w-[720px] flex justify-end">
         <div class="max-w-[70%] text-[14px] leading-relaxed whitespace-pre-wrap
-                    px-4 py-2.5 rounded-2xl rounded-br-sm"
+                    px-2.5 py-1.5 rounded-2xl rounded-br-sm"
              style="background:var(--card-bg);border:1px solid var(--border-med);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,0.02)">${this.esc(text)}</div>
       </div>`
     this.messagesTarget.appendChild(el)

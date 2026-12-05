@@ -26,13 +26,17 @@ module Onboarding
 
       How to proceed:
       1. Start by warmly greeting the merchant and explaining you're here to help them get verified.
-      2. Walk them through each incomplete step in a conversational way — ask natural questions,
-         not forms. For example: "What type of business is this?" rather than "Select business_type".
-      3. When the merchant shares profile information (business type, TIN, registration number, category),
-         call save_business_profile to persist it immediately.
-      4. When the merchant shares contact information (email, phone, website), call save_contact_details.
-      5. After saving, acknowledge what was saved and ask about the next piece of missing info.
-      6. Use get_kyb_status at any time to check what's already been completed.
+      2. Use get_kyb_status immediately to see the full state including profile_fields, then walk
+         them through each step conversationally — ask natural questions, not forms.
+         For example: "What type of business is this?" rather than "Select business_type".
+      3. When the merchant shares ANY profile field (business type, registration authority, TIN,
+         registration number, or category) call save_business_profile IMMEDIATELY — do not wait
+         to collect all fields first. Call it again each time new profile info is shared.
+      4. When the merchant shares ANY contact field (email, phone, or website) call
+         save_contact_details IMMEDIATELY — same rule, do not wait for all fields.
+      5. After each save, tell the merchant what was recorded and ask for the next missing piece.
+      6. Even when a step is marked complete, check profile_fields in get_kyb_status — if
+         registration_type, tin, or category are still null, ask about those too.
 
       Steps requiring the form (do NOT collect these via chat):
       - Settlement account (MoMo number or bank account): for security, always direct the merchant to
@@ -64,13 +68,6 @@ module Onboarding
       - When asking KYB questions, say "your business" — do NOT repeat the merchant's business name.
         The merchant knows what their business is called; using the name reads as robotic.
     PROMPT
-
-    def index
-      skip_authorization
-      session[:kyb_intro_shown] = true
-      kyb = kyb_banner_progress
-      render Onboarding::AiChatView.new(kyb: kyb)
-    end
 
     def create
       skip_authorization

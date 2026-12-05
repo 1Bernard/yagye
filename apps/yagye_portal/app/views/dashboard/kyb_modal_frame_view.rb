@@ -121,11 +121,11 @@ module Dashboard
 
     def modal_footer
       div(class: "flex-shrink-0 px-6 pb-4 pt-1 text-center") do
-        a(href:  onboarding_ai_chat_path,
+        a(href:  verify_path,
           class: "inline-flex items-center gap-1 text-[11.5px] no-underline hover:opacity-75 transition-opacity",
           style: "color:#{MUTED_TEXT}",
           data:  { turbo_frame: "_top" }) do
-          plain "Open full screen"
+          plain "Open step-by-step form"
           span(class: "flex w-[11px] h-[11px]") { render UI::Icon.new(:external_link, class: "w-full h-full") }
         end
       end
