@@ -81,7 +81,9 @@ class TeamInviteFlowTest < ActionDispatch::IntegrationTest
   end
 
   test "inviting an already-registered email redirects back with alert" do
-    existing = create_merchant_user_with_role("merchant_support")
+    # Use an internal user who has no merchant membership — triggers the
+    # "already registered" branch (not "already a team member").
+    existing = create_internal_user_with_role("ops_analyst")
     sign_in @owner
 
     assert_no_difference "User.count" do

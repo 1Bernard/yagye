@@ -209,7 +209,7 @@ module Payouts
 
     # ── only payout states are returned ──────────────────────────────────────
 
-    test "pre-dispatch states (pending, processing, settled) are excluded" do
+    test "pending and processing states are excluded; settled is visible" do
       settlement(state: "pending",    provider_code: "mtn_momo_gh",    item_count: 1)
       settlement(state: "processing", provider_code: "airteltigo_money_gh", item_count: 1)
       settlement(state: "settled",    provider_code: "telecel_cash_gh", item_count: 1)
@@ -217,8 +217,12 @@ module Payouts
                  period_start: Time.utc(2026, 11, 2), period_end: Time.utc(2026, 11, 3))
 
       result = call.to_a
-      assert_equal 1, result.size
-      assert_equal "dispatched", result.first.state
+      # pending and processing are pre-Core states, excluded from PAYOUT_STATES.
+      # settled IS included — merchants see it immediately after Core finishes.
+      assert_equal 2, result.size
+      states = result.map(&:state)
+      assert_includes states, "dispatched"
+      assert_includes states, "settled"
     end
   end
 end
