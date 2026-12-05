@@ -650,7 +650,11 @@ module Dashboard
 
     # ── Provider split ────────────────────────────────────────────────────────
 
-    NON_MOMO_PROVIDERS = (Payment::EXTERNAL_PSPS + [ "simulator" ]).to_set.freeze
+    # Only the internal test simulator is excluded from the merchant MoMo card.
+    # External PSPs (Paystack, Stripe, Flutterwave) can also route MoMo — when
+    # they do, we can't see the underlying MNO (the PSP owns that relationship),
+    # so we show them at the PSP level alongside native MNO rows.
+    MOMO_EXCLUDED_PROVIDERS = [ "simulator" ].to_set.freeze
 
     def provider_split_card
       if @is_ops
@@ -687,7 +691,7 @@ module Dashboard
     end
 
     def merchant_momo_networks_card
-      raw_momo = @provider_data.reject { |p| NON_MOMO_PROVIDERS.include?(p[:key].to_s) }
+      raw_momo = @provider_data.reject { |p| MOMO_EXCLUDED_PROVIDERS.include?(p[:key].to_s) }
       momo_total = raw_momo.sum { |p| p[:amount] }.to_f
       momo_data  = raw_momo.map do |p|
         p.merge(pct: momo_total > 0 ? (p[:amount].to_f / momo_total * 100).round(1) : 0.0)
@@ -695,7 +699,7 @@ module Dashboard
 
       div(class: "bg-white border border-gray-100 rounded-2xl p-5 flex flex-col justify-between") do
         div do
-          card_header("Mobile Money Networks", "MNO volume share (#{period_display_label})")
+          card_header("Mobile Money", "Volume by provider/network (#{period_display_label})")
 
           if momo_data.empty?
             empty_state("No Mobile Money payments in this period")
