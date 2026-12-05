@@ -650,7 +650,17 @@ module Dashboard
 
     # ── Provider split ────────────────────────────────────────────────────────
 
+    NON_MOMO_PROVIDERS = (Payment::EXTERNAL_PSPS + [ "simulator" ]).to_set.freeze
+
     def provider_split_card
+      if @is_ops
+        ops_provider_split_card
+      else
+        merchant_momo_networks_card
+      end
+    end
+
+    def ops_provider_split_card
       div(class: "bg-white border border-gray-100 rounded-2xl p-5 flex flex-col justify-between") do
         div do
           card_header("Provider Split", "Volume share by rail (MTD)")
@@ -670,8 +680,36 @@ module Dashboard
             div(class: "mt-4 flex flex-col divide-y divide-gray-50") do
               @provider_data.each { |p| legend_row(p) }
             end
-            if @is_ops
-              p(class: "text-[10.5px] text-gray-400 mt-3 text-right") { plain "Click a rail to see merchant breakdown" }
+            p(class: "text-[10.5px] text-gray-400 mt-3 text-right") { plain "Click a rail to see merchant breakdown" }
+          end
+        end
+      end
+    end
+
+    def merchant_momo_networks_card
+      raw_momo = @provider_data.reject { |p| NON_MOMO_PROVIDERS.include?(p[:key].to_s) }
+      momo_total = raw_momo.sum { |p| p[:amount] }.to_f
+      momo_data  = raw_momo.map do |p|
+        p.merge(pct: momo_total > 0 ? (p[:amount].to_f / momo_total * 100).round(1) : 0.0)
+      end
+
+      div(class: "bg-white border border-gray-100 rounded-2xl p-5 flex flex-col justify-between") do
+        div do
+          card_header("Mobile Money Networks", "MNO volume share (#{period_display_label})")
+
+          if momo_data.empty?
+            empty_state("No Mobile Money payments in this period")
+          else
+            render UI::Chart::Pie.new(
+              labels:          momo_data.map { |p| p[:name] },
+              data:            momo_data.map { |p| p[:amount] / 100.0 },
+              colors:          momo_data.map { |p| p[:color] },
+              center_label:    format_money(momo_total.to_i),
+              center_sublabel: "MoMo volume",
+              height:          170
+            )
+            div(class: "mt-4 flex flex-col divide-y divide-gray-50") do
+              momo_data.each { |p| div(class: "flex items-center justify-between py-2") { legend_row_inner(p) } }
             end
           end
         end

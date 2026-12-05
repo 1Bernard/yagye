@@ -16,11 +16,11 @@ module Dashboard
       else                 AMBER
       end
 
-      primary_label   = @payment.reference.presence || @payment.method_label
+      primary_label   = @payment.reference.presence || @payment.method_type_label
       secondary_label = if @payment.customer_display != "—"
-        @payment.reference.present? ? "#{@payment.method_label} · #{@payment.customer_display}" : @payment.customer_display
+        @payment.reference.present? ? "#{@payment.method_type_label} · #{@payment.customer_display}" : @payment.customer_display
       else
-        @payment.method_label
+        @payment.method_type_label
       end
 
       div(class: "flex items-center justify-between gap-3 px-5 py-3 hover:bg-gray-50 transition-colors") do
