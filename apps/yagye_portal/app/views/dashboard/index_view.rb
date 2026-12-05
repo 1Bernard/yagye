@@ -17,7 +17,7 @@ module Dashboard
                    disputes_count: 0, kyb_pending_count: nil,
                    active_merchant_count: nil,
                    chart_dates: [], chart_values: [],
-                   provider_data: [], method_data: [],
+                   provider_data: [], momo_provider_data: [], method_data: [],
                    recent_payments: [],
                    fx_currency: "GHS", fx_rate: nil, fx_corridor: [],
                    is_ops: false, network_health: [],
@@ -43,6 +43,7 @@ module Dashboard
       @chart_dates           = chart_dates
       @chart_values          = chart_values
       @provider_data         = provider_data
+      @momo_provider_data    = momo_provider_data
       @method_data           = method_data
       @recent_payments       = recent_payments
       @fx_currency           = fx_currency || "GHS"
@@ -691,7 +692,7 @@ module Dashboard
     end
 
     def merchant_momo_networks_card
-      raw_momo = @provider_data.reject { |p| MOMO_EXCLUDED_PROVIDERS.include?(p[:key].to_s) }
+      raw_momo   = @momo_provider_data.reject { |p| MOMO_EXCLUDED_PROVIDERS.include?(p[:key].to_s) }
       momo_total = raw_momo.sum { |p| p[:amount] }.to_f
       momo_data  = raw_momo.map do |p|
         p.merge(pct: momo_total > 0 ? (p[:amount].to_f / momo_total * 100).round(1) : 0.0)

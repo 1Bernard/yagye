@@ -77,6 +77,7 @@ class DashboardController < ApplicationController
       chart_dates:        chart[:dates],
       chart_values:       chart[:values],
       provider_data:      summary[:provider_data],
+      momo_provider_data: summary[:momo_provider_data],
       method_data:        summary[:method_data],
       recent_payments:    scope.recent.limit(8),
       fx_currency:        fx_currency,

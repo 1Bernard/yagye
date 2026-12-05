@@ -59,9 +59,11 @@ module Payments
                      .order("DATE(paid_at)")
                      .sum(:amount)
 
-      provider_totals = window_paid.group(:provider).sum(:amount)
-      method_totals   = window_paid.group(:payment_method).sum(:amount)
-      total_vol       = provider_totals.values.sum.to_f
+      provider_totals      = window_paid.group(:provider).sum(:amount)
+      method_totals        = window_paid.group(:payment_method).sum(:amount)
+      momo_provider_totals = window_paid.where(payment_method: "mobile_money").group(:provider).sum(:amount)
+      total_vol            = provider_totals.values.sum.to_f
+      momo_vol             = momo_provider_totals.values.sum.to_f
 
       success_count   = window_paid.count
       tx_count        = window_all.count
@@ -83,8 +85,9 @@ module Payments
         success_rate:    tx_count.positive? ? (success_count.to_f / tx_count * 100).round(1) : nil,
         chart_dates:     build_date_labels(window_start, window_days),
         chart_values:    build_chart_values(daily_sums, window_start, window_days),
-        provider_data:   build_provider_data(provider_totals, total_vol),
-        method_data:     build_method_data(method_totals, total_vol)
+        provider_data:      build_provider_data(provider_totals, total_vol),
+        momo_provider_data: build_provider_data(momo_provider_totals, momo_vol),
+        method_data:        build_method_data(method_totals, total_vol)
       }
     end
 
