@@ -21,6 +21,12 @@ module Analytics
         ).call(from: from, to: to, currency: currency, group_by_method: false)
       end
 
+      card_breakdown = if merchant
+        Payments::FeeStatementQuery.new(
+          payment_scope.where(payment_method: "card")
+        ).call(from: from, to: to, currency: currency, group_by_method: false)
+      end
+
       render Analytics::FeeStatementView.new(
         rows:             rows,
         total_fees:       total_fees,
@@ -30,7 +36,8 @@ module Analytics
         query:            query,
         has_custom_range: params[:from].present? || params[:to].present?,
         internal_staff:   current_user.internal_staff?,
-        momo_breakdown:   momo_breakdown
+        momo_breakdown:   momo_breakdown,
+        card_breakdown:   card_breakdown
       )
     end
 
@@ -61,6 +68,12 @@ module Analytics
         ).call(from: from, to: to, currency: currency, group_by_method: false)
       end
 
+      card_breakdown = if merchant
+        Payments::ProviderPerformanceQuery.new(
+          payment_scope.where(payment_method: "card")
+        ).call(from: from, to: to, currency: currency, group_by_method: false)
+      end
+
       render Analytics::ProviderPerformanceView.new(
         rows:             rows,
         from:             from,
@@ -69,7 +82,8 @@ module Analytics
         query:            query,
         has_custom_range: params[:from].present? || params[:to].present?,
         internal_staff:   current_user.internal_staff?,
-        momo_breakdown:   momo_breakdown
+        momo_breakdown:   momo_breakdown,
+        card_breakdown:   card_breakdown
       )
     end
 

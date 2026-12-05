@@ -24,7 +24,7 @@ module Analytics
 
     FALLBACK_CHART_COLORS = %w[#3D47F5 #8b5cf6 #06b6d4 #d97706 #ec4899 #10b981 #f97316].freeze
 
-    def initialize(rows:, from:, to:, currency:, query: nil, has_custom_range: false, internal_staff: false, momo_breakdown: nil)
+    def initialize(rows:, from:, to:, currency:, query: nil, has_custom_range: false, internal_staff: false, momo_breakdown: nil, card_breakdown: nil)
       @rows             = rows
       @from             = from
       @to               = to
@@ -33,6 +33,7 @@ module Analytics
       @has_custom_range = has_custom_range
       @internal_staff   = internal_staff
       @momo_breakdown   = momo_breakdown
+      @card_breakdown   = card_breakdown
     end
 
     def view_template
@@ -49,7 +50,6 @@ module Analytics
         analytics_tabs
         summary_band
         chart_section
-        momo_breakdown_section
         performance_table
       end
     end
@@ -150,83 +150,13 @@ module Analytics
       end
     end
 
-    def momo_breakdown_section
-      return if @internal_staff
-      return if @momo_breakdown.blank?
-
-      momo_row = @rows.find { |r| r.provider == "mobile_money" }
-      return unless momo_row
-
-      provider_colors = Payments::VolumeSummaryQuery::PROVIDER_COLORS
-
-      div(class: "#{SURFACE_CARD} mb-5") do
-        div(class: "px-5 pt-4 pb-3 border-b border-gray-100") do
-          div(class: "flex items-center gap-2") do
-            span(class: "w-2 h-2 rounded-full flex-shrink-0", style: "background:#{METHOD_TYPE_COLORS['mobile_money']}")
-            p(class: TYPE_TITLE) { plain "Mobile Money network breakdown" }
-          end
-          p(class: "#{TYPE_CAPTION} mt-0.5") { plain "Success rate and volume per MNO network within your Mobile Money total" }
-        end
-
-        div(class: "overflow-x-auto") do
-          table(class: "w-full text-sm") do
-            thead do
-              tr(class: "border-b border-gray-100") do
-                th(class: "#{TABLE_CELL} text-left font-medium text-gray-500 w-8 text-right") { plain "#" }
-                th(class: "#{TABLE_CELL} text-left font-medium text-gray-500") { plain "Network" }
-                th(class: "#{TABLE_CELL} text-right font-medium text-gray-500") { plain "Success rate" }
-                th(class: "#{TABLE_CELL} text-right font-medium text-gray-500") { plain "Succeeded" }
-                th(class: "#{TABLE_CELL} text-right font-medium text-gray-500") { plain "Failed" }
-                th(class: "#{TABLE_CELL} text-right font-medium text-gray-500") { plain "Volume" }
-                th(class: "#{TABLE_CELL} text-right font-medium text-gray-500") { plain "Avg latency" }
-                th(class: "#{TABLE_CELL} text-right font-medium text-gray-500") { plain "Fees paid" }
-              end
-            end
-            tbody do
-              @momo_breakdown.each_with_index do |r, i|
-                label      = PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize)
-                color      = provider_colors.fetch(r.provider.to_s, FALLBACK_CHART_COLORS[i % FALLBACK_CHART_COLORS.size])
-                rate       = r.success_rate
-                rate_badge = rate >= 90 ? STATUS_SUCCESS : (rate >= 70 ? STATUS_WARNING : STATUS_FAILED)
-                bar_color  = rate >= 90 ? GREEN : (rate >= 70 ? AMBER : RED)
-                secs       = r.avg_latency_secs.to_i
-                latency    = secs <= 0 ? "—" : (secs < 60 ? "#{secs}s" : "#{(secs / 60.0).round(1)}m")
-
-                tr(class: "border-b border-gray-50 hover:bg-gray-50/60 transition-colors") do
-                  td(class: "#{TABLE_CELL} text-right text-gray-400 tabular-nums") { plain (i + 1).to_s }
-                  td(class: TABLE_CELL) do
-                    div(class: "flex items-center gap-2.5") do
-                      span(class: "w-2 h-2 rounded-full flex-shrink-0", style: "background:#{color}")
-                      span(class: TYPE_BODY_MD) { plain label }
-                    end
-                  end
-                  td(class: "#{TABLE_CELL} text-right") do
-                    div(class: "flex items-center gap-2 justify-end") do
-                      div(class: "w-16 bg-gray-100 rounded-full", style: "height:4px") do
-                        div(class: "rounded-full h-full", style: "width:#{[ rate, 100 ].min}%;background:#{bar_color}")
-                      end
-                      span(class: "#{BADGE_XS} #{rate_badge} tabular-nums") { plain "#{rate}%" }
-                    end
-                  end
-                  td(class: "#{TABLE_CELL} text-right tabular-nums text-gray-700 font-medium") { plain number_with_delimiter(r.succeeded_count) }
-                  td(class: "#{TABLE_CELL} text-right tabular-nums") do
-                    cls = r.failed_count.positive? ? "text-red-600 font-medium" : "text-gray-400"
-                    span(class: cls) { plain number_with_delimiter(r.failed_count) }
-                  end
-                  td(class: "#{TABLE_CELL} text-right tabular-nums font-medium text-gray-900") { plain format_money(r.gross_volume, currency: r.currency) }
-                  td(class: "#{TABLE_CELL} text-right tabular-nums text-gray-500") { plain latency }
-                  td(class: "#{TABLE_CELL} text-right tabular-nums") { plain r.total_fees > 0 ? format_money(r.total_fees, currency: r.currency) : "—" }
-                end
-              end
-            end
-          end
-        end
-      end
+    # Dispatches to ops datatable (providers as flat rows) or merchant integrated
+    # table (payment methods as parent rows with PSP/network sub-rows).
+    def performance_table
+      @internal_staff ? performance_table_ops : performance_table_merchant
     end
 
-    def performance_table
-      col_header = @internal_staff ? "Channel" : "Payment Method"
-
+    def performance_table_ops
       render UI::Datatable.new(
         records:       @rows,
         empty_title:   "No performance data for this period",
@@ -239,11 +169,10 @@ module Analytics
           plain((i + 1).to_s)
         end
 
-        col_hdr_captured = col_header
-        row_label_fn     = method(:row_label)
-        row_color_fn     = method(:row_color)
+        row_label_fn = method(:row_label)
+        row_color_fn = method(:row_color)
 
-        t.column(col_hdr_captured) do |r, i|
+        t.column("Channel") do |r, i|
           label = row_label_fn.call(r)
           color = row_color_fn.call(r, i)
 
@@ -281,15 +210,7 @@ module Analytics
         end
 
         t.column("Avg latency", class: "text-right tabular-nums text-gray-500") do |r|
-          secs = r.avg_latency_secs
-          latency_str = if secs.nil? || secs <= 0
-            "—"
-          elsif secs < 60
-            "#{secs}s"
-          else
-            "#{(secs / 60.0).round(1)}m"
-          end
-          plain latency_str
+          plain format_latency(r.avg_latency_secs)
         end
 
         t.column("Fees paid", class: "text-right tabular-nums") do |r|
@@ -298,11 +219,136 @@ module Analytics
       end
     end
 
+    # PSP-style integrated table: each payment method is a parent row; its
+    # underlying PSP/network providers appear as indented sub-rows directly beneath.
+    def performance_table_merchant
+      provider_colors = Payments::VolumeSummaryQuery::PROVIDER_COLORS
+
+      div(class: "#{SURFACE_CARD} overflow-hidden") do
+        div(class: "px-5 py-3 border-b border-gray-100 flex items-center justify-between gap-3") do
+          toolbar_content
+        end
+
+        if @rows.empty?
+          div(class: "py-16 flex flex-col items-center gap-2") do
+            span(class: "w-7 h-7 text-gray-300") { render UI::Icon.new(:layers, class: "w-full h-full") }
+            p(class: "text-[13px] font-medium text-gray-500 mt-1") { plain "No performance data for this period" }
+            p(class: "#{TYPE_CAPTION} text-center") { plain "No terminal payments found for the selected date range and currency." }
+          end
+        else
+          div(class: "overflow-x-auto") do
+            table(class: "w-full text-sm") do
+              thead do
+                tr(class: "border-b border-gray-100 bg-gray-50/40") do
+                  th(class: "#{TABLE_CELL} text-right text-gray-400 font-medium w-8") { plain "#" }
+                  th(class: "#{TABLE_CELL} text-left text-gray-500 font-medium") { plain "Payment Method" }
+                  th(class: "#{TABLE_CELL} text-right text-gray-500 font-medium") { plain "Success rate" }
+                  th(class: "#{TABLE_CELL} text-right text-gray-500 font-medium") { plain "Succeeded" }
+                  th(class: "#{TABLE_CELL} text-right text-gray-500 font-medium") { plain "Failed" }
+                  th(class: "#{TABLE_CELL} text-right text-gray-500 font-medium") { plain "Volume" }
+                  th(class: "#{TABLE_CELL} text-right text-gray-500 font-medium") { plain "Avg latency" }
+                  th(class: "#{TABLE_CELL} text-right text-gray-500 font-medium") { plain "Fees paid" }
+                end
+              end
+              tbody do
+                @rows.each_with_index do |r, i|
+                  label      = row_label(r)
+                  color      = row_color(r, i)
+                  rate       = r.success_rate
+                  rate_badge = rate >= 90 ? STATUS_SUCCESS : (rate >= 70 ? STATUS_WARNING : STATUS_FAILED)
+                  bar_color  = rate_color(rate)
+                  children   = breakdown_for(r)
+
+                  tr(class: "border-b border-gray-100 hover:bg-gray-50/50 transition-colors") do
+                    td(class: "#{TABLE_CELL} text-right text-gray-400 tabular-nums") { plain (i + 1).to_s }
+                    td(class: TABLE_CELL) do
+                      div(class: "flex items-center gap-2.5") do
+                        span(class: "w-2.5 h-2.5 rounded-full flex-shrink-0", style: "background:#{color}")
+                        span(class: "text-[13px] font-semibold text-gray-900") { plain label }
+                        if children.present?
+                          ct           = children.size
+                          network_term = r.provider.to_s == "mobile_money" ? "network" : "PSP"
+                          span(class: "ml-0.5 text-[10px] text-gray-400 font-normal") do
+                            plain "#{ct} #{ct == 1 ? network_term : "#{network_term}s"}"
+                          end
+                        end
+                      end
+                    end
+                    td(class: "#{TABLE_CELL} text-right") do
+                      div(class: "flex items-center gap-2 justify-end") do
+                        div(class: "w-16 bg-gray-100 rounded-full", style: "height:4px") do
+                          div(class: "rounded-full h-full", style: "width:#{[ rate, 100 ].min}%;background:#{bar_color}")
+                        end
+                        span(class: "#{BADGE_XS} #{rate_badge} tabular-nums") { plain "#{rate}%" }
+                      end
+                    end
+                    td(class: "#{TABLE_CELL} text-right tabular-nums text-gray-700 font-medium") { plain number_with_delimiter(r.succeeded_count) }
+                    td(class: "#{TABLE_CELL} text-right tabular-nums") do
+                      cls = r.failed_count.positive? ? "text-red-600 font-medium" : "text-gray-400"
+                      span(class: cls) { plain number_with_delimiter(r.failed_count) }
+                    end
+                    td(class: "#{TABLE_CELL} text-right tabular-nums font-medium text-gray-900") { plain format_money(r.gross_volume, currency: r.currency) }
+                    td(class: "#{TABLE_CELL} text-right tabular-nums text-gray-500") { plain format_latency(r.avg_latency_secs) }
+                    td(class: "#{TABLE_CELL} text-right tabular-nums") { plain r.total_fees > 0 ? format_money(r.total_fees, currency: r.currency) : "—" }
+                  end
+
+                  next if children.blank?
+
+                  children.each_with_index do |child, ci|
+                    child_label      = PROVIDER_LABELS.fetch(child.provider.to_s, child.provider.to_s.humanize)
+                    child_color      = provider_colors.fetch(child.provider.to_s, FALLBACK_CHART_COLORS[ci % FALLBACK_CHART_COLORS.size])
+                    child_rate       = child.success_rate
+                    child_rate_badge = child_rate >= 90 ? STATUS_SUCCESS : (child_rate >= 70 ? STATUS_WARNING : STATUS_FAILED)
+                    child_bar_color  = rate_color(child_rate)
+
+                    tr(class: "border-b border-gray-50 bg-gray-50/40 hover:bg-gray-50 transition-colors") do
+                      td(class: TABLE_CELL)
+                      td(class: TABLE_CELL) do
+                        div(class: "flex items-center gap-2 pl-6") do
+                          span(class: "w-1.5 h-1.5 rounded-full flex-shrink-0", style: "background:#{child_color}")
+                          span(class: "text-[12px] text-gray-600") { plain child_label }
+                        end
+                      end
+                      td(class: "#{TABLE_CELL} text-right") do
+                        div(class: "flex items-center gap-2 justify-end") do
+                          div(class: "w-12 bg-gray-100 rounded-full", style: "height:3px") do
+                            div(class: "rounded-full h-full", style: "width:#{[ child_rate, 100 ].min}%;background:#{child_bar_color}")
+                          end
+                          span(class: "#{BADGE_XS} #{child_rate_badge} tabular-nums") { plain "#{child_rate}%" }
+                        end
+                      end
+                      td(class: "#{TABLE_CELL} text-right tabular-nums text-[12px] text-gray-700 font-medium") { plain number_with_delimiter(child.succeeded_count) }
+                      td(class: "#{TABLE_CELL} text-right tabular-nums text-[12px]") do
+                        cls = child.failed_count.positive? ? "text-red-500 font-medium" : "text-gray-400"
+                        span(class: cls) { plain number_with_delimiter(child.failed_count) }
+                      end
+                      td(class: "#{TABLE_CELL} text-right tabular-nums text-[12px] text-gray-500") { plain format_money(child.gross_volume, currency: child.currency) }
+                      td(class: "#{TABLE_CELL} text-right tabular-nums text-[12px] text-gray-500") { plain format_latency(child.avg_latency_secs) }
+                      td(class: "#{TABLE_CELL} text-right tabular-nums text-[12px] text-gray-500") { plain child.total_fees > 0 ? format_money(child.total_fees, currency: child.currency) : "—" }
+                    end
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+
+    def breakdown_for(row)
+      case row.provider.to_s
+      when "mobile_money" then @momo_breakdown
+      when "card"         then @card_breakdown
+      end
+    end
+
     def toolbar_content
       filter_count = [
         (@currency.present? && @currency != "GHS" ? true : nil),
         (@has_custom_range ? true : nil)
       ].compact.count
+
+      placeholder = @internal_staff ? "Search channel…" : "Search payment method…"
 
       form(action: analytics_provider_performance_path, method: "get",
            data: { controller: "filter-form", filter_form_target: "form" }) do
@@ -316,7 +362,7 @@ module Analytics
             render UI::Icon.new(:search, class: "w-full h-full")
           end
           input(type: "search", name: "q", value: @query,
-                placeholder: "Search channel…",
+                placeholder: placeholder,
                 class: FILTER_SEARCH_INPUT)
         end
       end
@@ -347,16 +393,6 @@ module Analytics
             plain filter_count.to_s
           end
         end
-      end
-    end
-
-    def success_bar(rate, badge_class)
-      div(class: "flex items-center gap-2 justify-end") do
-        div(class: "w-20 bg-gray-100 rounded-full", style: "height:4px") do
-          div(class: "rounded-full h-full",
-              style: "width:#{[ rate, 100 ].min}%;background:#{rate_color(rate)}")
-        end
-        span(class: "#{BADGE_XS} #{badge_class} tabular-nums") { plain "#{rate}%" }
       end
     end
 
