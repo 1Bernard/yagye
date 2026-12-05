@@ -8,8 +8,12 @@ class SettlementEventsConsumer < ApplicationConsumer
       evt = Acl::CoreSettlementEvent.new(message.payload)
       next unless evt.valid?
       upsert(evt)
-      stamp_payments(evt)   if evt.event_type == "settlement.batch.created"
-      unstamp_payments(evt) if evt.event_type == "settlement.batch.dispatch_rejected"
+      if evt.event_type == "settlement.batch.dispatch_rejected"
+        unstamp_payments(evt)
+      else
+        stamp_payments(evt)
+        stamp_period_fallback(evt)
+      end
     rescue StandardError => e
       Rails.logger.error("SettlementEventsConsumer: #{e.message}")
     end
@@ -98,5 +102,24 @@ class SettlementEventsConsumer < ApplicationConsumer
     Payment.where(settlement_code: evt.settlement_code).update_all(settlement_code: nil)
   rescue StandardError => e
     Rails.logger.warn("[SettlementEventsConsumer] unstamp_payments failed: #{e.message}")
+  end
+
+  # Catches payments that weren't stamped by stamp_payments due to timing races
+  # (settlement.batch.created arrived before payment.succeeded was consumed).
+  # Runs on every non-rejected event so later events heal any gap.
+  def stamp_period_fallback(evt)
+    return if evt.merchant_code.blank? || evt.period_start.blank? || evt.period_end.blank?
+
+    from = Time.zone.parse(evt.period_start.to_s)
+    to   = Time.zone.parse(evt.period_end.to_s)
+    return unless from && to
+
+    Payment
+      .where(merchant_code: evt.merchant_code, mode: evt.mode, currency: evt.currency)
+      .where(settlement_code: nil)
+      .where(settled_at: from..to)
+      .update_all(settlement_code: evt.settlement_code)
+  rescue StandardError => e
+    Rails.logger.warn("[SettlementEventsConsumer] stamp_period_fallback failed: #{e.message}")
   end
 end
