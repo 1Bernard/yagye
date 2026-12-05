@@ -16,9 +16,9 @@ module Dashboard
       else                 AMBER
       end
 
-      primary_label   = @payment.reference.presence || @payment.provider_label.presence || @payment.method_label
+      primary_label   = @payment.reference.presence || @payment.method_label
       secondary_label = if @payment.customer_display != "—"
-        @payment.reference.present? ? "#{@payment.provider_label} · #{@payment.customer_display}" : @payment.customer_display
+        @payment.reference.present? ? "#{@payment.method_label} · #{@payment.customer_display}" : @payment.customer_display
       else
         @payment.method_label
       end

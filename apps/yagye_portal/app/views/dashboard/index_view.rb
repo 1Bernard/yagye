@@ -4,6 +4,13 @@ module Dashboard
   class IndexView < ApplicationComponent
     include UI::Theme
 
+    PERIOD_LABELS = {
+      "mtd" => "This month",
+      "7d"  => "Last 7 days",
+      "30d" => "Last 30 days",
+      "90d" => "Last 90 days"
+    }.freeze
+
     def initialize(volume:, tx_count:, success_rate:, pending_count:, failed_count:,
                    prev_volume: 0, prev_tx_count: 0, success_count: 0,
                    net_volume: nil, refunded_volume: 0, refunded_count: 0,
@@ -15,7 +22,10 @@ module Dashboard
                    fx_currency: "GHS", fx_rate: nil, fx_corridor: [],
                    is_ops: false, network_health: [],
                    upcoming_payout: nil, payout_balance: nil, wallet_balance: nil,
-                   feed_stream_key: nil, dashboard_api_keys: [])
+                   feed_stream_key: nil, dashboard_api_keys: [],
+                   advisory_mode: nil, advisory: nil,
+                   show_kyb_modal: false, period: "mtd",
+                   period_from: Date.current.beginning_of_month, period_to: Date.current)
       @volume                = volume
       @net_volume            = net_volume.nil? ? volume : net_volume
       @refunded_volume       = refunded_volume.to_i
@@ -45,13 +55,20 @@ module Dashboard
       @wallet_balance        = wallet_balance
       @feed_stream_key       = feed_stream_key
       @dashboard_api_keys    = dashboard_api_keys
+      @advisory_mode         = advisory_mode
+      @advisory              = advisory
+      @show_kyb_modal        = show_kyb_modal
+      @period                = period
+      @period_from           = period_from
+      @period_to             = period_to
     end
 
     def view_template
       render Layout::Shell.new(
         active_nav:  :dashboard,
         title:       "Dashboard",
-        breadcrumbs: [ { label: "Dashboard" } ]
+        breadcrumbs: [ { label: "Dashboard" } ],
+        modal_src:   @show_kyb_modal ? dashboard_kyb_modal_path : nil
       ) do
         div(data: { controller: "dashboard-refresh",
                     dashboard_refresh_interval_value: "60" }) do
@@ -71,19 +88,24 @@ module Dashboard
 
     def refresh_bar
       div(class: "flex items-center justify-between gap-3 mb-4") do
+        # Left: period filter (primary — drives all data)
         div(class: "flex items-center gap-3") do
-          fx_toggle
-          fx_corridor_rates
+          period_toggle
           inline_network_chips
         end
 
-        button(type: "button", title: "Refresh",
-               class: "flex items-center justify-center w-7 h-7 rounded-lg " \
-                      "border border-gray-200 bg-white hover:border-gray-300 " \
-                      "transition-colors cursor-pointer flex-shrink-0",
-               data: { action: "click->dashboard-refresh#reload" }) do
-          span(class: "flex w-[13px] h-[13px] text-gray-400") do
-            render UI::Icon.new(:refresh, class: "w-full h-full")
+        # Right: display preferences + refresh
+        div(class: "flex items-center gap-3") do
+          fx_corridor_rates
+          fx_toggle
+          button(type: "button", title: "Refresh",
+                 class: "flex items-center justify-center w-7 h-7 rounded-lg " \
+                        "border border-gray-200 bg-white hover:border-gray-300 " \
+                        "transition-colors cursor-pointer flex-shrink-0",
+                 data: { action: "click->dashboard-refresh#reload" }) do
+            span(class: "flex w-[13px] h-[13px] text-gray-400") do
+              render UI::Icon.new(:refresh, class: "w-full h-full")
+            end
           end
         end
       end
@@ -126,13 +148,56 @@ module Dashboard
       span(class: "#{TYPE_CAPTION} hidden sm:inline") { plain rates_text }
     end
 
+    def period_toggle
+      custom_active = @period == "custom"
+      custom_from   = custom_active ? @period_from&.strftime("%Y-%m-%d") : nil
+      custom_to     = custom_active ? @period_to&.strftime("%Y-%m-%d")   : nil
+      custom_label  = custom_active && custom_from ? custom_range_label : "Custom"
+
+      div(class: "flex items-center gap-1") do
+        # Quick preset tabs (MTD / 7D / 30D / 90D)
+        div(class: "flex items-center gap-1 bg-gray-100 rounded-lg p-[3px]") do
+          PERIOD_LABELS.each do |key, _label|
+            active    = key == @period
+            state_cls = active ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
+            a(href: authenticated_root_path(period: key, fx_currency: @fx_currency),
+              class: "px-3 py-[5px] rounded-md text-[11.5px] font-semibold transition-colors no-underline #{state_cls}") do
+              plain({ "mtd" => "MTD", "7d" => "7D", "30d" => "30D", "90d" => "90D" }.fetch(key, key.upcase))
+            end
+          end
+        end
+
+        # Custom date range — popover trigger styled as a standalone tab
+        form(action: authenticated_root_path, method: "get") do
+          input(type: "hidden", name: "period",      value: "custom")
+          input(type: "hidden", name: "fx_currency", value: @fx_currency)
+
+          render UI::Filter::DateRange.new(
+            from:            custom_from,
+            to:              custom_to,
+            show_presets:    false,
+            trigger_variant: :tab,
+            trigger_label:   custom_label,
+            active:          custom_active
+          )
+        end
+      end
+    end
+
+    def custom_range_label
+      fmt = ->(d) { d.strftime("%-d %b") }
+      return "Custom" unless @period_from
+
+      @period_to ? "#{fmt.call(@period_from)} – #{fmt.call(@period_to)}" : fmt.call(@period_from)
+    end
+
     def fx_toggle
       currencies = %w[GHS USD EUR GBP]
       div(class: "flex items-center gap-1 bg-gray-100 rounded-lg p-[3px]") do
         currencies.each do |cur|
           active    = cur == @fx_currency
           state_cls = active ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
-          a(href: authenticated_root_path(fx_currency: cur),
+          a(href: authenticated_root_path(fx_currency: cur, period: @period),
             class: "px-3 py-[5px] rounded-md text-[11.5px] font-semibold transition-colors no-underline #{state_cls}") do
             plain cur
           end
@@ -154,13 +219,13 @@ module Dashboard
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     def kpi_row
-      div(class: "grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5") do
-        # 1. Net Volume
+      div(class: "grid grid-cols-2 @lg:grid-cols-4 gap-4 mb-5") do
+        # 1. Gross Volume
         kpi_card(
-          label: "Net Volume",
-          value: format_net_volume,
+          label: "Gross Volume",
+          value: format_volume,
           delta: volume_delta,
-          sub:   fx_volume_sub || refund_sub_label || prev_volume_label || "Cleared volume this month"
+          sub:   fx_volume_sub || refund_sub_label || prev_volume_label || period_display_label
         )
 
         # 2. Transactions
@@ -224,7 +289,7 @@ module Dashboard
             p(class: "#{TYPE_CAPTION} truncate") do
               if delta
                 pos = delta.to_f >= 0
-                plain "#{pos ? 'Up' : 'Down'} #{delta.abs}% vs last month"
+                plain "#{pos ? 'Up' : 'Down'} #{delta.abs}% vs prev. period"
               else
                 plain sub
               end
@@ -289,50 +354,33 @@ module Dashboard
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     def middle_row
-      div(class: "grid grid-cols-1 lg:grid-cols-12 gap-4 mb-5 items-stretch") do
-        div(class: "lg:col-span-8 flex flex-col") { chart_card }
-        div(class: "lg:col-span-4 flex flex-col gap-4") do
-          payout_and_actions_card
-          api_keys_dashboard_widget if show_dashboard_api_keys_widget?
+      div(class: "grid grid-cols-1 @lg:grid-cols-12 gap-4 mb-5 items-stretch") do
+        div(class: "@lg:col-span-8 flex flex-col") { chart_card }
+        div(class: "@lg:col-span-4 flex flex-col gap-4") do
+          if show_business_digest_widget?
+            render Dashboard::BusinessDigestComponent.new(advisory: @advisory, mode: @advisory_mode)
+            payout_and_actions_card
+          else
+            payout_and_actions_card
+            api_keys_dashboard_widget if show_dashboard_api_keys_widget?
+          end
         end
       end
     end
 
     def chart_card
       div(class: "bg-white border border-gray-100 rounded-2xl flex-1 flex flex-col justify-between") do
-        # Header
         div(class: "flex items-center justify-between px-6 pt-5 pb-0") do
           div do
             p(class: TYPE_TITLE) { plain "Transaction Volume" }
-            p(class: "#{TYPE_CAPTION} mt-1") { plain "Daily volume (gross) · GHS" }
-          end
-          div(class: "flex items-center gap-1 p-1 bg-gray-50 rounded-xl",
-              data: { controller: "period-toggle" }) do
-            period_btn("7D",  "7d",  false)
-            period_btn("30D", "30d", true)
-            period_btn("3M",  "90d", false)
+            p(class: "#{TYPE_CAPTION} mt-1") { plain "Daily volume (gross) · GHS · #{period_display_label}" }
           end
         end
 
-        # Charts (Native UI::Chart::Line ECharts component)
         div(class: "px-6 pt-4 pb-5") do
-          chart_wrap("7d",  false) { render UI::Chart::Line.new(labels: @chart_dates.last(7),  data: @chart_values.last(7),  dataset_label: "Volume", area: true, height: 270) }
-          chart_wrap("30d", true)  { render UI::Chart::Line.new(labels: @chart_dates.last(30), data: @chart_values.last(30), dataset_label: "Volume", area: true, height: 270) }
-          chart_wrap("90d", false) { render UI::Chart::Line.new(labels: @chart_dates,          data: @chart_values,          dataset_label: "Volume", area: true, height: 270) }
+          render UI::Chart::Line.new(labels: @chart_dates, data: @chart_values, dataset_label: "Volume", area: true, height: 270)
         end
       end
-    end
-
-    def chart_wrap(period, visible, &)
-      div(data: { period_chart: period }, style: visible ? "" : "display:none", &)
-    end
-
-    def period_btn(label, period, active)
-      cls = active \
-        ? "text-[11.5px] font-semibold px-3 py-1.5 rounded-lg text-white bg-[#3D47F5] cursor-pointer border-0" \
-        : "text-[11.5px] font-medium px-3 py-1.5 rounded-lg text-gray-500 hover:text-gray-700 cursor-pointer border-0 bg-transparent"
-      button(type: "button", class: cls,
-             data: { period_btn: period, action: "click->period-toggle#switch" }) { plain label }
     end
 
     # ── Right Card: Calm, Typography-Led Payout Balance & Quick Actions ──────
@@ -516,6 +564,10 @@ module Dashboard
     # full-height instead).
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+    def show_business_digest_widget?
+      !@is_ops && @advisory_mode == "live"
+    end
+
     def show_dashboard_api_keys_widget?
       !@is_ops && Current.mode != "live" && @dashboard_api_keys.any?
     end
@@ -589,14 +641,10 @@ module Dashboard
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     def breakdown_row
-      div(class: "grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch") do
+      div(class: "grid grid-cols-1 @md:grid-cols-3 gap-4 items-stretch") do
         provider_split_card
         method_split_card
-        if @active_merchant_count
-          review_card
-        else
-          activity_card
-        end
+        @is_ops ? review_card : activity_card
       end
     end
 
@@ -732,8 +780,6 @@ module Dashboard
 
     def activity_card
       div(class: "bg-white border border-gray-100 rounded-2xl overflow-hidden flex flex-col justify-between") do
-        raw safe(turbo_stream_from(@feed_stream_key)) if @feed_stream_key
-
         div do
           div(class: "flex items-center justify-between px-5 pt-5 pb-0") do
             div do
@@ -758,6 +804,8 @@ module Dashboard
               data: { controller: "payment-feed", payment_feed_max_value: "6" }) do
             @recent_payments.first(6).each { |pay| feed_row(pay) }
           end
+
+          raw safe(turbo_stream_from(@feed_stream_key)) if @feed_stream_key
         end
       end
     end
@@ -818,7 +866,7 @@ module Dashboard
       rate       = @fx_rate[:rate].to_f
       return nil if rate.zero?
 
-      converted  = (@net_volume.to_f / 100.0 * rate)
+      converted  = (@volume.to_f / 100.0 * rate)
       sym        = { "USD" => "$", "EUR" => "€", "GBP" => "£" }.fetch(@fx_currency, @fx_currency)
       rate_label = sprintf("%.4f", rate).sub(/0+$/, "")
       "≈ #{sym}#{sprintf('%.2f', converted)} · at GHS #{rate_label}/#{@fx_currency}"
@@ -826,7 +874,7 @@ module Dashboard
 
     def prev_volume_label
       return nil if @prev_volume.zero?
-      "vs #{format_money(@prev_volume)} last month"
+      "vs #{format_money(@prev_volume)} prev. period"
     end
 
     def failed_sub_label
@@ -846,15 +894,22 @@ module Dashboard
 
     # ── Value helpers ─────────────────────────────────────────────────────────
 
+    def period_display_label
+      return PERIOD_LABELS.fetch(@period, "This month") unless @period == "custom"
+      return "Custom range" unless @period_from && @period_to
+
+      fmt = @period_from.year == Date.current.year && @period_to.year == Date.current.year ? "%-d %b" : "%-d %b %Y"
+      "#{@period_from.strftime(fmt)} – #{@period_to.strftime(fmt)}"
+    end
+
     def format_volume     = format_money(@volume)
     def format_net_volume = format_money(@net_volume)
     def rate_label        = @success_rate ? "#{@success_rate}%" : "—"
 
     def refund_sub_label
       return nil if @refunded_count.zero?
-      gross_str = format_money(@volume)
-      n         = @refunded_count
-      "#{gross_str} gross · #{n} refund#{n == 1 ? '' : 's'}"
+      n = @refunded_count
+      "#{format_money(@refunded_volume)} refunded · #{n} refund#{n == 1 ? '' : 's'}"
     end
 
     def volume_delta
