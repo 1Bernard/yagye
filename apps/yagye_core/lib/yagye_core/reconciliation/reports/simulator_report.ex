@@ -89,6 +89,7 @@ defmodule YagyeCore.Reconciliation.Reports.SimulatorReport do
       value_date: value_date,
       raw: %{
         "charge_ref" => line["charge_ref"],
+        "msisdn" => line["msisdn"],
         "line_type" => line["line_type"],
         "gross_minor" => line["gross_minor"],
         "fee_minor" => line["fee_minor"],

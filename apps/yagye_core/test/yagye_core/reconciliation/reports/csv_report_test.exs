@@ -8,9 +8,9 @@ defmodule YagyeCore.Reconciliation.Reports.CsvReportTest do
 
   defp valid_csv do
     """
-    SETTLEMENT_DATE,LINE_NO,CHARGE_REF,LINE_TYPE,GROSS_PESEWAS,FEE_PESEWAS,NET_PESEWAS,VALUE_DATE
-    2024-03-15,1,chg_abc123,collection,50000,1500,48500,2024-03-15
-    2024-03-15,2,chg_def456,collection,100000,3000,97000,2024-03-15
+    SETTLEMENT_DATE,LINE_NO,CHARGE_REF,MSISDN,LINE_TYPE,GROSS_PESEWAS,FEE_PESEWAS,NET_PESEWAS,VALUE_DATE
+    2024-03-15,1,chg_abc123,0241000001,collection,50000,1500,48500,2024-03-15
+    2024-03-15,2,chg_def456,0244000002,collection,100000,3000,97000,2024-03-15
     """
   end
 
@@ -51,8 +51,8 @@ defmodule YagyeCore.Reconciliation.Reports.CsvReportTest do
 
     test "returns parse_error for invalid integer" do
       csv = """
-      SETTLEMENT_DATE,LINE_NO,CHARGE_REF,LINE_TYPE,GROSS_PESEWAS,FEE_PESEWAS,NET_PESEWAS,VALUE_DATE
-      2024-03-15,1,chg_bad,collection,not_a_number,1500,48500,2024-03-15
+      SETTLEMENT_DATE,LINE_NO,CHARGE_REF,MSISDN,LINE_TYPE,GROSS_PESEWAS,FEE_PESEWAS,NET_PESEWAS,VALUE_DATE
+      2024-03-15,1,chg_bad,0241000001,collection,not_a_number,1500,48500,2024-03-15
       """
 
       assert {:error, {:parse_error, _}} = CsvReport.parse(@provider_id, @mode, csv)

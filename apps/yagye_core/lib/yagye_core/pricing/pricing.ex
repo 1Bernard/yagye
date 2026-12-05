@@ -8,7 +8,15 @@ defmodule YagyeCore.Pricing do
   alias Ecto.Multi
   alias YagyeCore.Merchants.Schemas.Merchant
   alias YagyeCore.Outbox
-  alias YagyeCore.Pricing.Schemas.{FeeRecord, PlatformFeeInvoice, PricingPlan, PricingRule}
+
+  alias YagyeCore.Pricing.Schemas.{
+    FeeRecord,
+    PlatformFeeInvoice,
+    PricingPlan,
+    PricingPlanDefaultRequest,
+    PricingRule
+  }
+
   alias YagyeCore.Repo
 
   # ── Public API ───────────────────────────────────────────────────────────────
@@ -99,16 +107,19 @@ defmodule YagyeCore.Pricing do
       from(m in Merchant, where: m.id == ^merchant_id, select: m.pricing_plan_id)
       |> Repo.one()
 
+    rules_q = from(r in PricingRule, where: is_nil(r.deleted_at), order_by: [desc: r.specificity])
+
     case plan_id do
       nil ->
-        {:error, :no_pricing_plan}
+        # No custom plan — resolve platform default so the merchant can see their actual rates
+        case resolve_default_plan(DateTime.utc_now()) do
+          {:ok, plan} -> {:ok, Repo.preload(plan, rules: rules_q), :platform_default}
+          err -> err
+        end
 
       id ->
-        rules_q =
-          from(r in PricingRule, where: is_nil(r.deleted_at), order_by: [desc: r.specificity])
-
         plan = Repo.get!(PricingPlan, id) |> Repo.preload(rules: rules_q)
-        {:ok, plan}
+        {:ok, plan, :custom}
     end
   end
 
@@ -313,9 +324,254 @@ defmodule YagyeCore.Pricing do
     end
   end
 
+  @doc """
+  Submits a maker-checker request to set a plan as the platform default.
+
+  Creates a `pending` `PricingPlanDefaultRequest`. A different ops user must
+  approve before `is_default` is flipped. The plan must be active.
+
+  Returns `{:ok, request}` or `{:error, :not_found | :not_active | :already_pending | changeset}`.
+  """
+  def request_default_plan(public_id, actor) do
+    case Repo.get_by(PricingPlan, public_id: public_id) do
+      nil ->
+        {:error, :not_found}
+
+      %PricingPlan{status: status} when status != "active" ->
+        {:error, :not_active}
+
+      plan ->
+        %PricingPlanDefaultRequest{}
+        |> PricingPlanDefaultRequest.create_changeset(%{
+          pricing_plan_id: plan.id,
+          requested_by: actor
+        })
+        |> Repo.insert()
+        |> case do
+          {:ok, req} -> {:ok, Repo.preload(req, :pricing_plan)}
+          {:error, cs} -> classify_default_request_insert_error(cs)
+        end
+    end
+  end
+
+  @doc """
+  Approves a pending default request. Enforces SoD: actor cannot be the requester.
+
+  opts:
+    - `scheduled_at`: future `%DateTime{}` to defer the actual `is_default` flip.
+      nil (default) means apply immediately.
+
+  When immediate: atomically clears existing defaults, sets `is_default = true` on
+  the plan, marks the request `approved` with `applied_at` set, and emits an Outbox event.
+
+  When scheduled: marks the request `approved` with `scheduled_at` set but does NOT
+  touch `is_default`. `PricingPlanDefaultActivationWorker` applies it when the date arrives.
+
+  Returns `{:ok, plan}` or `{:error, :not_found | :not_pending | :sod_violation | changeset}`.
+  """
+  def approve_default_request(request_public_id, actor, opts \\ []) do
+    scheduled_at = Keyword.get(opts, :scheduled_at)
+    immediate? = is_nil(scheduled_at) || DateTime.compare(scheduled_at, DateTime.utc_now()) != :gt
+
+    case Repo.get_by(PricingPlanDefaultRequest, public_id: request_public_id)
+         |> maybe_preload(:pricing_plan) do
+      nil ->
+        {:error, :not_found}
+
+      %PricingPlanDefaultRequest{status: status} when status != "pending" ->
+        {:error, :not_pending}
+
+      %PricingPlanDefaultRequest{requested_by: same} when same == actor ->
+        {:error, :sod_violation}
+
+      req ->
+        if immediate? do
+          apply_default_immediately(req, actor)
+        else
+          schedule_default_request(req, actor, scheduled_at)
+        end
+    end
+  end
+
+  defp apply_default_immediately(req, actor) do
+    plan = req.pricing_plan
+
+    Multi.new()
+    |> Multi.update_all(
+      :clear_defaults,
+      from(p in PricingPlan, where: p.is_default == true and p.id != ^plan.id),
+      set: [is_default: false]
+    )
+    |> Multi.update(:plan, PricingPlan.set_default_changeset(plan, actor))
+    |> Multi.update(:request, PricingPlanDefaultRequest.approve_changeset(req, actor))
+    |> Multi.insert(:outbox, fn %{plan: p} ->
+      Outbox.build_changeset(p, "pricing_plan.default_applied", %{
+        plan_code: p.public_id,
+        applied_by: actor
+      })
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{plan: p}} -> {:ok, p}
+      {:error, _step, reason, _} -> {:error, reason}
+    end
+  end
+
+  defp schedule_default_request(req, actor, scheduled_at) do
+    plan = req.pricing_plan
+
+    Multi.new()
+    |> Multi.update(
+      :request,
+      PricingPlanDefaultRequest.approve_changeset(req, actor, scheduled_at: scheduled_at)
+    )
+    |> Repo.transaction()
+    |> case do
+      {:ok, _} -> {:ok, plan}
+      {:error, _step, reason, _} -> {:error, reason}
+    end
+  end
+
+  defp classify_default_request_insert_error(%Ecto.Changeset{errors: errors} = cs) do
+    if Keyword.has_key?(errors, :pricing_plan_id) do
+      {:error, :already_pending}
+    else
+      {:error, cs}
+    end
+  end
+
+  @doc """
+  Applies all approved default requests whose `scheduled_at` has passed.
+  Called by `PricingPlanDefaultActivationWorker` hourly.
+  """
+  def apply_scheduled_defaults do
+    now = DateTime.utc_now()
+
+    requests =
+      from(r in PricingPlanDefaultRequest,
+        where: r.status == "approved" and is_nil(r.applied_at) and r.scheduled_at <= ^now,
+        preload: :pricing_plan
+      )
+      |> Repo.all()
+
+    Enum.each(requests, fn req ->
+      plan = req.pricing_plan
+
+      Multi.new()
+      |> Multi.update_all(
+        :clear_defaults,
+        from(p in PricingPlan, where: p.is_default == true and p.id != ^plan.id),
+        set: [is_default: false]
+      )
+      |> Multi.update(:plan, PricingPlan.set_default_changeset(plan, req.approved_by))
+      |> Multi.update(:request, PricingPlanDefaultRequest.apply_changeset(req))
+      |> Multi.insert(:outbox, fn %{plan: p} ->
+        Outbox.build_changeset(p, "pricing_plan.default_applied", %{
+          plan_code: p.public_id,
+          applied_by: req.approved_by,
+          scheduled: true
+        })
+      end)
+      |> Repo.transaction()
+      |> case do
+        {:ok, _} ->
+          Logger.info(
+            "Scheduled default applied: plan=#{plan.public_id} request=#{req.public_id}"
+          )
+
+        {:error, step, reason, _} ->
+          Logger.error(
+            "Failed to apply scheduled default: request=#{req.public_id} step=#{step} reason=#{inspect(reason)}"
+          )
+      end
+    end)
+
+    :ok
+  end
+
+  @doc "Count of merchants without a custom pricing plan (they use the platform default)."
+  def count_on_default_plan do
+    from(m in Merchant, where: is_nil(m.pricing_plan_id))
+    |> Repo.aggregate(:count)
+  end
+
+  @doc "Returns the approved-but-not-yet-applied default change, if any."
+  def get_scheduled_default_change do
+    from(r in PricingPlanDefaultRequest,
+      where: r.status == "approved" and is_nil(r.applied_at),
+      order_by: [asc: r.resolved_at],
+      limit: 1,
+      preload: :pricing_plan
+    )
+    |> Repo.one()
+  end
+
+  @doc """
+  Rejects a pending default request. Enforces SoD: actor cannot be the requester.
+
+  Returns `{:ok, request}` or `{:error, :not_found | :not_pending | :sod_violation | changeset}`.
+  """
+  def reject_default_request(request_public_id, actor, reason \\ nil) do
+    case Repo.get_by(PricingPlanDefaultRequest, public_id: request_public_id)
+         |> maybe_preload(:pricing_plan) do
+      nil ->
+        {:error, :not_found}
+
+      %PricingPlanDefaultRequest{status: status} when status != "pending" ->
+        {:error, :not_pending}
+
+      %PricingPlanDefaultRequest{requested_by: same} when same == actor ->
+        {:error, :sod_violation}
+
+      req ->
+        req
+        |> PricingPlanDefaultRequest.reject_changeset(actor, reason)
+        |> Repo.update()
+        |> case do
+          {:ok, updated} -> {:ok, Repo.preload(updated, :pricing_plan)}
+          {:error, cs} -> {:error, cs}
+        end
+    end
+  end
+
+  @doc "Returns all in-flight default requests: pending approval OR approved but not yet applied."
+  def list_pending_default_requests do
+    requests =
+      from(r in PricingPlanDefaultRequest,
+        where: r.status == "pending" or (r.status == "approved" and is_nil(r.applied_at)),
+        order_by: [asc: r.requested_at],
+        preload: :pricing_plan
+      )
+      |> Repo.all()
+
+    {:ok, requests}
+  end
+
+  def get_default_request(public_id) do
+    case Repo.get_by(PricingPlanDefaultRequest, public_id: public_id) do
+      nil -> {:error, :not_found}
+      req -> {:ok, Repo.preload(req, :pricing_plan)}
+    end
+  end
+
+  def pending_default_request_for_plan(plan_id) do
+    Repo.get_by(PricingPlanDefaultRequest, pricing_plan_id: plan_id, status: "pending")
+  end
+
+  def scheduled_change_for_plan(plan_id) do
+    from(r in PricingPlanDefaultRequest,
+      where: r.pricing_plan_id == ^plan_id and r.status == "approved" and is_nil(r.applied_at),
+      limit: 1
+    )
+    |> Repo.one()
+  end
+
   def create_rule(plan_id, attrs, actor) do
+    str_attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
+    merged = Map.merge(str_attrs, %{"plan_id" => plan_id, "created_by" => actor})
+
     %PricingRule{}
-    |> PricingRule.create_changeset(Map.merge(attrs, %{plan_id: plan_id, created_by: actor}))
+    |> PricingRule.create_changeset(merged)
     |> Repo.insert()
   end
 
@@ -436,7 +692,7 @@ defmodule YagyeCore.Pricing do
 
     case plan_id do
       nil ->
-        {:error, :no_pricing_plan}
+        resolve_default_plan(now)
 
       id ->
         plan =
@@ -449,9 +705,26 @@ defmodule YagyeCore.Pricing do
           |> Repo.one()
 
         case plan do
-          nil -> {:error, :no_pricing_plan}
+          nil -> resolve_default_plan(now)
           p -> {:ok, p}
         end
+    end
+  end
+
+  defp resolve_default_plan(now) do
+    plan =
+      from(p in PricingPlan,
+        where: p.is_default == true,
+        where: p.status == "active",
+        where: p.effective_from <= ^now,
+        where: is_nil(p.effective_to) or p.effective_to > ^now,
+        limit: 1
+      )
+      |> Repo.one()
+
+    case plan do
+      nil -> {:error, :no_pricing_plan}
+      p -> {:ok, p}
     end
   end
 
@@ -508,4 +781,7 @@ defmodule YagyeCore.Pricing do
   end
 
   defp compute_reversal_amount(_refund_amount, _attempt_amount, original_fee), do: original_fee
+
+  defp maybe_preload(nil, _), do: nil
+  defp maybe_preload(struct, assoc), do: Repo.preload(struct, assoc)
 end

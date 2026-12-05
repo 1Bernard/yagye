@@ -438,6 +438,35 @@ defmodule YagyeCoreWeb.Router do
     get("/pricing-plans/:plan_id", InternalPricingController, :get_plan)
     post("/pricing-plans/:plan_id/rules", InternalPricingController, :create_rule)
     post("/pricing-plans/:plan_id/activate", InternalPricingController, :activate_plan)
+    # Maker-checker: request → peer approves/rejects → default applied (optionally scheduled)
+    post(
+      "/pricing-plans/:plan_id/request-default",
+      InternalPricingController,
+      :request_default_plan
+    )
+
+    get("/pricing-plans/default-requests", InternalPricingController, :list_default_requests)
+
+    get(
+      "/pricing-plans/default-requests/:request_id",
+      InternalPricingController,
+      :get_default_request
+    )
+
+    post(
+      "/pricing-plans/default-requests/:request_id/approve",
+      InternalPricingController,
+      :approve_default_request
+    )
+
+    post(
+      "/pricing-plans/default-requests/:request_id/reject",
+      InternalPricingController,
+      :reject_default_request
+    )
+
+    # Approved-but-not-yet-applied default change (for merchant upcoming-change notice)
+    get("/pricing-plans/scheduled-default", InternalPricingController, :get_scheduled_default)
     get("/merchants/:merchant_code/pricing-plan", InternalPricingController, :get_merchant_plan)
     patch("/merchants/:merchant_code/pricing-plan", InternalPricingController, :assign_plan)
     get("/merchants/:merchant_code/fee-invoices", InternalPricingController, :list_fee_invoices)

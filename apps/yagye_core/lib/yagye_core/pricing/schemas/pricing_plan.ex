@@ -21,6 +21,9 @@ defmodule YagyeCore.Pricing.Schemas.PricingPlan do
     field(:effective_to, :utc_datetime_usec)
     field(:monthly_fee, :integer, default: 0)
     field(:status, :string, default: "draft")
+    field(:is_default, :boolean, default: false)
+    field(:set_default_by, :string)
+    field(:set_default_at, :utc_datetime_usec)
     field(:created_by, :string)
     field(:activated_by, :string)
     field(:activated_at, :utc_datetime_usec)
@@ -60,6 +63,15 @@ defmodule YagyeCore.Pricing.Schemas.PricingPlan do
 
   def archive_changeset(plan) do
     change(plan, %{status: "archived"})
+  end
+
+  def set_default_changeset(plan, actor) do
+    change(plan, %{is_default: true, set_default_by: actor, set_default_at: DateTime.utc_now()})
+    |> validate_inclusion(:status, ["active"], message: "plan must be active to set as default")
+  end
+
+  def clear_default_changeset(plan) do
+    change(plan, %{is_default: false})
   end
 
   defp validate_sod(changeset, actor) do

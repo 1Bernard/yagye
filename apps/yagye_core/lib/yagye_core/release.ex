@@ -16,6 +16,15 @@ defmodule YagyeCore.Release do
     end
   end
 
+  def seed do
+    load_app()
+    # Disable the HTTP endpoint so this eval doesn't conflict with the running server.
+    Application.put_env(:yagye_core, YagyeCoreWeb.Endpoint, server: false)
+    {:ok, _} = Application.ensure_all_started(@app)
+    seed_path = Path.join([:code.priv_dir(@app), "repo", "seeds.exs"])
+    Code.eval_file(seed_path)
+  end
+
   defp repos, do: Application.fetch_env!(@app, :ecto_repos)
   defp load_app, do: Application.load(@app)
 end

@@ -60,6 +60,11 @@ defmodule YagyeCore.Pricing.Schemas.PricingRule do
     |> validate_inclusion(:fee_kind, @valid_fee_kinds)
     |> validate_inclusion(:rounding, @valid_roundings)
     |> foreign_key_constraint(:plan_id)
+    |> unique_constraint(
+      [:plan_id, :method, :provider_code, :card_brand, :region, :amount_min, :amount_max],
+      name: :pricing_rules_unique_active_dimensions,
+      message: "a rule with identical match dimensions already exists on this plan"
+    )
     |> put_specificity()
   end
 

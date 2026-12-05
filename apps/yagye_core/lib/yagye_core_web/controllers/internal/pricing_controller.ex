@@ -70,6 +70,100 @@ defmodule YagyeCoreWeb.Controllers.Internal.PricingController do
     end
   end
 
+  # POST /internal/pricing-plans/:plan_id/request-default
+  def request_default_plan(conn, %{"plan_id" => plan_id}) do
+    actor = get_req_header(conn, "x-actor-code") |> List.first("system")
+
+    case Pricing.request_default_plan(plan_id, actor) do
+      {:ok, req} ->
+        conn |> put_status(:created) |> json(default_request_data(req))
+
+      {:error, :not_found} ->
+        conn |> put_status(:not_found) |> json(%{error: "plan_not_found"})
+
+      {:error, :not_active} ->
+        conn |> put_status(:unprocessable_entity) |> json(%{error: "plan_not_active"})
+
+      {:error, :already_pending} ->
+        conn |> put_status(:conflict) |> json(%{error: "already_pending"})
+
+      {:error, %Ecto.Changeset{} = cs} ->
+        errors = Ecto.Changeset.traverse_errors(cs, fn {msg, _} -> msg end)
+
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{error: "validation_failed", details: errors})
+    end
+  end
+
+  # GET /internal/pricing-plans/default-requests
+  def list_default_requests(conn, _params) do
+    {:ok, requests} = Pricing.list_pending_default_requests()
+    Response.ok(conn, %{object: "list", data: Enum.map(requests, &default_request_data/1)})
+  end
+
+  # GET /internal/pricing-plans/default-requests/:request_id
+  def get_default_request(conn, %{"request_id" => request_id}) do
+    case Pricing.get_default_request(request_id) do
+      {:ok, req} -> Response.ok(conn, default_request_data(req))
+      {:error, :not_found} -> conn |> put_status(:not_found) |> json(%{error: "not_found"})
+    end
+  end
+
+  # POST /internal/pricing-plans/default-requests/:request_id/approve
+  def approve_default_request(conn, %{"request_id" => request_id}) do
+    actor = get_req_header(conn, "x-actor-code") |> List.first("system")
+    opts = build_approve_opts(conn.body_params)
+
+    case Pricing.approve_default_request(request_id, actor, opts) do
+      {:ok, plan} ->
+        Response.ok(conn, Map.put(plan_summary(plan), :plan_id, plan.public_id))
+
+      {:error, :not_found} ->
+        conn |> put_status(:not_found) |> json(%{error: "not_found"})
+
+      {:error, :not_pending} ->
+        conn |> put_status(:conflict) |> json(%{error: "not_pending"})
+
+      {:error, :sod_violation} ->
+        conn |> put_status(:unprocessable_entity) |> json(%{error: "sod_violation"})
+
+      {:error, %Ecto.Changeset{} = cs} ->
+        errors = Ecto.Changeset.traverse_errors(cs, fn {msg, _} -> msg end)
+
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{error: "validation_failed", details: errors})
+    end
+  end
+
+  # POST /internal/pricing-plans/default-requests/:request_id/reject
+  def reject_default_request(conn, %{"request_id" => request_id}) do
+    actor = get_req_header(conn, "x-actor-code") |> List.first("system")
+    reason = Map.get(conn.body_params, "reason")
+
+    case Pricing.reject_default_request(request_id, actor, reason) do
+      {:ok, req} ->
+        Response.ok(conn, default_request_data(req))
+
+      {:error, :not_found} ->
+        conn |> put_status(:not_found) |> json(%{error: "not_found"})
+
+      {:error, :not_pending} ->
+        conn |> put_status(:conflict) |> json(%{error: "not_pending"})
+
+      {:error, :sod_violation} ->
+        conn |> put_status(:unprocessable_entity) |> json(%{error: "sod_violation"})
+
+      {:error, %Ecto.Changeset{} = cs} ->
+        errors = Ecto.Changeset.traverse_errors(cs, fn {msg, _} -> msg end)
+
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{error: "validation_failed", details: errors})
+    end
+  end
+
   # POST /internal/pricing-plans/:plan_id/rules
   def create_rule(conn, %{"plan_id" => plan_id} = params) do
     actor = get_req_header(conn, "x-actor-code") |> List.first("system")
@@ -107,8 +201,20 @@ defmodule YagyeCoreWeb.Controllers.Internal.PricingController do
   # GET /internal/merchants/:merchant_code/pricing-plan
   def get_merchant_plan(conn, %{"merchant_code" => merchant_code}) do
     with {:ok, merchant} <- Merchants.get_merchant(merchant_code),
-         {:ok, plan} <- Pricing.get_merchant_plan(merchant.id) do
-      Response.ok(conn, plan_data(plan))
+         {:ok, plan, plan_type} <- Pricing.get_merchant_plan(merchant.id) do
+      data = plan_data(plan) |> Map.put(:plan_type, plan_type)
+      Response.ok(conn, data)
+    end
+  end
+
+  # GET /internal/pricing-plans/scheduled-default
+  def get_scheduled_default(conn, _params) do
+    case Pricing.get_scheduled_default_change() do
+      nil ->
+        Response.ok(conn, %{scheduled_default_change: nil})
+
+      req ->
+        Response.ok(conn, %{scheduled_default_change: default_request_data(req)})
     end
   end
 
@@ -141,7 +247,9 @@ defmodule YagyeCoreWeb.Controllers.Internal.PricingController do
       fee_mode: plan.fee_mode,
       monthly_fee: plan.monthly_fee,
       effective_from: plan.effective_from,
-      status: plan.status
+      status: plan.status,
+      is_default: plan.is_default,
+      created_by: plan.created_by
     }
   end
 
@@ -158,6 +266,14 @@ defmodule YagyeCoreWeb.Controllers.Internal.PricingController do
   end
 
   defp plan_data(plan) do
+    pending_req = Pricing.pending_default_request_for_plan(plan.id)
+    scheduled_change = Pricing.scheduled_change_for_plan(plan.id)
+    # Only count affected merchants when useful: when this plan is or could become default
+    affected_count =
+      if plan.is_default || pending_req || scheduled_change do
+        Pricing.count_on_default_plan()
+      end
+
     %{
       object: "pricing_plan",
       id: plan.public_id,
@@ -169,10 +285,44 @@ defmodule YagyeCoreWeb.Controllers.Internal.PricingController do
       effective_from: plan.effective_from,
       effective_to: plan.effective_to,
       status: plan.status,
+      is_default: plan.is_default,
+      set_default_by: plan.set_default_by,
+      set_default_at: plan.set_default_at,
       created_by: plan.created_by,
       activated_by: plan.activated_by,
       activated_at: plan.activated_at,
+      affected_count: affected_count,
+      pending_default_request:
+        pending_req &&
+          %{
+            id: pending_req.public_id,
+            requested_by: pending_req.requested_by,
+            requested_at: pending_req.requested_at
+          },
+      scheduled_default_change:
+        scheduled_change &&
+          %{
+            id: scheduled_change.public_id,
+            scheduled_at: scheduled_change.scheduled_at,
+            approved_by: scheduled_change.approved_by
+          },
       rules: Enum.map(plan.rules, &rule_data/1)
+    }
+  end
+
+  defp default_request_data(req) do
+    %{
+      id: req.public_id,
+      status: req.status,
+      requested_by: req.requested_by,
+      approved_by: req.approved_by,
+      rejection_reason: req.rejection_reason,
+      requested_at: req.requested_at,
+      resolved_at: req.resolved_at,
+      scheduled_at: req.scheduled_at,
+      applied_at: req.applied_at,
+      plan_id: req.pricing_plan.public_id,
+      plan_name: req.pricing_plan.name
     }
   end
 
@@ -209,4 +359,20 @@ defmodule YagyeCoreWeb.Controllers.Internal.PricingController do
       inserted_at: inv.inserted_at
     }
   end
+
+  defp build_approve_opts(params) do
+    case parse_scheduled_at(params) do
+      nil -> []
+      dt -> [scheduled_at: dt]
+    end
+  end
+
+  defp parse_scheduled_at(%{"scheduled_at" => raw}) when is_binary(raw) do
+    case DateTime.from_iso8601(raw) do
+      {:ok, dt, _} -> dt
+      _ -> nil
+    end
+  end
+
+  defp parse_scheduled_at(_), do: nil
 end

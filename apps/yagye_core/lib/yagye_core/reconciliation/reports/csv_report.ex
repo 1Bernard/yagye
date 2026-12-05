@@ -3,12 +3,12 @@ defmodule YagyeCore.Reconciliation.Reports.CsvReport do
   Parses an MNO settlement report CSV into the payload shape
   `Reconciliation.ingest_report/2` expects.
 
-  Required columns (header row is consumed and ignored):
-    SETTLEMENT_DATE,LINE_NO,CHARGE_REF,LINE_TYPE,GROSS_PESEWAS,FEE_PESEWAS,NET_PESEWAS,VALUE_DATE
+  Expected column layout (header row is consumed and ignored):
+    SETTLEMENT_DATE,LINE_NO,CHARGE_REF,MSISDN,LINE_TYPE,GROSS_PESEWAS,FEE_PESEWAS,NET_PESEWAS,VALUE_DATE
 
-  Amounts are in minor units (pesewas). Rows with parse errors are rejected
-  and the whole file is refused; partial ingestion is not supported here —
-  the operator should fix and re-upload.
+  Dates must be in DD/MM/YYYY format. Amounts are in minor units (pesewas).
+  Rows with parse errors are rejected and the whole file is refused; partial
+  ingestion is not supported — the operator should fix and re-upload.
   """
 
   @spec parse(String.t(), String.t(), String.t(), String.t()) ::
@@ -65,21 +65,33 @@ defmodule YagyeCore.Reconciliation.Reports.CsvReport do
     end
   end
 
-  # SETTLEMENT_DATE,LINE_NO,CHARGE_REF,LINE_TYPE,GROSS_PESEWAS,FEE_PESEWAS,NET_PESEWAS,VALUE_DATE
+  # SETTLEMENT_DATE,LINE_NO,CHARGE_REF,MSISDN,LINE_TYPE,GROSS_PESEWAS,FEE_PESEWAS,NET_PESEWAS,VALUE_DATE
   defp parse_row(row, idx, currency) do
     parts = row |> String.split(",") |> Enum.map(&String.trim/1)
 
-    if length(parts) < 8 do
+    if length(parts) < 9 do
       {:error, {:insufficient_columns, idx, row}}
     else
-      [_settlement_date, line_no, charge_ref, line_type, gross, fee, net, value_date_str | _] =
+      [
+        _settlement_date,
+        line_no,
+        charge_ref,
+        msisdn,
+        line_type,
+        gross,
+        fee,
+        net,
+        value_date_str | _
+      ] =
         parts
+
+      msisdn_val = if msisdn == "", do: nil, else: msisdn
 
       with {line_number, ""} <- Integer.parse(line_no),
            {gross_amount, ""} <- Integer.parse(gross),
            {fee_amount, ""} <- Integer.parse(fee),
            {net_amount, ""} <- Integer.parse(net),
-           {:ok, value_date} <- Date.from_iso8601(value_date_str) do
+           {:ok, value_date} <- parse_date(value_date_str) do
         occurred_at = DateTime.new!(value_date, ~T[00:00:00], "Etc/UTC")
 
         {:ok,
@@ -95,6 +107,7 @@ defmodule YagyeCore.Reconciliation.Reports.CsvReport do
            value_date: value_date,
            raw: %{
              "charge_ref" => charge_ref,
+             "msisdn" => msisdn_val,
              "line_type" => line_type,
              "gross_pesewas" => gross_amount,
              "fee_pesewas" => fee_amount,
@@ -104,6 +117,17 @@ defmodule YagyeCore.Reconciliation.Reports.CsvReport do
       else
         _ -> {:error, {:invalid_values, idx, row}}
       end
+    end
+  end
+
+  # Accepts DD/MM/YYYY (MNO standard) or ISO 8601 YYYY-MM-DD (fallback)
+  defp parse_date(str) do
+    case String.split(str, "/") do
+      [dd, mm, yyyy] ->
+        Date.new(String.to_integer(yyyy), String.to_integer(mm), String.to_integer(dd))
+
+      _ ->
+        Date.from_iso8601(str)
     end
   end
 end
