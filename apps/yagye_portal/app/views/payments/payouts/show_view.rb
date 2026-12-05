@@ -5,8 +5,9 @@ module Payments
     class ShowView < ApplicationComponent
       include UI::Theme
 
-      def initialize(payout:)
-        @payout = payout
+      def initialize(payout:, payments: [])
+        @payout   = payout
+        @payments = payments
       end
 
       def view_template
@@ -31,6 +32,7 @@ module Payments
         div(class: "flex flex-col gap-5") do
           hero_card
           details_card
+          payments_card
         end
       end
 
@@ -73,6 +75,59 @@ module Payments
               list.row("Dispatch ref",    @payout.bank_dispatch_ref || "—", mono: true)
               list.row("Dispatched at",   @payout.bank_dispatched_at ? fmt_datetime(@payout.bank_dispatched_at) : "—")
               list.row("Last updated",    fmt_datetime_utc(@payout.last_applied_at))
+            end
+          end
+        end
+      end
+
+      def payments_card
+        loaded = @payments.to_a
+        count  = loaded.size
+
+        render UI::Card.new do |c|
+          c.header("Payments in this period (#{count})")
+          c.body(padding: false) do
+            if count.zero?
+              div(class: "px-5 py-6 text-center") do
+                p(class: TYPE_CAPTION) { plain "No payments found for this settlement period." }
+              end
+            else
+              loaded.each do |p|
+                payment_row(p)
+              end
+            end
+          end
+        end
+      end
+
+      def payment_row(p)
+        status_color = case p.status
+        when "paid"              then GREEN
+        when "refunded",
+             "partially_refunded" then PURPLE
+        else                          AMBER
+        end
+
+        div(class: "flex items-center justify-between gap-3 px-5 py-3 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors") do
+          div(class: "flex items-center gap-3 min-w-0") do
+            span(class: "w-[7px] h-[7px] rounded-full flex-shrink-0",
+                 style: "background:#{status_color}")
+            div(class: "min-w-0") do
+              p(class: "text-[13px] font-medium text-gray-800 truncate leading-snug") do
+                plain p.reference.presence || p.method_label
+              end
+              p(class: "#{TYPE_CAPTION} truncate mt-[1px]") do
+                detail = [p.method_label, p.customer_display].reject { |x| x == "—" || x.blank? }.uniq.join(" · ")
+                plain detail.presence || p.method_label
+              end
+            end
+          end
+          div(class: "text-right flex-shrink-0") do
+            p(class: "text-[13px] font-semibold text-gray-900 tabular-nums leading-snug") do
+              plain p.formatted_amount
+            end
+            p(class: TYPE_CAPTION) do
+              plain p.paid_at ? fmt_date(p.paid_at) : "—"
             end
           end
         end

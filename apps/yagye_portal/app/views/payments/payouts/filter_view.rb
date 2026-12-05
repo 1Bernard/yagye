@@ -6,11 +6,12 @@ module Payments
       include UI::Theme
 
       STATES = [
-        [ "All states",   "",          :layers       ],
-        [ "Pending",      "pending",   :clock        ],
-        [ "Processing",   "processing", :trending_up ],
-        [ "Paid",         "paid",      :check_circle ],
-        [ "Failed",       "failed",    :alert_circle ]
+        [ "All states",       "",                   :layers       ],
+        [ "Queued",           "settled",            :clock        ],
+        [ "Pending dispatch", "awaiting_approval",  :hourglass    ],
+        [ "Sent",             "dispatched",         :paper_plane  ],
+        [ "Confirmed",        "reconciled",         :check_circle ],
+        [ "Failed",           "dispatch_rejected",  :alert_circle ]
       ].freeze
 
       def initialize(state: nil, query: nil, from: nil, to: nil)

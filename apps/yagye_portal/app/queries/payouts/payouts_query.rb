@@ -1,17 +1,20 @@
 # frozen_string_literal: true
 
 module Payouts
-  # Dispatched and in-flight settlement batches — the merchant's payout history.
-  # Excludes pre-dispatch pipeline states (pending/processing/settled) which live
-  # on the Settlement Batches page (ops-only).
+  # Merchant-facing payout history. Includes `settled` (batch queued for
+  # dispatch) so the period row appears as soon as Core finishes processing —
+  # merchants are not left with a black hole between capture and wire.
+  # Settlement Batches (the per-provider ops pipeline) is internal_staff only.
   #
   # Groups all provider batches for the same (merchant, currency, mode, period)
   # into one row — the merchant sees one payout entry per settlement period
   # regardless of how many MoMo networks processed payments in that period.
   class PayoutsQuery
-    PAYOUT_STATES = %w[awaiting_approval dispatched reconciling reconciled dispatch_rejected failed].freeze
+    PAYOUT_STATES = %w[settled awaiting_approval dispatched reconciling reconciled dispatch_rejected failed].freeze
 
     # Rolls up multiple provider batches into the dominant state for the period.
+    # Priority: reconciled > reconciling > awaiting_approval > dispatched >
+    #           dispatch_rejected > settled > anything else.
     PERIOD_STATE_SQL = <<~SQL.squish.freeze
       CASE
         WHEN BOOL_OR(state = 'reconciled')        THEN 'reconciled'
@@ -19,6 +22,7 @@ module Payouts
         WHEN BOOL_OR(state = 'awaiting_approval') THEN 'awaiting_approval'
         WHEN BOOL_OR(state = 'dispatched')        THEN 'dispatched'
         WHEN BOOL_OR(state = 'dispatch_rejected') THEN 'dispatch_rejected'
+        WHEN BOOL_OR(state = 'settled')           THEN 'settled'
         ELSE MAX(state)
       END
     SQL

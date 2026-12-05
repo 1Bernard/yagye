@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -83,6 +83,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_000001) do
     t.index ["created_at"], name: "index_audit_logs_on_created_at"
     t.index ["merchant_code"], name: "index_audit_logs_on_merchant_code"
     t.index ["user_id"], name: "index_audit_logs_on_user_id"
+  end
+
+  create_table "merchant_advisories", force: :cascade do |t|
+    t.decimal "airteltigo_share", precision: 5, scale: 4
+    t.integer "completed_live_weeks", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.integer "failed_count", default: 0, null: false
+    t.datetime "insight_generated_at"
+    t.text "insight_text"
+    t.integer "lapsed_customer_count", default: 0, null: false
+    t.text "merchant_code", null: false
+    t.decimal "mtn_share", precision: 5, scale: 4
+    t.integer "new_customer_count", default: 0, null: false
+    t.integer "payment_count", default: 0, null: false
+    t.decimal "payment_delta_pct", precision: 7, scale: 2
+    t.text "peak_day_name"
+    t.text "peak_hour_label"
+    t.integer "prev_payment_count", default: 0, null: false
+    t.bigint "prev_revenue_minor", default: 0, null: false
+    t.integer "returning_customer_count", default: 0, null: false
+    t.decimal "revenue_delta_pct", precision: 7, scale: 2
+    t.integer "success_count", default: 0, null: false
+    t.decimal "success_rate", precision: 5, scale: 4
+    t.bigint "total_revenue_minor", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.date "week_end", null: false
+    t.date "week_start", null: false
+    t.index ["merchant_code", "week_end"], name: "index_merchant_advisories_on_merchant_code_and_week_end", unique: true
+    t.index ["merchant_code"], name: "index_merchant_advisories_on_merchant_code"
   end
 
   create_table "merchant_memberships", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -382,6 +411,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_000001) do
     t.datetime "risk_flagged_at"
     t.float "risk_score"
     t.datetime "settled_at"
+    t.text "settlement_code"
     t.text "shipping_country"
     t.text "status", null: false
     t.datetime "updated_at", null: false
@@ -393,6 +423,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_000001) do
     t.index ["payment_method"], name: "index_portal_payments_on_payment_method"
     t.index ["reference"], name: "index_portal_payments_on_reference"
     t.index ["risk_decision"], name: "index_portal_payments_on_risk_decision"
+    t.index ["settlement_code"], name: "index_portal_payments_on_settlement_code"
     t.index ["status"], name: "index_portal_payments_on_status"
   end
 
@@ -431,6 +462,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_000001) do
     t.index ["last_event_id"], name: "index_portal_payouts_on_last_event_id"
     t.index ["merchant_code", "scheduled_for"], name: "index_portal_payouts_on_merchant_code_and_scheduled_for"
     t.index ["merchant_code"], name: "index_portal_payouts_on_merchant_code"
+  end
+
+  create_table "portal_sales_leads", primary_key: "lead_code", id: :string, force: :cascade do |t|
+    t.string "assigned_to"
+    t.datetime "contacted_at"
+    t.string "converted_merchant_code"
+    t.string "country", null: false
+    t.datetime "created_at", null: false
+    t.string "email", null: false
+    t.string "first_name", null: false
+    t.string "job_function"
+    t.string "job_level"
+    t.datetime "last_applied_at"
+    t.string "last_event_id"
+    t.string "last_name", null: false
+    t.boolean "marketing_opt_in", default: false, null: false
+    t.text "notes"
+    t.string "phone"
+    t.datetime "qualified_at"
+    t.string "revenue_band"
+    t.string "source", default: "web_form", null: false
+    t.string "status", default: "new", null: false
+    t.datetime "updated_at", null: false
+    t.string "use_case"
+    t.string "website_url"
+    t.index ["created_at"], name: "index_portal_sales_leads_on_created_at"
+    t.index ["email"], name: "index_portal_sales_leads_on_email"
+    t.index ["status"], name: "index_portal_sales_leads_on_status"
   end
 
   create_table "portal_settlements", primary_key: "settlement_code", id: :text, force: :cascade do |t|
@@ -680,6 +739,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_000001) do
   add_foreign_key "merchant_memberships", "users", column: "invited_by_id"
   add_foreign_key "passkey_credentials", "users"
   add_foreign_key "portal_notifications", "users"
+  add_foreign_key "portal_payments", "portal_settlements", column: "settlement_code", primary_key: "settlement_code", on_delete: :nullify
   add_foreign_key "role_assignment_requests", "users", column: "requested_by_id"
   add_foreign_key "role_assignment_requests", "users", column: "reviewed_by_id"
   add_foreign_key "role_assignment_requests", "users", column: "target_user_id"

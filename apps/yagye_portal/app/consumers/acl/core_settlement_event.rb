@@ -15,6 +15,7 @@ module Acl
 
     def valid?           = settlement_code.present?
 
+    def event_type       = @p["event_type"]
     def settlement_code  = @p["settlement_code"].presence || @p["batch_id"]
     def merchant_code    = @p["merchant_code"]
     def provider_code    = @p["provider_code"]
@@ -38,5 +39,6 @@ module Acl
     def dispatch_rejection_reason = @p["dispatch_rejection_reason"]
     def event_id         = @p["event_id"].to_s
     def last_applied_at  = @p["timestamp"] || Time.current
+    def payment_core_ids = Array(@p["payment_core_ids"]).compact
   end
 end

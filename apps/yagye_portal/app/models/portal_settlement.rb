@@ -7,7 +7,8 @@ class PortalSettlement < ApplicationRecord
 
   STATES = %w[pending processing settled awaiting_approval dispatch_rejected dispatched reconciling reconciled disputed failed].freeze
 
-  scope :for_merchant, ->(code) { where(merchant_code: code) }
+  scope :for_merchant,     ->(code) { where(merchant_code: code) }
+  scope :for_portal_mode,  ->(m)    { m == "live" ? where(mode: "live") : where(mode: Payment::TEST_MODES) }
 
   def formatted_expected_net  = format_minor_units(expected_net, currency)
   def formatted_reported_net  = reported_net ? format_minor_units(reported_net, currency) : "—"

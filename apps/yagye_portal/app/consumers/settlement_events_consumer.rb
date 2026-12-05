@@ -5,7 +5,11 @@ class SettlementEventsConsumer < ApplicationConsumer
 
   def consume
     messages.each do |message|
-      upsert(message.payload)
+      evt = Acl::CoreSettlementEvent.new(message.payload)
+      next unless evt.valid?
+      upsert(evt)
+      stamp_payments(evt)   if evt.event_type == "settlement.batch.created"
+      unstamp_payments(evt) if evt.event_type == "settlement.batch.dispatch_rejected"
     rescue StandardError => e
       Rails.logger.error("SettlementEventsConsumer: #{e.message}")
     end
@@ -13,10 +17,7 @@ class SettlementEventsConsumer < ApplicationConsumer
 
   private
 
-  def upsert(payload)
-    evt = Acl::CoreSettlementEvent.new(payload)
-    return unless evt.valid?
-
+  def upsert(evt)
     existing = PortalSettlement.find_by(settlement_code: evt.settlement_code)
     return if existing&.last_event_id == evt.event_id && evt.event_id.present?
 
@@ -79,5 +80,23 @@ class SettlementEventsConsumer < ApplicationConsumer
     end
   rescue StandardError => e
     Rails.logger.warn("[SettlementEventsConsumer] balance update failed: #{e.message}")
+  end
+
+  # Stamps portal_payments with settlement_code when a batch sweeps them.
+  # Idempotent: update_all with the same value is a no-op on subsequent replays.
+  def stamp_payments(evt)
+    ids = evt.payment_core_ids
+    return if ids.empty?
+
+    Payment.where(core_payment_id: ids).update_all(settlement_code: evt.settlement_code)
+  rescue StandardError => e
+    Rails.logger.warn("[SettlementEventsConsumer] stamp_payments failed: #{e.message}")
+  end
+
+  # Clears settlement_code when ops rejects a dispatch (batch is unwound in Core).
+  def unstamp_payments(evt)
+    Payment.where(settlement_code: evt.settlement_code).update_all(settlement_code: nil)
+  rescue StandardError => e
+    Rails.logger.warn("[SettlementEventsConsumer] unstamp_payments failed: #{e.message}")
   end
 end
