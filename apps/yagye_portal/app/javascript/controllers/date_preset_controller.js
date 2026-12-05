@@ -318,17 +318,13 @@ export default class extends Controller {
 
   _submitForm() {
     const form = this.element.closest("form")
-    if (!form) return
+    if (!form) { console.warn("[date-preset] no parent form found"); return }
 
-    // POST / PATCH forms: use requestSubmit() so Rails CSRF + validation run.
     if ((form.method || "get").toLowerCase() !== "get") {
       form.requestSubmit()
       return
     }
 
-    // GET forms: build the URL from the form elements explicitly and navigate.
-    // requestSubmit() on a GET form can be intercepted by a nearby Turbo Frame
-    // and silently no-op instead of doing a top-level navigation.
     const params = new URLSearchParams()
     for (const el of form.elements) {
       if (el.name && !el.disabled && el.type !== "submit" && el.type !== "reset" && el.type !== "button") {
@@ -337,7 +333,8 @@ export default class extends Controller {
     }
     const base = form.action.split("?")[0]
     const url  = `${base}?${params.toString()}`
-    window.Turbo ? window.Turbo.visit(url) : window.location.assign(url)
+    console.log("[date-preset] navigating to", url)
+    window.location.href = url
   }
 
   // ── Private: date helpers ───────────────────────────────────────────────
