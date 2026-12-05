@@ -7,10 +7,17 @@ export default class extends Controller {
   static values  = { chatUrl: { type: String, default: "/ai/chat" } }
 
   connect() {
-    this.isOpen   = false
-    this.threadId = null
+    this.isOpen     = false
+    this.threadId   = null
     this.pendingCsv = null
     this.ensureStyles()
+    this._onTurboLoad = () => { if (this.isOpen) this._pushShell(true) }
+    document.addEventListener("turbo:load", this._onTurboLoad)
+    if (localStorage.getItem("ai_panel_open") === "1") this.open()
+  }
+
+  disconnect() {
+    document.removeEventListener("turbo:load", this._onTurboLoad)
   }
 
   ensureStyles() {
@@ -41,8 +48,8 @@ export default class extends Controller {
 
   open() {
     this.isOpen = true
-    document.body.classList.add("overflow-hidden")
-    this.overlayTarget.classList.remove("opacity-0", "pointer-events-none")
+    this._pushShell(true)
+    localStorage.setItem("ai_panel_open", "1")
     this.panelTarget.classList.remove("translate-x-full")
     if (this.threadId && this.hasHeaderTarget) {
       this.headerTarget.classList.remove("invisible")
@@ -52,9 +59,15 @@ export default class extends Controller {
 
   close() {
     this.isOpen = false
-    document.body.classList.remove("overflow-hidden")
-    this.overlayTarget.classList.add("opacity-0", "pointer-events-none")
+    this._pushShell(false)
+    localStorage.removeItem("ai_panel_open")
     this.panelTarget.classList.add("translate-x-full")
+  }
+
+  _pushShell(open) {
+    const shell = document.getElementById("app-shell")
+    if (shell) shell.dataset.aiOpen = open ? "true" : ""
+    if (!open) delete shell?.dataset.aiOpen
   }
 
   // ── Chat ──────────────────────────────────────────────────────────────────

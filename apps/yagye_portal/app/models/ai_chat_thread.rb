@@ -4,9 +4,10 @@ class AiChatThread < ApplicationRecord
   belongs_to :user
   has_many   :ai_chat_messages, -> { order(created_at: :asc) }, dependent: :destroy
 
-  CONTEXT_MERCHANT = "merchant"
-  CONTEXT_OPS      = "ops"
-  CONTEXTS         = [ CONTEXT_MERCHANT, CONTEXT_OPS ].freeze
+  CONTEXT_MERCHANT      = "merchant"
+  CONTEXT_OPS           = "ops"
+  CONTEXT_KYB           = "kyb_onboarding"
+  CONTEXTS              = [ CONTEXT_MERCHANT, CONTEXT_OPS, CONTEXT_KYB ].freeze
 
   validates :context, inclusion: { in: CONTEXTS }
 

@@ -31,7 +31,7 @@ module Layout
         merchant_only: true,
         items: [
           { key: :payouts,            icon: :paper_plane, label: "Payouts",            path: :payouts_path },
-          { key: :settlement_batches, icon: :layers,      label: "Settlement Batches", path: :settlement_batches_path },
+          { key: :settlement_batches, icon: :layers,      label: "Settlement Batches", path: :settlement_batches_path, internal_only: true },
           { key: :reserves,           icon: :lock,        label: "Reserves",           path: :reserves_path, kyb_required: true },
           { key: :analytics,          icon: :trending_up, label: "Analytics",          path: :analytics_fee_statement_path }
         ]
@@ -79,8 +79,6 @@ module Layout
         items: [
           { key: :activity,         icon: :clock,    label: "Activity",       path: :activity_path },
           { key: :notifications,    icon: :bell,     label: "Notifications",  path: :notifications_path },
-          { key: :ai_chat,          icon: :sparkles, label: "AI Assistant",   path: :ai_merchant_chat_path,
-            staff_path: :ai_ops_chat_path },
           { key: :settings,         icon: :settings, label: "Settings",       path: :settings_path },
           { key: :settings_pricing, icon: :tag,      label: "Pricing & Fees", path: :settings_pricing_path,
             merchant_only: true },

@@ -14,6 +14,8 @@ export default class extends Controller {
     this.allThreads = []
     this.ensureStyles()
     this.loadThreads()
+    // Modal mode: no sidebar, so auto-resume the most recent thread instead.
+    if (!this.hasThreadsListTarget) this.resumeLatestThread()
   }
 
   // ── Chat ──────────────────────────────────────────────────────────────────
@@ -113,6 +115,33 @@ export default class extends Controller {
       this.threadId = threadId
       this.messagesTarget.querySelectorAll(".ai-msg-in").forEach(el => el.remove())
       data.messages.forEach(m => {
+        if (m.role === "user") this.appendUserBubble(m.content)
+        else                   this.appendAssistantBubble(m.content)
+      })
+      this.hideWelcome()
+      this.scrollBottom()
+    } catch {}
+  }
+
+  // In modal mode: silently resume the most recent thread on connect.
+  async resumeLatestThread() {
+    try {
+      const resp = await fetch(`${this.chatUrlValue}/threads`, {
+        headers: { "X-CSRF-Token": this.csrfToken() }
+      })
+      if (!resp.ok) return
+      const data = await resp.json()
+      const latest = (data.threads || [])[0]
+      if (!latest) return
+
+      const msgResp = await fetch(`${this.chatUrlValue}/threads/${latest.id}`, {
+        headers: { "X-CSRF-Token": this.csrfToken() }
+      })
+      if (!msgResp.ok) return
+      const msgData = await msgResp.json()
+
+      this.threadId = latest.id
+      msgData.messages.forEach(m => {
         if (m.role === "user") this.appendUserBubble(m.content)
         else                   this.appendAssistantBubble(m.content)
       })
@@ -422,6 +451,10 @@ export default class extends Controller {
     s = s.replace(/`([^`]+)`/g,
       '<code style="font-family:monospace;font-size:12.5px;background:#f1f5f9;' +
       'padding:1px 5px;border-radius:4px;color:#4f46e5">$1</code>')
+    // Relative-path links only ([text](/path)) — blocks javascript: and external URLs
+    s = s.replace(/\[([^\]]+)\]\((\/[^)]*)\)/g,
+      '<a href="$2" style="color:#3D47F5;text-decoration:underline;font-weight:500" ' +
+      'data-turbo-frame="_top">$1</a>')
     s = s.replace(/^[-•]\s+(.+)$/,
       '<div style="display:flex;gap:8px;margin-top:6px">' +
       '<span style="color:#a5b4fc;flex-shrink:0;margin-top:2px">•</span><span>$1</span></div>')

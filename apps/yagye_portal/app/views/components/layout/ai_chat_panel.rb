@@ -58,19 +58,15 @@ module Layout
       end
       placeholder    = "Ask Yagye AI anything…"
 
-      div(data: { controller: "ai-chat",
+      div(id: "ai-chat-panel",
+          data: { controller: "ai-chat",
+                  turbo_permanent: "",
                   ai_chat_chat_url_value: chat_url,
                   action: "ai:toggle@window->ai-chat#toggle keydown.esc@window->ai-chat#close" }) do
-        # Backdrop
-        div(class: "fixed inset-0 z-[60] opacity-0 pointer-events-none transition-opacity duration-300",
-            style: "background:rgba(15,23,42,0.22);backdrop-filter:blur(2px)",
-            data: { ai_chat_target: "overlay",
-                    action: "click->ai-chat#close" })
-
-        # Panel
+        # Panel — no backdrop overlay; sits alongside content as a persistent sidebar
         div(class: "fixed top-0 right-0 bottom-0 w-full sm:w-[420px] z-[70] flex flex-col " \
                    "translate-x-full transition-transform duration-300 ease-out bg-white overflow-hidden",
-            style: "border-left:1px solid #{BORDER};box-shadow:-16px 0 48px rgba(0,0,0,0.08)",
+            style: "border-left:1px solid #{BORDER}",
             data: { ai_chat_target: "panel" }) do
           header_section
           chat_screen(first_name, greeting, suggestions, placeholder)

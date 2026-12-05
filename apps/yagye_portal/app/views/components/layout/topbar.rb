@@ -17,7 +17,6 @@ module Layout
     def initialize(title:, subtitle: nil, breadcrumbs: nil, hide_ai_btn: false)
       @title       = title
       @breadcrumbs = breadcrumbs
-      @hide_ai_btn = hide_ai_btn
     end
 
     def view_template
@@ -88,32 +87,28 @@ module Layout
       end
     end
 
-    # ── Right: Ask AI · notifications · user avatar ──────────────────────────
+    # ── Right: help · notifications · user avatar ────────────────────────────
 
     def right_actions
       div(style: "display:flex;align-items:center;gap:8px;flex-shrink:0") do
-        ai_btn
+        help_btn
         notif_btn
         user_menu
       end
     end
 
-    def ai_btn
-      return if @hide_ai_btn
+    def help_btn
       return unless current_user
 
       button(type: "button",
-             class: "topbar-ai-btn",
-             style: "display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;" \
-                    "border-radius:9px;border:1px solid #{BORDER_MED};background:#{CARD_BG};" \
-                    "color:#{BODY_TEXT};font-size:12.5px;font-weight:600;cursor:pointer;" \
-                    "transition:border-color 150ms,background 150ms,color 150ms",
-             title: "Ask Yagye AI",
+             class: "topbar-icon-btn",
+             style: "width:34px;height:34px;border-radius:7px;display:flex;" \
+                    "align-items:center;justify-content:center;color:#{MUTED_TEXT}",
+             title: "Ask AI",
              data: { controller: "ai-btn", action: "click->ai-btn#toggle" }) do
-        span(style: "display:flex;width:13.5px;height:13.5px;color:#3D47F5;flex-shrink:0") do
-          render UI::Icon.new(:sparkles, class: "w-full h-full")
+        span(style: "display:flex;width:16px;height:16px") do
+          render UI::Icon.new(:help, class: "w-full h-full")
         end
-        span { plain "Ask AI" }
       end
     end
 

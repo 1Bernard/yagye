@@ -5,7 +5,8 @@ module Layout
     include UI::Theme
 
     def initialize(active_nav:, title:, subtitle: nil, breadcrumbs: nil, padded: true,
-                   show_kyb_banner: true, hide_sidebar: false, hide_topbar: false)
+                   show_kyb_banner: true, hide_sidebar: false, hide_topbar: false,
+                   modal_src: nil)
       @active_nav       = active_nav
       @title            = title
       @subtitle         = subtitle
@@ -14,10 +15,11 @@ module Layout
       @show_kyb_banner  = show_kyb_banner
       @hide_sidebar     = hide_sidebar
       @hide_topbar      = hide_topbar
+      @modal_src        = modal_src
     end
 
     def view_template
-      div(class: "flex h-screen overflow-hidden bg-gray-50 font-sans") do
+      div(id: "app-shell", class: "flex h-screen overflow-hidden bg-gray-50 font-sans") do
         unless @hide_sidebar
           kyb_ok = current_user&.merchant_user? ? kyb_banner_progress&.approved? : true
           render Layout::Sidebar.new(active: @active_nav, kyb_approved: kyb_ok)
@@ -29,7 +31,7 @@ module Layout
           if current_user&.merchant_user? && @show_kyb_banner && (progress = kyb_banner_progress)
             div(class: "print:hidden") { render Shared::KybBanner.new(progress: progress) }
           end
-          main(class: "flex-1 min-h-0 #{@padded ? 'p-6 overflow-y-auto' : 'overflow-hidden'}") { yield }
+          main(class: "flex-1 min-h-0 @container #{@padded ? 'p-6 overflow-y-auto' : 'overflow-hidden'}") { yield }
         end
       end
 
@@ -39,6 +41,9 @@ module Layout
       if current_user
         kyb_ok_for_ai = current_user.merchant_user? ? kyb_banner_progress&.approved? : true
         render Layout::AiChatPanel.new(user: current_user, kyb_approved: kyb_ok_for_ai != false)
+      end
+      if (guide = setup_guide_progress)
+        render Layout::SetupGuide.new(progress: guide)
       end
       div(id: "sidebar-nav-tooltip")
 
@@ -122,7 +127,7 @@ module Layout
           data: { controller: "modal",
                   action: "click->modal#closeOnBackdrop keydown.esc@window->modal#closeOnEscape" }) do
         div(class: "#{MODAL_PANEL}", data: { modal_target: "panel" }) do
-          turbo_frame_tag("modal-frame", data: { action: "turbo:frame-load->modal#open" })
+          turbo_frame_tag("modal-frame", src: @modal_src, data: { action: "turbo:frame-load->modal#open" })
         end
       end
     end
