@@ -42,6 +42,7 @@ defmodule YagyeCore.Settlement.Workers.BankDispatchWorker do
   alias YagyeCore.Repo
   alias YagyeCore.Settlement
   alias YagyeCore.Settlement.Schemas.SettlementBatch
+  alias YagyeCore.Settlement.Workers.SimulatedReconciliationWorker
 
   # Maps the uppercased network name (from momo_network_config) to the provider
   # code that holds disbursement credentials.  Shared across all modes — the mode
@@ -251,25 +252,54 @@ defmodule YagyeCore.Settlement.Workers.BankDispatchWorker do
   defp stamp_all(batches, ref) do
     now = DateTime.utc_now()
 
-    batches
-    |> Enum.reduce(Multi.new(), fn batch, multi ->
-      multi
-      |> Multi.update(
-        :"batch_#{batch.id}",
-        SettlementBatch.dispatch_changeset(batch, %{dispatch_ref: ref, dispatched_at: now})
-      )
-      |> Multi.run(:"ledger_#{batch.id}", fn _repo, _ ->
-        Ledger.post_batch_dispatched(batch)
+    result =
+      batches
+      |> Enum.reduce(Multi.new(), fn batch, multi ->
+        multi
+        |> Multi.update(
+          :"batch_#{batch.id}",
+          SettlementBatch.dispatch_changeset(batch, %{dispatch_ref: ref, dispatched_at: now})
+        )
+        |> Multi.run(:"ledger_#{batch.id}", fn _repo, _ ->
+          Ledger.post_batch_dispatched(batch)
+        end)
+        |> Multi.insert(:"outbox_#{batch.id}", fn changes ->
+          b = changes[:"batch_#{batch.id}"]
+          build_dispatched_outbox(b, ref, now)
+        end)
       end)
-      |> Multi.insert(:"outbox_#{batch.id}", fn changes ->
-        b = changes[:"batch_#{batch.id}"]
-        build_dispatched_outbox(b, ref, now)
-      end)
-    end)
-    |> Repo.transaction()
-    |> case do
-      {:ok, _} -> :ok
-      {:error, _step, reason, _} -> {:error, reason}
+      |> Repo.transaction()
+
+    case result do
+      {:ok, _} ->
+        maybe_schedule_simulated_reconciliation(batches)
+        :ok
+
+      {:error, _step, reason, _} ->
+        {:error, reason}
+    end
+  end
+
+  defp maybe_schedule_simulated_reconciliation(batches) do
+    batch_ids =
+      batches
+      |> Enum.filter(&(&1.mode == "simulation"))
+      |> Enum.map(& &1.id)
+
+    if batch_ids != [] do
+      %{batch_ids: batch_ids}
+      |> SimulatedReconciliationWorker.new(schedule_in: 30)
+      |> Oban.insert()
+      |> case do
+        {:ok, _} ->
+          :ok
+
+        {:error, reason} ->
+          Logger.warning("[BankDispatchWorker] could not schedule simulated reconciliation",
+            batch_ids: batch_ids,
+            reason: inspect(reason)
+          )
+      end
     end
   end
 

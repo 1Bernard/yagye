@@ -24,6 +24,7 @@ defmodule YagyeCore.Settlement do
     SettlementItem
   }
 
+  alias YagyeCore.Reserves
   alias YagyeCore.Settlement.GhanaBusinessDay
   alias YagyeCore.Settlement.Workers.BankDispatchWorker
   alias YagyeCore.Shared.Pagination
@@ -362,7 +363,16 @@ defmodule YagyeCore.Settlement do
     gross = batch.gross_amount
 
     controls = get_settlement_controls(batch.merchant_id)
-    reserve_bps = (controls && controls.reserve_rate_bps) || 0
+    # Use settlement-controls reserve_rate_bps only when no active merchant_reserve
+    # policy exists. Active policies create per-payment reserve_holds with their own
+    # ledger path; applying both would double-withhold the merchant.
+    reserve_bps =
+      if Reserves.reserve_policy_for(batch.merchant_id, batch.currency, batch.mode) do
+        0
+      else
+        (controls && controls.reserve_rate_bps) || 0
+      end
+
     reserved_amount = div(gross * reserve_bps, 10_000)
     expected_refunds = batch_refund_total(batch)
 
@@ -465,7 +475,7 @@ defmodule YagyeCore.Settlement do
     |> Multi.run(:stamp, fn _repo, %{payments: payments, batch: batch} ->
       stamp_payments(Enum.map(payments, & &1.id), batch.id)
     end)
-    |> Multi.insert(:outbox, fn %{batch: batch} ->
+    |> Multi.insert(:outbox, fn %{batch: batch, payments: payments} ->
       Outbox.build_changeset(batch, "settlement.batch.created", %{
         settlement_code: batch.id,
         batch_id: batch.id,
@@ -477,7 +487,8 @@ defmodule YagyeCore.Settlement do
         period_start: batch.period_start && DateTime.to_iso8601(batch.period_start),
         period_end: batch.period_end && DateTime.to_iso8601(batch.period_end),
         payment_count: batch.payment_count,
-        gross_amount: batch.gross_amount
+        gross_amount: batch.gross_amount,
+        payment_core_ids: Enum.map(payments, & &1.public_id)
       })
     end)
     |> Repo.transaction()
