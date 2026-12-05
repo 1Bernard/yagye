@@ -157,8 +157,7 @@ export default class extends Controller {
 
   applyDates() {
     this._closePanel()
-    const form = this.element.closest("form")
-    if (form) form.requestSubmit()
+    this._submitForm()
   }
 
   clearDates() {
@@ -170,8 +169,7 @@ export default class extends Controller {
     this._render()
     this._renderTriggerLabel()
     this._closePanel()
-    const form = this.element.closest("form")
-    if (form) form.requestSubmit()
+    this._submitForm()
   }
 
   // ── Private: render ─────────────────────────────────────────────────────
@@ -314,6 +312,32 @@ export default class extends Controller {
   _writeInputs() {
     if (this.hasFromTarget) this.fromTarget.value = this.startDate ? this._fmt(this.startDate) : ""
     if (this.hasToTarget)   this.toTarget.value   = this.endDate   ? this._fmt(this.endDate)   : ""
+  }
+
+  // ── Private: form submission ────────────────────────────────────────────
+
+  _submitForm() {
+    const form = this.element.closest("form")
+    if (!form) return
+
+    // POST / PATCH forms: use requestSubmit() so Rails CSRF + validation run.
+    if ((form.method || "get").toLowerCase() !== "get") {
+      form.requestSubmit()
+      return
+    }
+
+    // GET forms: build the URL from the form elements explicitly and navigate.
+    // requestSubmit() on a GET form can be intercepted by a nearby Turbo Frame
+    // and silently no-op instead of doing a top-level navigation.
+    const params = new URLSearchParams()
+    for (const el of form.elements) {
+      if (el.name && !el.disabled && el.type !== "submit" && el.type !== "reset" && el.type !== "button") {
+        params.append(el.name, el.value)
+      }
+    }
+    const base = form.action.split("?")[0]
+    const url  = `${base}?${params.toString()}`
+    window.Turbo ? window.Turbo.visit(url) : window.location.assign(url)
   }
 
   // ── Private: date helpers ───────────────────────────────────────────────
