@@ -152,10 +152,12 @@ module Payments
                   render UI::Icon.new(p.method_icon, class: "w-full h-full")
                 end
               end
-              span(class: TYPE_BODY_MD) { plain p.method_label }
+              span(class: TYPE_BODY_MD) { plain p.method_type_label }
             end
-            if (psp = p.external_psp_label)
-              span(class: "block text-[10.5px] text-gray-400 mt-px") { plain psp }
+            provider_detail = p.method_label if p.method_label != p.method_type_label
+            detail = provider_detail || p.external_psp_label
+            if detail
+              span(class: "block text-[10.5px] text-gray-400 mt-px") { plain detail }
             end
             if show_merchant && p.mode.present?
               span(class: "inline-flex items-center px-[5px] py-px rounded text-[10px] font-semibold capitalize #{mode_cls} mt-[3px]") do

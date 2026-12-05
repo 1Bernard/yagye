@@ -72,6 +72,15 @@ class Payment < ApplicationRecord
     PROVIDERS.fetch(provider.to_s, provider.to_s.humanize)
   end
 
+  def method_type_label
+    case payment_method
+    when "mobile_money"  then "Mobile Money"
+    when "card"          then "Card"
+    when "bank_transfer" then "Bank Transfer"
+    else payment_method&.humanize || "—"
+    end
+  end
+
   def method_label
     case payment_method
     when "mobile_money"
