@@ -44,9 +44,10 @@ defmodule Simulator.Settlements do
 
   defp create_report(account, date) do
     charges = fetch_settled_charges(account.id, date)
+    reversed = fetch_reversed_charges(account.id, date)
     scenario = account.default_scenario
 
-    lines_params = build_lines(charges, account, scenario, date)
+    lines_params = build_lines(charges, reversed, account, scenario, date)
 
     gross_total = lines_params |> Enum.map(& &1.gross_minor) |> Enum.sum()
     fee_total = lines_params |> Enum.map(& &1.fee_minor) |> Enum.sum()
@@ -96,35 +97,81 @@ defmodule Simulator.Settlements do
         select: %{
           charge_ref: c.charge_ref,
           amount_minor: c.amount_minor,
+          msisdn: c.msisdn,
           created_at: c.created_at
         }
     )
   end
 
-  defp build_lines(charges, account, scenario, date) do
+  defp fetch_reversed_charges(account_id, date) do
+    start_dt = DateTime.new!(date, ~T[00:00:00], "Etc/UTC")
+    end_dt = DateTime.new!(Date.add(date, 1), ~T[00:00:00], "Etc/UTC")
+
+    Repo.all(
+      from c in Charge,
+        where: c.account_id == ^account_id,
+        where: c.state == "REVERSED",
+        where: c.created_at >= ^start_dt,
+        where: c.created_at < ^end_dt,
+        order_by: [asc: c.created_at],
+        select: %{
+          charge_ref: c.charge_ref,
+          amount_minor: c.amount_minor,
+          msisdn: c.msisdn,
+          created_at: c.created_at
+        }
+    )
+  end
+
+  defp build_lines(charges, reversed_charges, account, scenario, date) do
     fee_bps = account.fee_percentage_bps + drift_bps(scenario)
     fee_fixed = account.fee_fixed_minor
     rate = missing_rate(scenario)
 
-    charges
-    |> maybe_drop_lines(rate)
-    |> Enum.with_index(1)
-    |> Enum.map(fn {charge, line_number} ->
-      gross = charge.amount_minor
-      fee = div(gross * fee_bps, 10_000) + fee_fixed
-      net = gross - fee
+    charge_lines =
+      charges
+      |> maybe_drop_lines(rate)
+      |> Enum.with_index(1)
+      |> Enum.map(fn {charge, line_number} ->
+        gross = charge.amount_minor
+        fee = div(gross * fee_bps, 10_000) + fee_fixed
+        net = gross - fee
 
-      %{
-        line_number: line_number,
-        charge_ref: charge.charge_ref,
-        line_type: "CHARGE",
-        gross_minor: gross,
-        fee_minor: fee,
-        net_minor: net,
-        value_date: date,
-        malformed: false
-      }
-    end)
+        %{
+          line_number: line_number,
+          charge_ref: charge.charge_ref,
+          line_type: "CHARGE",
+          gross_minor: gross,
+          fee_minor: fee,
+          net_minor: net,
+          msisdn: charge.msisdn,
+          value_date: date,
+          malformed: false
+        }
+      end)
+
+    offset = length(charge_lines)
+
+    reversal_lines =
+      reversed_charges
+      |> Enum.with_index(offset + 1)
+      |> Enum.map(fn {charge, line_number} ->
+        gross = charge.amount_minor
+
+        %{
+          line_number: line_number,
+          charge_ref: charge.charge_ref,
+          line_type: "REVERSAL",
+          gross_minor: gross,
+          fee_minor: 0,
+          net_minor: -gross,
+          msisdn: charge.msisdn,
+          value_date: date,
+          malformed: false
+        }
+      end)
+
+    charge_lines ++ reversal_lines
   end
 
   defp maybe_drop_lines(charges, rate) when rate == 0.0, do: charges

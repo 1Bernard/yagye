@@ -160,7 +160,7 @@ defmodule Simulator.Charges do
 
     charge_attrs =
       base_charge_attrs(account, attrs, scenario, seed)
-      |> Map.put(:state, "PENDING_AUTH")
+      |> Map.merge(%{state: "PENDING_AUTH", msisdn: attrs[:msisdn]})
 
     Repo.transaction(fn ->
       with {:ok, charge} <- insert_charge(charge_attrs),
@@ -214,7 +214,7 @@ defmodule Simulator.Charges do
   defp base_charge_attrs(account, attrs, scenario, seed) do
     %{
       account_id: account.id,
-      charge_ref: "gw_" <> Uniq.UUID.uuid7(),
+      charge_ref: Uniq.UUID.uuid4(),
       idempotency_key: attrs[:idempotency_key],
       amount_minor: attrs.amount_minor,
       currency: attrs.currency,

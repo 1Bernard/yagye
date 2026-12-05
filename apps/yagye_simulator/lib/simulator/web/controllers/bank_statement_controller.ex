@@ -82,28 +82,41 @@ defmodule Simulator.Web.Controllers.BankStatementController do
   end
 
   defp render_csv(conn, stmt, date_string) do
+    {:ok, date} = Date.from_iso8601(date_string)
     opening_ghs = format_ghs(stmt.opening_balance_minor)
     closing_ghs = format_ghs(stmt.closing_balance_minor)
+    date_dmy = format_date_dmy(date)
+    date_compact = "#{String.slice("#{date.year}", 2, 2)}#{String.pad_leading("#{date.month}", 2, "0")}#{String.pad_leading("#{date.day}", 2, "0")}"
 
-    comment_header = """
-    # statement_date: #{date_string}
-    # currency: #{stmt.currency}
-    # opening_balance: #{opening_ghs}
-    # closing_balance: #{closing_ghs}
+    preamble = """
+    # Yagye Payments Ltd
+    # Bank: Ghana Commercial Bank (GCB)
+    # Account No: 1023948201
+    # Statement Date: #{date_dmy}
+    # Currency: #{stmt.currency}
+    # Opening Balance: #{opening_ghs}
+    # Closing Balance: #{closing_ghs}
     """
 
     rows =
-      Enum.map_join(stmt.lines, "\n", fn line ->
-        "#{Date.to_iso8601(line.value_date)},#{line.narrative},#{format_ghs(line.amount_minor)}"
+      stmt.lines
+      |> Enum.with_index(1)
+      |> Enum.map_join("\n", fn {line, idx} ->
+        bank_ref = "GCB#{date_compact}#{String.pad_leading("#{idx}", 3, "0")}"
+        "#{format_date_dmy(line.value_date)},#{line.narrative},#{format_ghs(line.amount_minor)},#{bank_ref}"
       end)
 
-    body = String.trim_trailing(comment_header) <> "\n" <> rows
-    filename = "bank_statement_#{date_string}.csv"
+    body = String.trim_trailing(preamble) <> "\n" <> rows
+    filename = "gcb_bank_statement_#{date_string}.csv"
 
     conn
     |> put_resp_content_type("text/csv")
     |> put_resp_header("content-disposition", "attachment; filename=\"#{filename}\"")
     |> send_resp(200, body)
+  end
+
+  defp format_date_dmy(%Date{day: d, month: m, year: y}) do
+    "#{String.pad_leading("#{d}", 2, "0")}/#{String.pad_leading("#{m}", 2, "0")}/#{y}"
   end
 
   defp format_ghs(minor) do

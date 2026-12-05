@@ -32,6 +32,7 @@ defmodule Simulator.Charges.Schemas.Charge do
     field :virtual_account_name, :string
     field :virtual_account_expires_at, :utc_datetime_usec
     field :payment_reference, :string
+    field :msisdn, :string
 
     belongs_to :account, Account
     belongs_to :scenario, Scenario
@@ -63,7 +64,8 @@ defmodule Simulator.Charges.Schemas.Charge do
       :virtual_account_bank,
       :virtual_account_name,
       :virtual_account_expires_at,
-      :payment_reference
+      :payment_reference,
+      :msisdn
     ])
     |> validate_required([:account_id, :charge_ref, :amount_minor, :currency, :instrument_type])
     |> validate_inclusion(:state, @valid_states)

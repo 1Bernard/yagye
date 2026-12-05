@@ -5,8 +5,9 @@ defmodule Simulator.Web.Controllers.SettlementReportController do
 
   alias Simulator.Settlements
 
-  # Ghana MoMo-style settlement file columns (minor units, pesewas)
-  @csv_headers ~w[SETTLEMENT_DATE LINE_NO CHARGE_REF LINE_TYPE GROSS_PESEWAS FEE_PESEWAS NET_PESEWAS VALUE_DATE]
+  # Ghana MoMo-style settlement file columns (minor units, pesewas).
+  # CHARGE_REF = network transaction reference; MSISDN = subscriber number (wallet only).
+  @csv_headers ~w[SETTLEMENT_DATE LINE_NO CHARGE_REF MSISDN LINE_TYPE GROSS_PESEWAS FEE_PESEWAS NET_PESEWAS VALUE_DATE]
 
   @doc """
   GET /settlement-reports?date=YYYY-MM-DD[&format=csv]
@@ -52,6 +53,7 @@ defmodule Simulator.Web.Controllers.SettlementReportController do
         %{
           line_number: line.line_number,
           charge_ref: line.charge_ref,
+          msisdn: line.msisdn,
           line_type: line.line_type,
           gross_minor: line.gross_minor,
           fee_minor: line.fee_minor,
@@ -73,7 +75,7 @@ defmodule Simulator.Web.Controllers.SettlementReportController do
   end
 
   defp render_csv(conn, file, date_string) do
-    settlement_date = Date.to_iso8601(file.settlement_date)
+    settlement_date = format_date_dmy(file.settlement_date)
 
     rows =
       Enum.map_join(file.lines, "\n", fn line ->
@@ -81,22 +83,27 @@ defmodule Simulator.Web.Controllers.SettlementReportController do
           settlement_date,
           line.line_number,
           line.charge_ref || "",
+          line.msisdn || "",
           line.line_type,
           line.gross_minor,
           line.fee_minor,
           line.net_minor,
-          Date.to_iso8601(line.value_date)
+          format_date_dmy(line.value_date)
         ]
         |> Enum.map_join(",", &to_string/1)
       end)
 
     header = Enum.join(@csv_headers, ",")
     body = if rows == "", do: header, else: "#{header}\n#{rows}"
-    filename = "settlement_#{date_string}.csv"
+    filename = "mtn_settlement_#{date_string}.csv"
 
     conn
     |> put_resp_content_type("text/csv")
     |> put_resp_header("content-disposition", "attachment; filename=\"#{filename}\"")
     |> send_resp(200, body)
+  end
+
+  defp format_date_dmy(%Date{day: d, month: m, year: y}) do
+    "#{String.pad_leading("#{d}", 2, "0")}/#{String.pad_leading("#{m}", 2, "0")}/#{y}"
   end
 end

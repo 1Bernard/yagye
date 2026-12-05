@@ -16,6 +16,17 @@ defmodule Simulator.Release do
     end
   end
 
+  def seed do
+    load_app()
+    seed_file = Application.app_dir(@app, "priv/repo/seeds.exs")
+
+    for repo <- repos() do
+      Ecto.Migrator.with_repo(repo, fn _repo ->
+        Code.eval_file(seed_file)
+      end)
+    end
+  end
+
   defp repos, do: Application.fetch_env!(@app, :ecto_repos)
   defp load_app, do: Application.load(@app)
 end

@@ -14,6 +14,7 @@ defmodule Simulator.Settlements.Schemas.SettlementLine do
     field :fee_minor, :integer
     field :net_minor, :integer
     field :value_date, :date
+    field :msisdn, :string
     field :malformed, :boolean, default: false
 
     belongs_to :file, SettlementFile
@@ -30,6 +31,7 @@ defmodule Simulator.Settlements.Schemas.SettlementLine do
       :fee_minor,
       :net_minor,
       :value_date,
+      :msisdn,
       :malformed
     ])
     |> validate_required([:file_id, :line_number, :line_type])
