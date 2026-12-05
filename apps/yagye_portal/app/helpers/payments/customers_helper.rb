@@ -27,7 +27,9 @@ module Payments
 
     # Returns :ok, :near_limit, :at_limit, or :unknown
     # BoG velocity limits apply to GHS mobile money only.
-    def velocity_status(stat, kyc_tier)
+    # Card and bank_transfer have different limit structures and are not shown here.
+    def velocity_status(stat, kyc_tier, payment_method: "mobile_money")
+      return :unknown unless payment_method == "mobile_money"
       return :unknown unless stat
       limits = VELOCITY_LIMITS[kyc_tier.to_s]
       return :unknown unless limits

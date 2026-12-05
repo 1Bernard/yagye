@@ -128,9 +128,16 @@ module Payments
           end
 
           t.column("Velocity") do |c|
-            msisdn = c["merchant_customer_ref"]
-            s      = stats[msisdn]
-            status = vel_fn.call(s, c["kyc_tier"])
+            ref = c["merchant_customer_ref"]
+            s   = stats[ref]
+            pm  = if ref.to_s.include?("@")
+              "card"
+            elsif networks[ref].present? || ref.to_s.match?(/\A\+?\d[\d\s\-]{6,}\z/)
+              "mobile_money"
+            else
+              "unknown"
+            end
+            status = vel_fn.call(s, c["kyc_tier"], payment_method: pm)
             if %i[near_limit at_limit].include?(status)
               cfg = VELOCITY_CFG[status]
               span(class: "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium #{cfg[:css]}") do
