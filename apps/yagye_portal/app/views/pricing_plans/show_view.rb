@@ -69,11 +69,41 @@ module PricingPlans
         ) do
           div(class: "flex items-center gap-2") do
             render UI::StatusBadge.new(status: status)
-            if status == "draft" && can?(:update?, :pricing_plans)
-              form(action: activate_pricing_plan_path(@plan["id"]), method: "post",
-                   data: { turbo_confirm: "Activate this plan? A different ops member must approve to enforce maker-checker." }) do
-                input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
-                render UI::Button.new(variant: :primary, type: "submit") { plain "Activate plan" }
+            if @plan["is_default"]
+              span(class: "#{BADGE} #{STATUS_INFO}") { plain "Platform default" }
+            end
+            if status == "draft" && (@plan["rules"] || []).any? && can?(:update?, :pricing_plans)
+              a(href: activate_modal_pricing_plan_path(@plan["id"]),
+                data: { turbo_frame: "modal-frame" },
+                class: BTN_PRIMARY) { plain "Activate plan" }
+            end
+            if status == "active" && !@plan["is_default"] && can?(:update?, :pricing_plans)
+              pending   = @plan["pending_default_request"]
+              scheduled = @plan["scheduled_default_change"]
+
+              if scheduled
+                # Approved, waiting for the effective date
+                sched_date = begin
+                  Date.parse(scheduled["scheduled_at"].to_s).strftime("%-d %b %Y")
+                rescue
+                  "scheduled"
+                end
+                span(class: "#{BADGE} #{STATUS_INFO}") { plain "Taking effect #{sched_date}" }
+              elsif pending.nil?
+                a(href: request_default_modal_pricing_plan_path(@plan["id"]),
+                  data: { turbo_frame: "modal-frame" },
+                  class: BTN_SECONDARY) { plain "Request platform default" }
+              elsif pending["requested_by"] == current_user.user_code
+                span(class: "#{BADGE} #{STATUS_WARNING}") { plain "Awaiting peer approval" }
+              else
+                div(class: "flex gap-2") do
+                  a(href: approve_modal_default_request_path(pending["id"]),
+                    data: { turbo_frame: "modal-frame" },
+                    class: BTN_PRIMARY) { plain "Approve default" }
+                  a(href: reject_modal_default_request_path(pending["id"]),
+                    data: { turbo_frame: "modal-frame" },
+                    class: BTN_DANGER) { plain "Reject" }
+                end
               end
             end
           end
@@ -100,6 +130,46 @@ module PricingPlans
                 render UI::DetailList.new do |list|
                   list.row("Version",      "v#{@plan["version"]}")
                   list.row("Status") { render UI::StatusBadge.new(status: status) }
+                  list.row("Platform default") do
+                    if @plan["is_default"]
+                      count = @plan["affected_count"]
+                      count_note = count ? " · #{count} merchant#{"s" if count != 1} on this rate" : ""
+                      span(class: "#{BADGE} #{STATUS_INFO}") { plain "Yes — applies to unassigned merchants#{count_note}" }
+                    elsif (sched = @plan["scheduled_default_change"])
+                      sched_date = begin
+                        Date.parse(sched["scheduled_at"].to_s).strftime("%-d %b %Y")
+                      rescue
+                        "—"
+                      end
+                      span(class: "#{BADGE} #{STATUS_WARNING}") { plain "Scheduled from #{sched_date}" }
+                    else
+                      plain "No"
+                    end
+                  end
+                  if @plan["is_default"] && @plan["set_default_by"]
+                    sdb = @plan["set_default_by"]
+                    sda = begin
+                      fmt_date(Date.parse(@plan["set_default_at"].to_s)) if @plan["set_default_at"]
+                    rescue ArgumentError, TypeError
+                      nil
+                    end
+                    label = sdb.start_with?("seed:") ? "Infrastructure bootstrap" : sdb
+                    list.row("Applied by") { plain [label, sda].compact.join(" on ") }
+                  end
+                  if (sched = @plan["scheduled_default_change"])
+                    sched_date = begin
+                      Date.parse(sched["scheduled_at"].to_s).strftime("%-d %B %Y")
+                    rescue
+                      "—"
+                    end
+                    list.row("Scheduled change") do
+                      p(class: TYPE_CAPTION) do
+                        plain "Approved by #{sched["approved_by"]}. This plan becomes the platform default on "
+                        strong { plain sched_date }
+                        plain "."
+                      end
+                    end
+                  end
                   list.row("Currency",     cur)
                   list.row("Fee mode",     mode)
                   list.row("Monthly fee",  monthly.positive? ? format_money(monthly, currency: cur) : "None")

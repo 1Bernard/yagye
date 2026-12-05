@@ -5,8 +5,9 @@ module Account
     class IndexView < ApplicationComponent
       include UI::Theme
 
-      def initialize(plan:)
-        @plan = plan
+      def initialize(plan:, upcoming_change: nil)
+        @plan           = plan
+        @upcoming_change = upcoming_change
       end
 
       def view_template
@@ -25,12 +26,57 @@ module Account
           if @plan.nil?
             no_plan_state
           else
+            upcoming_change_banner if @upcoming_change
+            platform_default_notice if @plan["plan_type"] == "platform_default"
             plan_content
           end
         end
       end
 
       private
+
+      # ── Upcoming rate change warning ──────────────────────────────────────────
+
+      def upcoming_change_banner
+        return unless @upcoming_change
+
+        effective_date = begin
+          Date.parse(@upcoming_change["scheduled_at"].to_s).strftime("%-d %B %Y")
+        rescue
+          "a future date"
+        end
+        plan_name = @upcoming_change["plan_name"] || "a new rate plan"
+
+        div(class: "mb-5 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4") do
+          div(class: "flex items-start gap-3") do
+            span(class: "text-amber-500 mt-0.5 shrink-0") { render UI::Icon.new(:alert_triangle, class: "w-5 h-5") }
+            div do
+              p(class: "#{TYPE_BODY_MD} font-semibold text-amber-900") do
+                plain "Your rate is changing on #{effective_date}"
+              end
+              p(class: "#{TYPE_CAPTION} text-amber-700 mt-1") do
+                plain "\"#{plan_name}\" will become the platform default rate on that date. "
+                plain "Your rate shown below is what applies until then. "
+                plain "Contact support if you have questions."
+              end
+            end
+          end
+        end
+      end
+
+      # ── Platform default notice ───────────────────────────────────────────────
+
+      def platform_default_notice
+        div(class: "mb-5 rounded-xl border border-blue-200 bg-blue-50 px-5 py-3.5") do
+          div(class: "flex items-start gap-3") do
+            span(class: "text-blue-500 mt-0.5 shrink-0") { render UI::Icon.new(:info_circle, class: "w-4 h-4") }
+            p(class: "#{TYPE_CAPTION} text-blue-700") do
+              plain "You are on the platform standard rate. All merchants without a custom negotiated plan use this rate. "
+              plain "Contact your account manager to discuss custom pricing."
+            end
+          end
+        end
+      end
 
       # ── No plan assigned ──────────────────────────────────────────────────────
 

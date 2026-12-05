@@ -8,14 +8,17 @@ Rails.application.routes.draw do
   # Public merchant self-service signup — no auth required
   get  "signup",  to: "merchants/registrations#new",    as: :new_merchant_registration
   post "signup",  to: "merchants/registrations#create", as: :merchant_registration
-  get  "welcome", to: "merchants/welcome#show",         as: :welcome
+  get  "welcome",         to: "merchants/welcome#show",    as: :welcome
+  post "welcome/confirm", to: "merchants/welcome#confirm", as: :welcome_confirm
 
   # Public sales lead capture — called from yagye_web contact/sales form (no auth)
   post "leads", to: "public/leads#create", as: :public_leads
 
   authenticated :user do
     root "dashboard#index", as: :authenticated_root
-    get "dashboard/provider-split", to: "dashboard#provider_split_breakdown", as: :dashboard_provider_split
+    get "dashboard/provider-split",   to: "dashboard#provider_split_breakdown", as: :dashboard_provider_split
+    get "dashboard/business-digest",  to: "dashboard#business_digest_drawer",   as: :dashboard_business_digest
+    get "dashboard/kyb-modal",        to: "dashboard#kyb_modal",                as: :dashboard_kyb_modal
   end
 
   # Team invitation acceptance — public, no auth required
@@ -79,7 +82,14 @@ Rails.application.routes.draw do
     post "pricing-plans",          to: "pricing_plans#create"
     get  "pricing-plans/:id",      to: "pricing_plans#show",        as: :pricing_plan
     post "pricing-plans/:id/rules",    to: "pricing_plans#create_rule", as: :pricing_plan_rules
-    post "pricing-plans/:id/activate", to: "pricing_plans#activate",    as: :activate_pricing_plan
+    get  "pricing-plans/:id/activate-modal",  to: "pricing_plans#activate_modal",   as: :activate_modal_pricing_plan
+    post "pricing-plans/:id/activate",        to: "pricing_plans#activate",          as: :activate_pricing_plan
+    get  "pricing-plans/:plan_id/request-default-modal", to: "pricing_plans#request_default_modal", as: :request_default_modal_pricing_plan
+    post "pricing-plans/:plan_id/request-default",       to: "pricing_plans#request_default",        as: :request_default_pricing_plan
+    get  "pricing-plans/default-requests/:id/approve-modal", to: "default_requests#approve_modal", as: :approve_modal_default_request
+    post "pricing-plans/default-requests/:id/approve",        to: "default_requests#approve",        as: :approve_default_request
+    get  "pricing-plans/default-requests/:id/reject-modal",   to: "default_requests#reject_modal",  as: :reject_modal_default_request
+    post "pricing-plans/default-requests/:id/reject",         to: "default_requests#reject",         as: :reject_default_request
   end
 
   # ── Merchants domain (ops — policy-gated) ────────────────────────────────
@@ -297,12 +307,20 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
 
   # ── Onboarding / KYB self-serve (merchant users only) ───────────────────
   scope module: "onboarding" do
+    get    "onboarding/ai-assist",                       to: "ai_chat#index",          as: :onboarding_ai_chat
+    post   "onboarding/ai-assist",                       to: "ai_chat#create"
+    get    "onboarding/ai-assist/threads",               to: "ai_chat#threads",        as: :onboarding_ai_chat_threads
+    get    "onboarding/ai-assist/threads/:thread_id",    to: "ai_chat#messages",       as: :onboarding_ai_chat_thread_messages
+    delete "onboarding/ai-assist/threads/:thread_id",    to: "ai_chat#destroy_thread", as: :onboarding_ai_chat_delete_thread
+
     get   "verify",                    to: "verify#index",             as: :verify
     get   "verify/:step",              to: "verify#show",              as: :verify_step
     patch "verify/profile",            to: "verify#update_profile",    as: :update_kyb_profile
     patch "verify/contact",            to: "verify#update_contact",    as: :update_kyb_contact
     patch "verify/settlement",         to: "verify#update_settlement", as: :update_kyb_settlement
-    post  "verify/documents",                         to: "verify#upload_document",   as: :upload_kyb_document
+    post  "verify/documents/upload-intent",            to: "verify#document_upload_intent",   as: :kyb_document_upload_intent
+    post  "verify/documents/confirm",                 to: "verify#confirm_document_upload",  as: :confirm_kyb_document_upload
+    post  "verify/documents",                         to: "verify#upload_document",          as: :upload_kyb_document
     delete "verify/documents/:document_id",           to: "verify#destroy_document",  as: :delete_kyb_document
     get   "verify/documents/:document_id/preview",    to: "verify#document_preview",  as: :kyb_document_preview
     post  "verify/agreement",          to: "verify#submit_agreement",  as: :submit_kyb_agreement
@@ -357,7 +375,8 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
     get    "settings/totp/new",              to: "totp#new",           as: :settings_totp_new
     post   "settings/totp",                  to: "totp#create",        as: :settings_totp
     delete "settings/totp",                  to: "totp#destroy",       as: :settings_totp_delete
-    get    "settings/totp/recovery-codes",   to: "totp#recovery_codes", as: :settings_totp_recovery_codes
+    get    "settings/totp/recovery-codes",             to: "totp#recovery_codes",             as: :settings_totp_recovery_codes
+    post   "settings/totp/recovery-codes/acknowledge", to: "totp#acknowledge_recovery_codes",  as: :settings_totp_acknowledge
 
     post   "settings/passkeys/register-challenge", to: "passkeys#register_challenge", as: :settings_passkey_register_challenge
     post   "settings/passkeys",                    to: "passkeys#create",             as: :settings_passkeys

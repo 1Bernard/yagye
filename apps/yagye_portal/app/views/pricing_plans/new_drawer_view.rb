@@ -72,7 +72,7 @@ module PricingPlans
             end
 
             field_group("Effective from", :effective_from, type: "date",
-                        value: @params[:effective_from]) do
+                        value: @params[:effective_from] || Date.today.strftime("%Y-%m-%d")) do
               error_for(:effective_from)
             end
           end
@@ -95,7 +95,7 @@ module PricingPlans
         label(class: "block #{TEXT_LABEL} mb-1.5") { plain label_text }
         input(
           type:        type,
-          name:        field,
+          name:        field.to_s,
           value:       value || @params[field],
           placeholder: placeholder,
           class:       INPUT_FIELD

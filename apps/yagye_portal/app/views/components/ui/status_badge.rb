@@ -5,6 +5,10 @@ module UI
     include UI::Theme
 
     LABEL_MAP = {
+      # Settlement / payout states
+      "settled"                 => "Queued",          # batch ready; wire not yet sent
+      "awaiting_approval"       => "Pending Dispatch",
+      "dispatch_rejected"       => "Rejected",
       # Payment states
       "paid"                    => "Paid",
       "partially_paid"          => "Partially Paid",

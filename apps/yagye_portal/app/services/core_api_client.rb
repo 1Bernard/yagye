@@ -779,6 +779,39 @@ class CoreApiClient
     post("/internal/pricing-plans/#{plan_id}/activate", {})
   end
 
+  # POST /internal/pricing-plans/:id/request-default  (maker-checker step 1)
+  def request_default_plan(plan_id, requested_by)
+    post("/internal/pricing-plans/#{plan_id}/request-default", { requested_by: requested_by })
+  end
+
+  # GET /internal/pricing-plans/default-requests
+  def list_default_requests
+    get("/internal/pricing-plans/default-requests")
+  end
+
+  # GET /internal/pricing-plans/default-requests/:id
+  def get_default_request(request_id)
+    get("/internal/pricing-plans/default-requests/#{request_id}")
+  end
+
+  # POST /internal/pricing-plans/default-requests/:id/approve  (maker-checker step 2)
+  # scheduled_at: ISO8601 datetime string — nil means apply immediately
+  def approve_default_request(request_id, approved_by, scheduled_at: nil)
+    body = { approved_by: approved_by }
+    body = body.merge(scheduled_at: scheduled_at) if scheduled_at
+    post("/internal/pricing-plans/default-requests/#{request_id}/approve", body)
+  end
+
+  # POST /internal/pricing-plans/default-requests/:id/reject
+  def reject_default_request(request_id, rejected_by, reason: nil)
+    post("/internal/pricing-plans/default-requests/#{request_id}/reject",
+         { rejected_by: rejected_by, reason: reason }.compact)
+  end
+
+  # GET /internal/pricing-plans/scheduled-default
+  def get_scheduled_default_change
+    get("/internal/pricing-plans/scheduled-default")
+  end
 
   # GET /internal/merchants/:code/pricing-plan
   def get_merchant_pricing_plan(merchant_code)

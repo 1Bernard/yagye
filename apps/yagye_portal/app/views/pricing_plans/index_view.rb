@@ -11,11 +11,13 @@ module PricingPlans
       { key: "archived", label: "Archived" }
     ].freeze
 
-    def initialize(plans: [], tab: "all", query: nil, stats: {})
-      @plans = plans
-      @tab   = tab
-      @query = query
-      @stats = stats
+    def initialize(plans: [], tab: "all", query: nil, stats: {}, pending_requests: [], activation_pending: [])
+      @plans              = plans
+      @tab                = tab
+      @query              = query
+      @stats              = stats
+      @pending_requests   = pending_requests
+      @activation_pending = activation_pending
     end
 
     def view_template
@@ -35,6 +37,8 @@ module PricingPlans
           end
         end
 
+        activation_pending_banner if @activation_pending.any?
+        pending_requests_banner if @pending_requests.any?
         stat_band
         tab_bar
         plans_table
@@ -42,6 +46,98 @@ module PricingPlans
     end
 
     private
+
+    def activation_pending_banner
+      div(class: "mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3") do
+        div(class: "flex items-start gap-3") do
+          span(class: "mt-0.5 text-indigo-500 shrink-0") { render UI::Icon.new(:check_circle, class: "w-4 h-4") }
+          div(class: "flex-1 min-w-0") do
+            p(class: "#{TYPE_BODY_MD} font-medium text-indigo-800") do
+              plain "#{@activation_pending.size} draft #{"plan".pluralize(@activation_pending.size)} awaiting your activation approval"
+            end
+            div(class: "mt-2 flex flex-col gap-1.5") do
+              @activation_pending.each do |plan|
+                div(class: "flex items-center justify-between gap-4") do
+                  p(class: "#{TYPE_CAPTION} text-indigo-700") do
+                    plain "\"#{plan["name"]}\" v#{plan["version"]} — created by #{plan["created_by"]}"
+                  end
+                  a(href: pricing_plan_path(plan["id"]),
+                    class: "text-xs font-medium text-indigo-600 hover:underline shrink-0") { plain "Review & activate" }
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+
+    def pending_requests_banner
+      pending   = @pending_requests.select { |r| r["status"] == "pending" }
+      scheduled = @pending_requests.select { |r| r["status"] == "approved" }
+
+      div(class: "mb-4 flex flex-col gap-3") do
+        if pending.any?
+          div(class: "rounded-xl border border-amber-200 bg-amber-50 px-4 py-3") do
+            div(class: "flex items-start gap-3") do
+              span(class: "mt-0.5 text-amber-500 shrink-0") { render UI::Icon.new(:clock, class: "w-4 h-4") }
+              div(class: "flex-1 min-w-0") do
+                p(class: "#{TYPE_BODY_MD} font-medium text-amber-800") do
+                  plain "#{pending.size} platform-default #{"change".pluralize(pending.size)} awaiting peer approval"
+                end
+                div(class: "mt-2 flex flex-col gap-1.5") do
+                  pending.each do |req|
+                    div(class: "flex items-center justify-between gap-4") do
+                      p(class: "#{TYPE_CAPTION} text-amber-700") do
+                        plain "\"#{req["plan_name"]}\" — requested by #{req["requested_by"]}"
+                      end
+                      div(class: "flex gap-2 shrink-0") do
+                        a(href: approve_modal_default_request_path(req["id"]),
+                          data: { turbo_frame: "modal-frame" },
+                          class: "text-xs font-medium text-indigo-600 hover:underline") { plain "Approve" }
+                        a(href: reject_modal_default_request_path(req["id"]),
+                          data: { turbo_frame: "modal-frame" },
+                          class: "text-xs font-medium text-red-600 hover:underline") { plain "Reject" }
+                        a(href: pricing_plan_path(req["plan_id"]),
+                          class: "text-xs font-medium text-gray-500 hover:underline") { plain "View plan" }
+                      end
+                    end
+                  end
+                end
+              end
+            end
+          end
+        end
+
+        if scheduled.any?
+          div(class: "rounded-xl border border-blue-200 bg-blue-50 px-4 py-3") do
+            div(class: "flex items-start gap-3") do
+              span(class: "mt-0.5 text-blue-500 shrink-0") { render UI::Icon.new(:calendar, class: "w-4 h-4") }
+              div(class: "flex-1 min-w-0") do
+                p(class: "#{TYPE_BODY_MD} font-medium text-blue-800") do
+                  plain "#{scheduled.size} approved platform-default #{"change".pluralize(scheduled.size)} pending activation"
+                end
+                div(class: "mt-2 flex flex-col gap-1.5") do
+                  scheduled.each do |req|
+                    sched_date = begin
+                      Date.parse(req["scheduled_at"].to_s).strftime("%-d %b %Y")
+                    rescue
+                      "—"
+                    end
+                    div(class: "flex items-center justify-between gap-4") do
+                      p(class: "#{TYPE_CAPTION} text-blue-700") do
+                        plain "\"#{req["plan_name"]}\" — takes effect #{sched_date} · approved by #{req["approved_by"]}"
+                      end
+                      a(href: pricing_plan_path(req["plan_id"]),
+                        class: "text-xs font-medium text-blue-600 hover:underline shrink-0") { plain "View plan" }
+                    end
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
 
     def stat_band
       render UI::Grid.new(columns: 4) do
@@ -72,7 +168,10 @@ module PricingPlans
 
         t.column("Plan") do |p|
           div do
-            span(class: TYPE_BODY_MD) { plain p["name"] || "—" }
+            div(class: "flex items-center gap-2") do
+              span(class: TYPE_BODY_MD) { plain p["name"] || "—" }
+              span(class: "#{BADGE_XS} #{STATUS_INFO}") { plain "Default" } if p["is_default"]
+            end
             span(class: "block #{TYPE_MONO} text-gray-400 mt-px") { plain "v#{p["version"]}" } if p["version"]
           end
         end
