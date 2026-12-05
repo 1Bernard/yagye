@@ -4,8 +4,6 @@ module Payments
   class SettlementBatchesController < ApplicationController
     def index
       authorize :settlement_batch, :index?, policy_class: SettlementBatchPolicy
-      return redirect_to(payouts_path) unless current_user.internal_staff?
-
       result   = core.list_settlement_batches(merchant_code: current_user.merchant_code)
       all      = result.success? ? (result.body["data"] || []) : []
       batches  = all
@@ -16,8 +14,6 @@ module Payments
 
     def show
       authorize :settlement_batch, :index?, policy_class: SettlementBatchPolicy
-      return redirect_to(payouts_path) unless current_user.internal_staff?
-
       result = core.get_settlement_batch(params[:id])
       return redirect_to(settlement_batches_path, alert: "Batch not found.") unless result.success?
 
@@ -28,14 +24,6 @@ module Payments
 
     def core
       @core ||= CoreApiClient.new
-    end
-
-    def filter_by_portal_mode(batches)
-      if (Current.mode || "live") == "live"
-        batches.select { |b| b["mode"] == "live" }
-      else
-        batches.select { |b| Payment::TEST_MODES.include?(b["mode"]) }
-      end
     end
   end
 end

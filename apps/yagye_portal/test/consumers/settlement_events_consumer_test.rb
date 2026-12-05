@@ -23,7 +23,10 @@ class SettlementEventsConsumerTest < ActiveSupport::TestCase
   end
 
   def consume(payload)
-    SettlementEventsConsumer.new.send(:upsert, payload)
+    evt = Acl::CoreSettlementEvent.new(payload)
+    return unless evt.valid?
+
+    SettlementEventsConsumer.new.send(:upsert, evt)
   end
 
   # ── Creates a new record ──────────────────────────────────────────────────
