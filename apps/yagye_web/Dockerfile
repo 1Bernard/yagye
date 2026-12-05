@@ -32,6 +32,8 @@ RUN npm run build
 FROM nginx:alpine AS runner
 
 COPY --from=builder /app/dist /usr/share/nginx/html
+# 00- prefix ensures the log_format (http-context) loads before default.conf's server block
+COPY nginx_log_format.conf /etc/nginx/conf.d/00-log-format.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80

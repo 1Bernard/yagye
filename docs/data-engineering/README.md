@@ -72,6 +72,7 @@ database, this query:
 - Exposes the production schema to data science tooling that should never touch it
 
 On the data platform, the same query:
+
 - Reads pre-partitioned Parquet files in columnar format
 - Runs entirely in DuckDB (in-process, no network)
 - Touches only the columns it needs (columnar skipping)
@@ -84,15 +85,15 @@ for a PSP operating in a regulated market.
 
 ### What the data platform must enable
 
-| Capability | Why essential for a PSP |
-|---|---|
-| ML training data | Historical labeled outcomes for routing, risk, reserve models |
-| Regulatory reporting | BoG (Bank of Ghana) queries covering months of history |
-| Revenue analytics | Daily P&L, provider cost analysis, fee revenue breakdown |
-| Chargeback analytics | Dispute rates by merchant, network, amount range |
-| Audit trail reconstruction | Immutable event history for investigations |
-| Merchant business intelligence | Cohort analysis, retention, volume trends |
-| Data science experimentation | Sandbox environment for model development |
+| Capability                     | Why essential for a PSP                                       |
+| ------------------------------ | ------------------------------------------------------------- |
+| ML training data               | Historical labeled outcomes for routing, risk, reserve models |
+| Regulatory reporting           | BoG (Bank of Ghana) queries covering months of history        |
+| Revenue analytics              | Daily P&L, provider cost analysis, fee revenue breakdown      |
+| Chargeback analytics           | Dispute rates by merchant, network, amount range              |
+| Audit trail reconstruction     | Immutable event history for investigations                    |
+| Merchant business intelligence | Cohort analysis, retention, volume trends                     |
+| Data science experimentation   | Sandbox environment for model development                     |
 
 ---
 
@@ -176,6 +177,7 @@ to millions), a managed data warehouse is:
   a paid account and a network connection. DuckDB + Floci runs entirely offline.
 
 The lakehouse approach means:
+
 1. Raw data in open format (Parquet) on open storage (S3).
 2. Query engine is a process, not a service (DuckDB embedded).
 3. No warehouse bill. No network hop for analytics.
@@ -200,7 +202,7 @@ Gold   (yagye-lake-gold/)   ← pre-aggregated, business-ready
 ML training / BI / Reports  ← the "house" part: structured, queryable
 ```
 
-What makes it a *lakehouse* rather than just a data lake is that Silver and
+What makes it a _lakehouse_ rather than just a data lake is that Silver and
 Gold impose warehouse-like structure (typed schemas, star schema, SCD Type 2)
 on top of lake-like storage (open Parquet files on S3). The query engine
 (DuckDB) reads across all three layers without a separate warehouse service.
@@ -240,6 +242,7 @@ Nightly at 3AM:
 ```
 
 Problems:
+
 - Data is up to 24 hours stale.
 - `updated_at` does not capture deletes.
 - Reprocessing all "changed" rows every night is expensive.
@@ -268,6 +271,7 @@ state change. This is intentional, domain-modelled CDC — not a generic WAL
 diff extraction.
 
 Benefits of outbox-as-CDC over WAL-based CDC:
+
 - Events carry semantic meaning (payment.succeeded), not row-level diffs
 - The schema is stable (an event schema is versioned; a WAL diff is not)
 - Sensitive columns are never emitted (the event payload is curated, not a full row dump)
@@ -294,17 +298,17 @@ The following domain events are currently emitted to the outbox and flow into
 the Bronze layer. This table is the authoritative list — if an event type is
 not here, it is not in the lake.
 
-| Domain | Event types |
-|---|---|
-| Payments | `payment.created`, `payment.processing`, `payment.authorised`, `payment.succeeded`, `payment.failed`, `payment.refunded`, `payment.requires_action`, `payment.indeterminate` |
-| Settlement | `settlement.batch.created`, `settlement.batch.awaiting_approval`, `settlement.batch.dispatch_approved`, `settlement.batch.dispatch_rejected`, `settlement.batch.dispatched`, `settlement.batch.settled` |
-| Disputes | `dispute.resolved` |
-| Reconciliation | `reconciliation.run.completed`, `reconciliation.report.ingested`, `reconciliation.adjustment.proposed`, `reconciliation.adjustment.approved`, `reconciliation.adjustment.rejected` |
+| Domain           | Event types                                                                                                                                                                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Payments         | `payment.created`, `payment.processing`, `payment.authorised`, `payment.succeeded`, `payment.failed`, `payment.refunded`, `payment.requires_action`, `payment.indeterminate`                                                                                          |
+| Settlement       | `settlement.batch.created`, `settlement.batch.awaiting_approval`, `settlement.batch.dispatch_approved`, `settlement.batch.dispatch_rejected`, `settlement.batch.dispatched`, `settlement.batch.settled`                                                               |
+| Disputes         | `dispute.resolved`                                                                                                                                                                                                                                                    |
+| Reconciliation   | `reconciliation.run.completed`, `reconciliation.report.ingested`, `reconciliation.adjustment.proposed`, `reconciliation.adjustment.approved`, `reconciliation.adjustment.rejected`                                                                                    |
 | Compliance / KYB | `compliance.onboarding_submitted`, `compliance.beneficial_owner_added`, `compliance.beneficial_owner_updated`, `compliance.beneficial_owner_removed`, `compliance.kyb_document_uploaded`, `compliance.screening_hit_raised`, `compliance.screening_hit_dispositioned` |
-| Merchants | `merchant.registered`, `merchant.approved`, `merchant.sandbox_enabled`, `merchant.application.resubmitted` |
-| Checkout | `checkout_session.completed` |
-| Payment Links | `payment_link.created`, `payment_link.deactivated` |
-| Webhooks | `webhook.delivery.attempted` |
+| Merchants        | `merchant.registered`, `merchant.approved`, `merchant.sandbox_enabled`, `merchant.application.resubmitted`                                                                                                                                                            |
+| Checkout         | `checkout_session.completed`                                                                                                                                                                                                                                          |
+| Payment Links    | `payment_link.created`, `payment_link.deactivated`                                                                                                                                                                                                                    |
+| Webhooks         | `webhook.delivery.attempted`                                                                                                                                                                                                                                          |
 
 Reference data (current merchant profiles, provider configurations) does not
 travel as events — it is periodically snapshotted into Silver as static Parquet
@@ -431,6 +435,7 @@ yagye-lake-raw/
       payments_1729252860000000.ndjson
       settlements_1729252800000000.ndjson
 ```
+
 (Event type names map directly to S3 prefix names — see the event catalogue
 in §4 for the full list.)
 
@@ -481,6 +486,7 @@ Gold tables are built for specific query patterns. Each table answers one or
 more business questions efficiently:
 
 **`provider_health_hourly`** — answers: "Is a provider degraded right now?"
+
 ```
 columns: provider_code, hour, attempt_count, success_count,
          success_rate, p50_latency_ms, p95_latency_ms, p99_latency_ms
@@ -489,6 +495,7 @@ freshness: 5 minutes (rebuilt from Silver on every hourly run)
 ```
 
 **`merchant_features_weekly`** — answers: "What is this merchant's risk profile?"
+
 ```
 columns: merchant_id, week, volume_ghs, chargeback_rate,
          avg_payment_amount, network_mix, sector
@@ -497,6 +504,7 @@ freshness: 24 hours (rebuilt from Silver nightly)
 ```
 
 **`payments_daily`** — answers: "What was our payment volume and revenue today?"
+
 ```
 columns: date, mode, currency, provider_code, merchant_sector,
          payment_count, gross_volume, platform_fees, net_volume
@@ -505,6 +513,7 @@ freshness: 6 hours (rebuilt from Silver 4x per day)
 ```
 
 **`risk_features_hourly`** — answers: "What is this customer's risk profile right now?"
+
 ```
 columns: customer_msisdn_hash, hour, attempt_count_1h, fail_count_1h,
          distinct_merchants_1h, amount_total_1h, is_velocity_breach
@@ -599,12 +608,12 @@ into the 100–500 MB target.
 
 ### Why not CSV or JSON?
 
-| Format | Read speed | Storage size | Schema | Columnar | Splittable |
-|---|---|---|---|---|---|
-| CSV | Slow (text parsing) | Large | None | No | Yes (by line) |
-| JSON Lines | Very slow | Very large | None | No | Yes (by line) |
-| Parquet | Very fast | Small | Embedded | Yes | Yes (by row group) |
-| ORC | Fast | Small | Embedded | Yes | Yes |
+| Format     | Read speed          | Storage size | Schema   | Columnar | Splittable         |
+| ---------- | ------------------- | ------------ | -------- | -------- | ------------------ |
+| CSV        | Slow (text parsing) | Large        | None     | No       | Yes (by line)      |
+| JSON Lines | Very slow           | Very large   | None     | No       | Yes (by line)      |
+| Parquet    | Very fast           | Small        | Embedded | Yes      | Yes (by row group) |
+| ORC        | Fast                | Small        | Embedded | Yes      | Yes                |
 
 Parquet stores data in column chunks. A query reading only `amount` and `currency`
 from 10 million rows reads only those two columns from disk — the other 20+ columns
@@ -614,6 +623,7 @@ rows, this is a 10–50× speed improvement over row-oriented formats.
 ### Why not ORC?
 
 ORC is also columnar and efficient. Parquet is preferred because:
+
 - DuckDB's native Parquet support is more mature and faster than its ORC support
 - The broader ecosystem (Pandas, Polars, Spark, Athena, BigQuery external tables)
   all prefer Parquet
@@ -644,6 +654,7 @@ it has no server process — it runs as a library within the application process
 It is to analytical SQL what SQLite is to transactional SQL.
 
 Key properties relevant to Yagye:
+
 - Reads Parquet directly from S3 without a staging copy
 - Fully SQL-compatible (window functions, CTEs, lateral joins, PIVOT)
 - Columnar execution engine — `SUM(amount)` on 10M rows runs in milliseconds
@@ -860,6 +871,7 @@ watermarks
 ```
 
 Each ETL run:
+
 1. Reads `watermark_ts` for this table.
 2. Reads Bronze files with `ingested_at > watermark_ts`.
 3. Processes and writes to Silver.
@@ -895,15 +907,18 @@ Every domain event in Yagye's outbox has an explicit schema. Schema changes
 follow a strict compatibility policy:
 
 **Backward-compatible (allowed without version bump):**
+
 - Adding a new optional field with a default value
 - Adding a new event type (new topic)
 
 **Breaking (requires a new schema version):**
+
 - Removing a field
 - Changing a field's type
 - Renaming a field
 
 When a breaking change is needed:
+
 1. The new event schema is published as `schema_version: 2`.
 2. Both versions are written to the outbox for a dual-write period.
 3. The Bronze ETL handles both schema versions (the `envelope` JSON is flexible).
@@ -929,19 +944,20 @@ silently producing nulls in Silver.
 
 Each layer has a documented freshness SLA:
 
-| Layer | Table | Freshness | Rebuild cadence |
-|---|---|---|---|
-| Bronze | All events | ~1 minute | Micro-batch (DataLakeIngestionWorker) |
-| Silver | payments | 1 hour | Hourly cron |
-| Silver | merchants, providers | 24 hours | Nightly cron |
-| Gold | provider_health_hourly | 5 minutes | Every 5 min cron |
-| Gold | risk_features_hourly | 1 hour | Hourly cron |
-| Gold | payments_daily | 6 hours | 4x daily cron |
-| Gold | merchant_features_weekly | 24 hours | Nightly cron |
-| ML training | routing_predictor snapshot | 7 days | Weekly cron |
-| ML training | risk_scorer snapshot | 7 days | Weekly cron |
+| Layer       | Table                      | Freshness | Rebuild cadence                       |
+| ----------- | -------------------------- | --------- | ------------------------------------- |
+| Bronze      | All events                 | ~1 minute | Micro-batch (DataLakeIngestionWorker) |
+| Silver      | payments                   | 1 hour    | Hourly cron                           |
+| Silver      | merchants, providers       | 24 hours  | Nightly cron                          |
+| Gold        | provider_health_hourly     | 5 minutes | Every 5 min cron                      |
+| Gold        | risk_features_hourly       | 1 hour    | Hourly cron                           |
+| Gold        | payments_daily             | 6 hours   | 4x daily cron                         |
+| Gold        | merchant_features_weekly   | 24 hours  | Nightly cron                          |
+| ML training | routing_predictor snapshot | 7 days    | Weekly cron                           |
+| ML training | risk_scorer snapshot       | 7 days    | Weekly cron                           |
 
 Freshness breaches trigger Grafana alerts:
+
 - `provider_health_hourly` > 10 min stale → ops alert (routing decisions degrade)
 - `payments_daily` > 12 hours stale → data engineering alert
 - ML training snapshot > 14 days stale → ML team alert
@@ -1010,6 +1026,7 @@ def get_features(provider_code: str, hour: int) -> dict:
 ```
 
 The Redis cache is populated by the Gold ETL job every 5 minutes:
+
 ```python
 # After writing provider_health_hourly Parquet:
 for row in provider_health_data:
@@ -1082,6 +1099,7 @@ con.execute("""
 
 The Bronze layer is the regulatory archive. S3 bucket lifecycle rules are
 configured to:
+
 - Transition to S3 Infrequent Access after 90 days (4× cheaper storage)
 - Transition to S3 Glacier Instant Retrieval after 365 days (10× cheaper)
 - Never expire (regulatory retention indefinite; review at 7 years)
@@ -1144,6 +1162,7 @@ For a clean slate in CI, the container is restarted with an empty volume.
 
 The `gateway_simulator` generates deterministic test outcomes for simulated
 payments. After a CI test run:
+
 1. The outbox contains `payment.succeeded` and `payment.failed` events.
 2. The Bronze ETL writes them to Floci.
 3. The Silver ETL processes them.
@@ -1159,13 +1178,13 @@ run) but structurally correct.
 
 ### Who can access what
 
-| Layer | Access | Who |
-|---|---|---|
-| Bronze (raw) | Read-only | Data engineers, compliance (on request) |
-| Silver (validated) | Read-only | Data scientists, analysts |
-| Gold (business-ready) | Read | All analytics consumers |
-| ML training datasets | Read | ML engineers only |
-| Reports (regulatory) | Read + submit | Compliance team |
+| Layer                 | Access        | Who                                     |
+| --------------------- | ------------- | --------------------------------------- |
+| Bronze (raw)          | Read-only     | Data engineers, compliance (on request) |
+| Silver (validated)    | Read-only     | Data scientists, analysts               |
+| Gold (business-ready) | Read          | All analytics consumers                 |
+| ML training datasets  | Read          | ML engineers only                       |
+| Reports (regulatory)  | Read + submit | Compliance team                         |
 
 The operational databases (`core_db`, `portal_db`) are accessible only to the
 application and the ops team for incident investigation. Data scientists and
@@ -1173,13 +1192,13 @@ analysts never have credentials to the operational databases.
 
 ### PII handling
 
-| Data | Bronze treatment | Silver treatment | Gold treatment |
-|---|---|---|---|
-| Customer MSISDN | Full (in envelope JSON) | SHA-256 hash | Hash only |
-| Customer name | Full (in envelope JSON) | Removed | Removed |
-| Merchant name | Full (in envelope JSON) | Kept (business data) | Kept |
-| API key prefix | Full (in envelope JSON) | Removed | Removed |
-| Amount | Full (minor units integer) | Kept | Kept |
+| Data            | Bronze treatment           | Silver treatment     | Gold treatment |
+| --------------- | -------------------------- | -------------------- | -------------- |
+| Customer MSISDN | Full (in envelope JSON)    | SHA-256 hash         | Hash only      |
+| Customer name   | Full (in envelope JSON)    | Removed              | Removed        |
+| Merchant name   | Full (in envelope JSON)    | Kept (business data) | Kept           |
+| API key prefix  | Full (in envelope JSON)    | Removed              | Removed        |
+| Amount          | Full (minor units integer) | Kept                 | Kept           |
 
 Bronze preserves the full event payload as emitted from Core. This is necessary
 for replay and investigation. Access to Bronze is restricted to data engineers
@@ -1240,6 +1259,7 @@ topic retention for reprocessing. It has a critical weakness for a regulated PSP
 
 When a Silver ETL bug is discovered (e.g. a fee calculation was wrong for 3
 months), Kappa reprocessing requires:
+
 - Redpanda to have retained 3 months of events (expensive; most configurations
   retain 7 days)
 - The streaming pipeline to handle 3 months of catch-up without impacting
@@ -1445,11 +1465,11 @@ per year.
 
 ### Which dimensions use SCD Type 2
 
-| Dimension | Why it changes | What changes |
-|---|---|---|
+| Dimension           | Why it changes                 | What changes                 |
+| ------------------- | ------------------------------ | ---------------------------- |
 | `dim_pricing_rules` | Ops activates new pricing plan | `fee_pct`, `fee_fixed_minor` |
-| `dim_merchants` | KYB tier upgrade, suspension | `status`, `kyb_tier` |
-| `dim_providers` | Network changes, deprecation | `status`, `enabled_methods` |
+| `dim_merchants`     | KYB tier upgrade, suspension   | `status`, `kyb_tier`         |
+| `dim_providers`     | Network changes, deprecation   | `status`, `enabled_methods`  |
 
 ### SCD Type 2 in practice: joining facts to dimensions
 
@@ -1580,6 +1600,7 @@ platform team provides infrastructure primitives (object storage, a query bus)
 but not the pipelines.
 
 Data Mesh is appropriate when:
+
 - Multiple autonomous product teams each generate and consume large data volumes
 - Each team needs independent data SLAs (the payments team cannot wait for the
   risk team to fix a broken pipeline)
@@ -1589,12 +1610,14 @@ Data Mesh is appropriate when:
 ### Why centralized is correct for Yagye now
 
 Yagye currently has:
+
 - **One engineering team** responsible for all platform domains
 - **One data engineering function** (not per-domain)
 - **Three data consumers**: analytics, ops, ML — all internal to Yagye
 - **One regulatory regime**: BoG reporting is cross-domain by definition
 
 A Data Mesh at this scale would mean:
+
 - Three separate pipeline codebases to maintain instead of one
 - Three separate infrastructure deployments (three sets of S3 buckets, three
   three ETL schedulers)
@@ -1608,6 +1631,7 @@ The mart-based partition within the centralized platform gives domain clarity
 ### When to reconsider
 
 Revisit this decision when:
+
 - More than 3 engineering teams own independent data domains with independent
   release cycles
 - Cross-team coordination on data pipeline changes becomes a regular bottleneck
@@ -1633,6 +1657,7 @@ a web UI for monitoring pipeline runs, retry and alerting infrastructure, a
 large plugin ecosystem, and templated SQL operators.
 
 Adding Airflow to Yagye's stack means:
+
 - **A new service to operate:** Airflow requires a scheduler process, a web
   server, a Celery or Kubernetes executor, and its own PostgreSQL metadata
   database. That is four new processes and one new database.
@@ -1667,6 +1692,7 @@ end
 ```
 
 This means ETL jobs:
+
 - Share Oban's retry and alerting infrastructure (no new tooling)
 - Appear in the same Grafana dashboard as payment and projection workers
 - Use the same structured log format (Python scripts emit JSON to stdout)
@@ -1698,6 +1724,7 @@ is a considered choice with a clear migration path.
 ### What dbt provides
 
 dbt is a transformation framework for data pipelines. It provides:
+
 - **SQL templating** via Jinja: `{{ ref('silver_payments') }}` generates the
   correct S3 path for the upstream model
 - **Dependency graph**: dbt infers which models depend on which and runs them
@@ -1716,6 +1743,7 @@ jobs and four Gold jobs — dbt's abstraction layer adds more complexity than it
 removes.
 
 Concretely:
+
 - `dbt-duckdb` is a third-party adapter (not maintained by dbt Core). The
   DuckDB `httpfs` S3 extension requires specific initialisation that the adapter
   may not handle transparently.
@@ -1731,6 +1759,7 @@ Concretely:
 ### The migration trigger
 
 Adopt `dbt-duckdb` when:
+
 - The number of Gold models exceeds ~20 (the dependency graph becomes hard to
   manage with Oban chaining alone)
 - Test coverage of Silver and Gold tables is difficult to maintain with custom
@@ -1820,7 +1849,7 @@ output it produces:
   "job": "silver_payments_etl",
   "run_id": "run_20261018_143200",
   "watermark_from": "2026-10-17T14:00:00Z",
-  "watermark_to":   "2026-10-18T14:00:00Z",
+  "watermark_to": "2026-10-18T14:00:00Z",
   "input_files": [
     "s3://yagye-lake-bronze/payments-events/2026/10/17/...",
     "s3://yagye-lake-bronze/payments-events/2026/10/18/..."
@@ -2034,12 +2063,12 @@ alone.
 
 Yagye's operational data contains several free-text fields:
 
-| Field | Source | Problem |
-|---|---|---|
-| `merchant.business_description` | KYB onboarding form | Merchants self-describe. "We sell phones" and "Mobile device retail" are the same sector but different strings. |
-| `payment_attempt.failure_reason` | Provider API response | MTN returns "INSUFFICIENT_FUNDS"; Vodafone returns "ERR_BALANCE_LOW". Same failure, different strings. |
-| `screening_hit.hit_details` | AML/sanctions check | JSON blob with free-text name matches, varying structure per screening provider. |
-| `chargeback.dispute_reason` | Scheme dispute codes | Codes plus free-text merchant responses of varying quality. |
+| Field                            | Source                | Problem                                                                                                         |
+| -------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `merchant.business_description`  | KYB onboarding form   | Merchants self-describe. "We sell phones" and "Mobile device retail" are the same sector but different strings. |
+| `payment_attempt.failure_reason` | Provider API response | MTN returns "INSUFFICIENT_FUNDS"; Vodafone returns "ERR_BALANCE_LOW". Same failure, different strings.          |
+| `screening_hit.hit_details`      | AML/sanctions check   | JSON blob with free-text name matches, varying structure per screening provider.                                |
+| `chargeback.dispute_reason`      | Scheme dispute codes  | Codes plus free-text merchant responses of varying quality.                                                     |
 
 Without enrichment, grouping "all payments that failed due to insufficient
 funds" requires maintaining a manual mapping of every provider's failure codes.
@@ -2157,6 +2186,7 @@ receive accurate, sourced answers — without writing SQL.
 The ops team wants to know: "Which merchants had the highest decline rates last
 week and what were the primary failure reasons?" Without a chatbot, this
 requires:
+
 - A data analyst to write a query
 - The analyst to know which Gold tables to use
 - A 30-minute turnaround if the analyst is busy
@@ -2301,6 +2331,7 @@ cross-merchant data and complex Gold tables. A merchant should never see another
 merchant's data.
 
 Text-to-SQL for merchants is:
+
 - **Scoped to that merchant's data only** — every generated query is
   automatically filtered by `merchant_id = $merchant_id`
 - **Simpler schema** — merchants query a subset of Gold tables exposed via a
@@ -2537,7 +2568,7 @@ the right architectural choices for their current level.
 - No reproducibility: the same report run twice may give different answers
 - No governance: anyone with DB credentials can access anything
 
-*Yagye at P0–P5:* This was Yagye before any data platform work. Engineers
+_Yagye at P0–P5:_ This was Yagye before any data platform work. Engineers
 queried core_db directly for one-off analyses.
 
 **Level 2 — Reactive (data infrastructure exists but is fragile)**
@@ -2547,7 +2578,7 @@ queried core_db directly for one-off analyses.
 - Pipelines break and nobody notices until someone complains about a stale report
 - No testing, no lineage, no documentation
 
-*Yagye's goal: skip this level entirely* — the medallion architecture and
+_Yagye's goal: skip this level entirely_ — the medallion architecture and
 pipeline tests described in this document are designed to land at Level 3
 from day one of the data platform.
 
@@ -2559,7 +2590,7 @@ from day one of the data platform.
 - PII governance: sensitive data is hashed/removed at Silver
 - A small team can maintain the platform confidently
 
-*Yagye's target at P20 data platform launch:* The architecture described in
+_Yagye's target at P20 data platform launch:_ The architecture described in
 this document — DuckDB, Parquet on S3, medallion structure, SCD Type 2, lineage
 metadata — is explicitly designed to reach Level 3 at first deployment.
 
@@ -2570,7 +2601,7 @@ metadata — is explicitly designed to reach Level 3 at first deployment.
 - LLM enrichment and text-to-SQL make data accessible to non-engineers
 - The data platform is a competitive advantage, not a cost centre
 
-*Yagye's target at P22+:* The ML architecture (separate document) + the AI
+_Yagye's target at P22+:_ The ML architecture (separate document) + the AI
 layers described in §§26–28 above.
 
 **Level 5 — Transformative (data is the product)**
@@ -2582,7 +2613,7 @@ layers described in §§26–28 above.
 - Automated decision-making: routing, risk, and reserve decisions are fully
   automated with human-in-the-loop only for edge cases
 
-*Yagye's long-term horizon:* This is the merchant analytics API — selling
+_Yagye's long-term horizon:_ This is the merchant analytics API — selling
 anonymised market intelligence to enterprise merchants and financial institutions.
 It requires Data Mesh patterns, federated governance, and external data contracts.
 Relevant no earlier than P25+.
@@ -2663,6 +2694,7 @@ authoritative state.
 
 Derived metrics (e.g. a 7-day rolling success rate) do not map to a single
 source event — they span a time window. Their lineage is:
+
 - The ETL job version (Git SHA recorded in `training_metadata.json`)
 - The Bronze partition window read (e.g. `2026-08-01` to `2026-08-31`)
 - The DuckDB SQL transform that produced the metric
@@ -2679,6 +2711,7 @@ fact tables provides sufficient lineage for regulatory audits. The lineage
 query above is the audit tool.
 
 When Gold tables exceed 10, a lightweight lineage graph will be added:
+
 - A `lineage_graph` DuckDB table recording: `job_name`, `git_sha`,
   `input_partitions[]`, `output_table`, `run_at`
 - Populated by each ETL job at completion
@@ -2701,6 +2734,7 @@ Three testing layers, each with a different cadence and scope.
 **What it tests:** The SQL logic of each ETL step in isolation.
 
 Each ETL script has a paired pytest file that:
+
 1. Writes a small Parquet fixture (3–5 rows) to a temp directory
 2. Runs the transform SQL against the fixture via DuckDB in-process
 3. Asserts the output matches expected rows exactly
@@ -2772,15 +2806,15 @@ def assert_scd_no_gaps(conn, table):
 
 Full DQ check catalogue:
 
-| Check | Tables | Assertion |
-|---|---|---|
-| No nulls on required columns | Silver+, Gold | `amount_minor`, `event_id`, `merchant_id` never null |
-| No duplicate `event_id` | Silver | 0 duplicates on primary dedup key |
-| Row count within bounds | Silver | ±20% of yesterday's count (catches ingestion gaps) |
-| Referential integrity | Gold fact → dim | Every `fact_payments.merchant_id` exists in `dim_merchants` |
-| Sum-zero assertion | Gold ledger | For any `ledger_entry_id`, SUM(debits) = SUM(credits) |
-| SCD gap check | Gold dim tables | Each entity has exactly one row with `valid_to = '9999-12-31'` |
-| Freshness check | Silver, Gold | Latest `event_at` in Silver not more than 2h behind `NOW()` |
+| Check                        | Tables          | Assertion                                                      |
+| ---------------------------- | --------------- | -------------------------------------------------------------- |
+| No nulls on required columns | Silver+, Gold   | `amount_minor`, `event_id`, `merchant_id` never null           |
+| No duplicate `event_id`      | Silver          | 0 duplicates on primary dedup key                              |
+| Row count within bounds      | Silver          | ±20% of yesterday's count (catches ingestion gaps)             |
+| Referential integrity        | Gold fact → dim | Every `fact_payments.merchant_id` exists in `dim_merchants`    |
+| Sum-zero assertion           | Gold ledger     | For any `ledger_entry_id`, SUM(debits) = SUM(credits)          |
+| SCD gap check                | Gold dim tables | Each entity has exactly one row with `valid_to = '9999-12-31'` |
+| Freshness check              | Silver, Gold    | Latest `event_at` in Silver not more than 2h behind `NOW()`    |
 
 ### Layer 3 — End-to-end smoke tests (nightly, against Floci)
 
@@ -2788,6 +2822,7 @@ Full DQ check catalogue:
 **What it tests:** The full pipeline from Core API call to Gold fact row.
 
 The test:
+
 1. Fires 10 synthetic payments through Core (simulation mode, deterministic
    MSISDNs so outcomes are known)
 2. Waits for the outbox relay to publish the events
@@ -2857,6 +2892,7 @@ prevents premature over-engineering and under-investing at the same time.
 
 Most startups begin here: analytics queries run directly on the PostgreSQL
 write DB. This works at small scale. It breaks when:
+
 - A slow GROUP BY query locks a row that a payment is trying to update
 - The analytics query plan degrades as the table grows past 10M rows
 - A data scientist needs 90-day rolling windows across three tables
@@ -2871,6 +2907,7 @@ The operational databases are OLTP. The data platform (outbox → Bronze NDJSON
 the outbox event stream. This is the right architecture for Yagye's current scale.
 
 Characteristics of Stage 2:
+
 - One centralized data platform serving all consumers (ML, ops, analytics)
 - DuckDB as the sole query engine (single-process, no distributed compute)
 - Micro-batch Bronze ingestion (~1 min); hourly Silver; nightly/hourly Gold
@@ -2907,17 +2944,17 @@ governance overhead.
 A practical self-assessment framework. Yagye's current position and the
 next milestone per dimension:
 
-| Dimension | Level 1 | Level 2 (today) | Level 3 (next) | Level 4 |
-|---|---|---|---|---|
-| **Storage** | Write DB only | Lakehouse (Bronze/Silver/Gold) | Iceberg/Delta for ACID | Multi-region lakehouse |
-| **Ingestion** | Manual exports | Outbox → DataLakeIngestionWorker (micro-batch) | CDC + schema registry | Real-time streaming |
-| **Processing** | SQL on write DB | DuckDB batch ETL | Trino / Athena | Flink stateful streaming |
-| **Orchestration** | Cron scripts | Oban ETL jobs | dbt + Dagster | Multi-team pipelines |
-| **Quality** | None | DQ checks + CI unit tests | Great Expectations | Data contracts + SLOs |
-| **Lineage** | None | `source_event_id` column | OpenLineage graph | Full impact analysis |
-| **ML** | No ML | Batch-trained ONNX models | Online learning | Causal ML |
-| **AI** | No AI | LLM enrichment (Silver) | RAG + text-to-SQL | Autonomous agents |
-| **Governance** | None | Centralized + role-based | Data catalogue | Federated mesh |
+| Dimension         | Level 1         | Level 2 (today)                                | Level 3 (next)         | Level 4                  |
+| ----------------- | --------------- | ---------------------------------------------- | ---------------------- | ------------------------ |
+| **Storage**       | Write DB only   | Lakehouse (Bronze/Silver/Gold)                 | Iceberg/Delta for ACID | Multi-region lakehouse   |
+| **Ingestion**     | Manual exports  | Outbox → DataLakeIngestionWorker (micro-batch) | CDC + schema registry  | Real-time streaming      |
+| **Processing**    | SQL on write DB | DuckDB batch ETL                               | Trino / Athena         | Flink stateful streaming |
+| **Orchestration** | Cron scripts    | Oban ETL jobs                                  | dbt + Dagster          | Multi-team pipelines     |
+| **Quality**       | None            | DQ checks + CI unit tests                      | Great Expectations     | Data contracts + SLOs    |
+| **Lineage**       | None            | `source_event_id` column                       | OpenLineage graph      | Full impact analysis     |
+| **ML**            | No ML           | Batch-trained ONNX models                      | Online learning        | Causal ML                |
+| **AI**            | No AI           | LLM enrichment (Silver)                        | RAG + text-to-SQL      | Autonomous agents        |
+| **Governance**    | None            | Centralized + role-based                       | Data catalogue         | Federated mesh           |
 
 **Yagye's honest position:** solidly Level 2 across all dimensions, with
 Level 3 roadmapped for storage (Iceberg when needed), orchestration (dbt

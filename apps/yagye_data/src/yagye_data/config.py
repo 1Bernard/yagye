@@ -26,6 +26,8 @@ class Settings(BaseSettings):
 
     # ── Database (pre-P14 outbox polling) ─────────────────────────────────────
     database_url: str = "postgresql://postgres:postgres@localhost:5432/yagye_core_dev"
+    # Set to sync merchant advisory insights into the portal DB after each gold run.
+    portal_database_url: str = ""
 
     # ── Anthropic ─────────────────────────────────────────────────────────────
     anthropic_api_key: str = ""

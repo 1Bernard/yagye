@@ -20,6 +20,8 @@ dependencies = [
     "tenacity>=9.0.0",
     # LLM enrichment
     "anthropic>=0.40.0",
+    # Portal DB sync — advisory rows upserted after each gold run
+    "psycopg[binary]>=3.2.0",
 ]
 
 [project.optional-dependencies]

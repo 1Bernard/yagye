@@ -174,9 +174,10 @@ prometheus.remote_write "default" {
 // Portal, Simulator, and Checkout are probed here (all run under the full profile).
 prometheus.scrape "blackbox" {
   targets = [
-    {"__address__" = "blackbox:9115", "__param_target" = "http://yagye_portal:80/up",      "__param_module" = "http_2xx", "job" = "blackbox", "service" = "yagye_portal",    "instance" = "yagye_portal"},
+    {"__address__" = "blackbox:9115", "__param_target" = "http://yagye_portal:80/up",          "__param_module" = "http_2xx", "job" = "blackbox", "service" = "yagye_portal",    "instance" = "yagye_portal"},
+    {"__address__" = "blackbox:9115", "__param_target" = "http://yagye_web:80/",              "__param_module" = "http_2xx", "job" = "blackbox", "service" = "yagye_web",      "instance" = "yagye_web"},
     {"__address__" = "blackbox:9115", "__param_target" = "http://yagye_simulator:4001/health", "__param_module" = "http_2xx", "job" = "blackbox", "service" = "yagye_simulator", "instance" = "yagye_simulator"},
-    {"__address__" = "blackbox:9115", "__param_target" = "http://yagye_checkout:4010/health", "__param_module" = "http_2xx", "job" = "blackbox", "service" = "yagye_checkout",  "instance" = "yagye_checkout"},
+    {"__address__" = "blackbox:9115", "__param_target" = "http://yagye_checkout:4010/health",  "__param_module" = "http_2xx_or_redirect", "job" = "blackbox", "service" = "yagye_checkout",  "instance" = "yagye_checkout"},
   ]
   metrics_path    = "/probe"
   forward_to      = [prometheus.remote_write.default.receiver]

@@ -10,7 +10,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - ./init:/docker-entrypoint-initdb.d
       - postgres_data:/var/lib/postgresql
@@ -137,6 +137,7 @@ services:
     command: >
       /bin/sh -c "
         /app/bin/yagye_core eval 'YagyeCore.Release.migrate()' &&
+        /app/bin/yagye_core eval 'YagyeCore.Release.seed()' &&
         /app/bin/yagye_core start
       "
     ports:
@@ -183,6 +184,7 @@ services:
     command: >
       /bin/sh -c "
         /app/bin/simulator eval 'Simulator.Release.migrate()' &&
+        /app/bin/simulator eval 'Simulator.Release.seed()' &&
         /app/bin/simulator start
       "
     ports:
@@ -217,6 +219,7 @@ services:
       PHX_HOST: localhost
       CORE_BASE_URL: http://yagye_core:4000
       CORE_CHECKOUT_SERVICE_SECRET: dev_checkout_service_secret_change_in_production
+      DISABLE_FORCE_SSL: "true"
     ports:
       - "4010:4010"
     depends_on:
@@ -297,6 +300,12 @@ services:
       LLM_PROVIDER: "groq"
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       RECEIPT_BASE_URL: http://localhost:4000
+      # Rewrite Core's internal Floci presigned URLs (floci:4566) to the
+      # browser-accessible host so the client can PUT files directly to S3.
+      S3_PRESIGNED_URL_HOST: http://localhost:4566
+      # CORS — origins allowed to call public portal endpoints (e.g. /leads).
+      # yagye_web is mapped to host port 3001; staging/prod: set to real web domain.
+      WEB_ORIGINS: "http://localhost:3001"
     # Bypass Thruster: run Puma directly on port 80 so every request hits the Rack
     # middleware chain and Puma's stdout is the Docker log pipe (no intermediary pipe).
     # PORT=80 (above) makes puma.rb bind to :80.  Production uses the Dockerfile CMD
@@ -336,7 +345,7 @@ services:
     ports:
       - "3001:80"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:80/ || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -444,11 +453,21 @@ services:
     command:
       - -c
       - |
+        echo "Waiting for floci to be ready..."
+        until aws --endpoint-url http://floci:4566 s3 ls --region us-east-1 >/dev/null 2>&1; do
+          sleep 2
+        done
+        echo "Floci ready. Initialising buckets and KMS..."
         aws --endpoint-url http://floci:4566 s3 mb s3://tempo-traces --region us-east-1 2>/dev/null || true
+        aws --endpoint-url http://floci:4566 s3 mb s3://yagye-kyb-documents --region us-east-1 2>/dev/null || true
+        aws --endpoint-url http://floci:4566 s3api put-bucket-cors --bucket yagye-kyb-documents --region us-east-1 --cors-configuration '{"CORSRules":[{"AllowedOrigins":["*"],"AllowedMethods":["PUT","GET","HEAD"],"AllowedHeaders":["*"],"ExposeHeaders":["ETag"],"MaxAgeSeconds":3000}]}' || true
         if ! aws --endpoint-url http://floci:4566 kms list-aliases --region us-east-1 --query "Aliases[?AliasName=='alias/yagye-kyb-dev'].AliasName" --output text 2>/dev/null | grep -q yagye-kyb-dev; then
-          KEY=$$(aws --endpoint-url http://floci:4566 kms create-key --region us-east-1 --description 'Yagye KYB dev key' --query 'KeyMetadata.KeyId' --output text)
-          aws --endpoint-url http://floci:4566 kms create-alias --region us-east-1 --alias-name alias/yagye-kyb-dev --target-key-id "$$KEY"
+          KEY=$$(aws --endpoint-url http://floci:4566 kms create-key --region us-east-1 --description 'Yagye KYB dev key' --query 'KeyMetadata.KeyId' --output text 2>/dev/null)
+          if [ -n "$$KEY" ]; then
+            aws --endpoint-url http://floci:4566 kms create-alias --region us-east-1 --alias-name alias/yagye-kyb-dev --target-key-id "$$KEY"
+          fi
         fi
+        echo "floci_init done."
     environment:
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test

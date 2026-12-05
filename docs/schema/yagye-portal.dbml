@@ -266,6 +266,7 @@ Table portal_payments [headercolor: #2E4A73] {
   customer_email text [note: '[PII] masked in UI — stored for ops search']
   fee_amount bigint [note: 'platform fee in minor units']
   net_amount bigint [note: 'amount minus fees']
+  settlement_code text [ref: > portal_settlements.settlement_code, note: 'FK to settlement batch; NULL until payment is swept. Set by settlement.batch.created event; cleared on settlement.batch.dispatch_rejected.']
   inserted_at timestamptz [not null]
   updated_at timestamptz [not null]
   indexes { (merchant_code, inserted_at) }

@@ -10,7 +10,12 @@ defmodule YagyeCheckout.MixProject do
       start_permanent: Mix.env() == :prod,
       listeners: [Phoenix.CodeReloader],
       aliases: aliases(),
-      deps: deps()
+      deps: deps(),
+      releases: [
+        yagye_checkout: [
+          validate_compile_env: false
+        ]
+      ]
     ]
   end
 

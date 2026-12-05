@@ -1230,11 +1230,33 @@ Table pricing_plans [headercolor: #2E4A73] {
   effective_to timestamptz [note: 'half-open, non-overlapping. MIGRATION REQUIRED: EXCLUDE USING gist (tstzrange(effective_from, effective_to) WITH &&) per plan name — DBML cannot express exclusion constraints.']
   monthly_fee bigint [not null]
   status text [not null, default: 'draft', note: 'draft|active|archived. SoD: created_by <> activated_by when both non-NULL.']
+  is_default boolean [not null, default: false, note: 'Partial unique index (WHERE is_default = true) enforces one default at a time. Changed only via maker-checker: pricing_plan_default_requests.']
+  set_default_by text [note: 'Audit: ops actor who approved the most recent default promotion']
+  set_default_at timestamptz [note: 'Audit: timestamp of the most recent default promotion']
   created_by text [note: 'SoD: ops actor who created the plan']
   activated_by text [note: 'SoD: CHECK (activated_by IS NULL OR created_by IS DISTINCT FROM activated_by). Set by a second officer.']
   activated_at timestamptz
   inserted_at timestamptz [not null]
   indexes { (name, version) [unique] }
+}
+
+Table pricing_plan_default_requests [headercolor: #2E4A73] {
+  id uuid [pk, note: 'gen_random_uuid()']
+  public_id text [unique, not null, note: 'pdr_01J...']
+  pricing_plan_id uuid [not null, ref: > pricing_plans.id]
+  status text [not null, default: 'pending', note: 'pending|approved|rejected. CHECK (status IN (...))']
+  requested_by text [not null, note: 'SoD: ops actor who requested the default change']
+  approved_by text [note: 'SoD: CHECK (approved_by IS NULL OR approved_by <> requested_by). The peer who approved or rejected.']
+  rejection_reason text
+  requested_at timestamptz [not null]
+  resolved_at timestamptz [note: 'When approved or rejected']
+  scheduled_at timestamptz [note: 'Future effective datetime — nil means apply immediately on approval']
+  applied_at timestamptz [note: 'When is_default was actually flipped — nil while awaiting scheduled_at']
+  inserted_at timestamptz [not null]
+  indexes {
+    (pricing_plan_id) [unique, name: 'pricing_plan_default_requests_one_pending_idx', note: 'WHERE status = ''pending'' — only one pending request per plan']
+  }
+  note: 'Maker-checker workflow for setting a plan as the platform default. Supports scheduled effective dates: approved requests with scheduled_at in the future are applied by PricingPlanDefaultActivationWorker hourly. SoD CHECK prevents self-approval.'
 }
 
 Table pricing_rules [headercolor: #2E4A73] {

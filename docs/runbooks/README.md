@@ -8,6 +8,7 @@ have built the component they are debugging.
 
 | Runbook | Scenario |
 |---|---|
+| [environment-bootstrap.md](environment-bootstrap.md) | Standing up Yagye from scratch; fresh-start sequence; known traps |
 | [outbox-relay-lag.md](outbox-relay-lag.md) | Outbox relay falls behind; portal projections stale |
 | [payment-stuck-dispatching.md](payment-stuck-dispatching.md) | Payment stuck in `dispatching` state |
 | [settlement-mismatch.md](settlement-mismatch.md) | Settlement variance ≠ 0 after provider report |

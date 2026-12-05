@@ -9,6 +9,7 @@ datasources:
     isDefault: true
     jsonData:
       httpMethod: POST
+      directUrl: http://localhost:9090
       exemplarTraceIdDestinations:
         - name: traceID
           datasourceUid: tempo
