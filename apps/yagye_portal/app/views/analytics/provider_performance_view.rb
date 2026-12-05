@@ -240,10 +240,12 @@ module Analytics
         end
 
         col_hdr_captured = col_header
+        row_label_fn     = method(:row_label)
+        row_color_fn     = method(:row_color)
 
         t.column(col_hdr_captured) do |r, i|
-          label = row_label(r)
-          color = row_color(r, i)
+          label = row_label_fn.call(r)
+          color = row_color_fn.call(r, i)
 
           div(class: "flex items-center gap-2.5") do
             span(class: "w-2 h-2 rounded-full flex-shrink-0", style: "background:#{color}")
