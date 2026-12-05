@@ -292,9 +292,9 @@ export default class extends Controller {
 
   appendUserBubble(text) {
     const el = document.createElement("div")
-    el.className = "ai-msg-in flex justify-end px-5 mb-4"
+    el.className = "ai-msg-in flex justify-end px-4 mb-4"
     el.innerHTML = `
-      <div class="max-w-[82%] text-[13.5px] leading-relaxed whitespace-pre-wrap px-3.5 py-2.5 rounded-2xl rounded-br-sm"
+      <div class="max-w-[82%] text-[13.5px] leading-relaxed whitespace-pre-wrap px-3 py-2 rounded-2xl rounded-br-sm"
            style="background:var(--surface);border:1px solid var(--border-med);color:var(--ink)">
         ${this.esc(text)}
       </div>`
