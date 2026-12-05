@@ -27,15 +27,18 @@ module Payments
       @relation = relation
     end
 
-    def call(from:, to:, currency: "GHS")
+    def call(from:, to:, currency: "GHS", group_by_method: false)
+      group_col = group_by_method ? "payment_method" : "provider"
+
       rows = @relation
         .where(currency: currency)
         .where("created_at >= ? AND created_at <= ?", from, to)
         .where("provider IS NOT NULL AND provider != 'simulator'")
+        .where("#{group_col} IS NOT NULL")
         .where(status: TERMINAL_STATUSES)
-        .group(:provider)
+        .group(group_col)
         .select(
-          "provider",
+          "#{group_col} AS provider",
           "COUNT(*) AS terminal_count",
           "COUNT(*) FILTER (WHERE status = 'paid') AS succeeded_count",
           "COUNT(*) FILTER (WHERE status IN ('failed', 'cancelled', 'indeterminate')) AS failed_count",

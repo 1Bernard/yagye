@@ -10,15 +10,28 @@ module Analytics
       "flutterwave" => "Flutterwave"
     ).freeze
 
+    METHOD_TYPE_LABELS = {
+      "mobile_money"  => "Mobile Money",
+      "card"          => "Card",
+      "bank_transfer" => "Bank Transfer"
+    }.freeze
+
+    METHOD_TYPE_COLORS = {
+      "mobile_money"  => "#3D47F5",
+      "card"          => "#8b5cf6",
+      "bank_transfer" => "#06b6d4"
+    }.freeze
+
     FALLBACK_CHART_COLORS = %w[#3D47F5 #8b5cf6 #06b6d4 #d97706 #ec4899 #10b981 #f97316].freeze
 
-    def initialize(rows:, from:, to:, currency:, query: nil, has_custom_range: false)
+    def initialize(rows:, from:, to:, currency:, query: nil, has_custom_range: false, internal_staff: false)
       @rows             = rows
       @from             = from
       @to               = to
       @currency         = currency
       @query            = query
       @has_custom_range = has_custom_range
+      @internal_staff   = internal_staff
     end
 
     def view_template
@@ -72,31 +85,45 @@ module Analytics
           sub: total_tx > 0 ? "#{number_with_delimiter(total_succeeded)} of #{number_with_delimiter(total_tx)} terminal payments succeeded" : "No terminal transactions yet"
         )
         stat_cell(
-          "Channels Tracked",
+          @internal_staff ? "Channels Tracked" : "Payment Methods",
           @rows.size.to_s,
           sub: "#{@from.strftime('%-d %b %Y')} – #{@to.strftime('%-d %b %Y')}"
         )
       end
     end
 
-    def provider_color(provider, index = 0)
-      Payments::VolumeSummaryQuery::PROVIDER_COLORS.fetch(
-        provider.to_s,
-        FALLBACK_CHART_COLORS[index % FALLBACK_CHART_COLORS.size]
-      )
+    def row_label(r)
+      if @internal_staff
+        PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize)
+      else
+        METHOD_TYPE_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize)
+      end
+    end
+
+    def row_color(r, index = 0)
+      if @internal_staff
+        Payments::VolumeSummaryQuery::PROVIDER_COLORS.fetch(
+          r.provider.to_s,
+          FALLBACK_CHART_COLORS[index % FALLBACK_CHART_COLORS.size]
+        )
+      else
+        METHOD_TYPE_COLORS.fetch(r.provider.to_s, FALLBACK_CHART_COLORS[index % FALLBACK_CHART_COLORS.size])
+      end
     end
 
     def chart_section
       return if @rows.empty?
 
-      labels    = @rows.map { |r| PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize) }
+      labels    = @rows.map { |r| row_label(r) }
       rates     = @rows.map(&:success_rate)
-      colors    = @rows.each_with_index.map { |r, idx| provider_color(r.provider, idx) }
+      colors    = @rows.each_with_index.map { |r, idx| row_color(r, idx) }
       formatted = @rows.map { |r| "#{r.success_rate}% (#{r.succeeded_count}/#{r.terminal_count})" }
       h         = bar_height(@rows.size)
 
+      chart_subtitle = @internal_staff ? "Completion rate across terminal transactions per provider" : "Completion rate across terminal transactions per payment method"
+
       div(class: "mb-5") do
-        chart_card("Success rate by channel", "Completion rate across terminal transactions per provider") do
+        chart_card("Success rate by channel", chart_subtitle) do
           render UI::Chart::Bar.new(
             labels:                  labels,
             data:                    rates,
@@ -122,8 +149,7 @@ module Analytics
     end
 
     def performance_table
-      provider_colors = Payments::VolumeSummaryQuery::PROVIDER_COLORS
-      fallback_colors = FALLBACK_CHART_COLORS
+      col_header = @internal_staff ? "Channel" : "Payment Method"
 
       render UI::Datatable.new(
         records:       @rows,
@@ -137,9 +163,11 @@ module Analytics
           plain((i + 1).to_s)
         end
 
-        t.column("Channel") do |r, i|
-          label = PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize)
-          color = provider_colors.fetch(r.provider.to_s, fallback_colors[i % fallback_colors.size])
+        col_hdr_captured = col_header
+
+        t.column(col_hdr_captured) do |r, i|
+          label = row_label(r)
+          color = row_color(r, i)
 
           div(class: "flex items-center gap-2.5") do
             span(class: "w-2 h-2 rounded-full flex-shrink-0", style: "background:#{color}")

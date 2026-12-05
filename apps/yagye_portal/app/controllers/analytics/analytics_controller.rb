@@ -10,8 +10,9 @@ module Analytics
       from, to   = resolve_date_range
       currency   = resolve_currency
       query      = params[:q].to_s.strip
-      rows       = Payments::FeeStatementQuery.new(payment_scope).call(from: from, to: to, currency: currency)
-      rows       = filter_rows_by_query(rows, query) if query.present?
+      merchant   = !current_user.internal_staff?
+      rows       = Payments::FeeStatementQuery.new(payment_scope).call(from: from, to: to, currency: currency, group_by_method: merchant)
+      rows       = filter_rows_by_query(rows, query, group_by_method: merchant) if query.present?
       total_fees = rows.sum(&:total_fees)
 
       render Analytics::FeeStatementView.new(
@@ -21,7 +22,8 @@ module Analytics
         to:               to,
         currency:         currency,
         query:            query,
-        has_custom_range: params[:from].present? || params[:to].present?
+        has_custom_range: params[:from].present? || params[:to].present?,
+        internal_staff:   current_user.internal_staff?
       )
     end
 
@@ -42,8 +44,9 @@ module Analytics
       from, to = resolve_date_range
       currency = resolve_currency
       query    = params[:q].to_s.strip
-      rows     = Payments::ProviderPerformanceQuery.new(payment_scope).call(from: from, to: to, currency: currency)
-      rows     = filter_rows_by_query(rows, query) if query.present?
+      merchant = !current_user.internal_staff?
+      rows     = Payments::ProviderPerformanceQuery.new(payment_scope).call(from: from, to: to, currency: currency, group_by_method: merchant)
+      rows     = filter_rows_by_query(rows, query, group_by_method: merchant) if query.present?
 
       render Analytics::ProviderPerformanceView.new(
         rows:             rows,
@@ -51,7 +54,8 @@ module Analytics
         to:               to,
         currency:         currency,
         query:            query,
-        has_custom_range: params[:from].present? || params[:to].present?
+        has_custom_range: params[:from].present? || params[:to].present?,
+        internal_staff:   current_user.internal_staff?
       )
     end
 
@@ -96,12 +100,22 @@ module Analytics
       nil
     end
 
-    def filter_rows_by_query(rows, query)
+    METHOD_TYPE_LABELS = {
+      "mobile_money"  => "Mobile Money",
+      "card"          => "Card",
+      "bank_transfer" => "Bank Transfer"
+    }.freeze
+
+    def filter_rows_by_query(rows, query, group_by_method: false)
       q = query.downcase
       rows.select do |r|
-        code  = r.provider.to_s.downcase
-        label = Payment::PROVIDERS.fetch(r.provider.to_s, r.provider.to_s.humanize).downcase
-        code.include?(q) || label.include?(q)
+        key   = r.provider.to_s
+        label = if group_by_method
+          METHOD_TYPE_LABELS.fetch(key, key.humanize)
+        else
+          Payment::PROVIDERS.fetch(key, key.humanize)
+        end
+        key.downcase.include?(q) || label.downcase.include?(q)
       end
     end
   end

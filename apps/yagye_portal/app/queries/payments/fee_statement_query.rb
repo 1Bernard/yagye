@@ -11,15 +11,21 @@ module Payments
       @relation = relation
     end
 
-    def call(from:, to:, currency: "GHS")
-      rows = @relation
+    def call(from:, to:, currency: "GHS", group_by_method: false)
+      group_col = group_by_method ? "payment_method" : "provider"
+
+      base = @relation
         .where(status: "paid", currency: currency)
         .where("paid_at >= ? AND paid_at <= ?", from, to)
         .where("fee_amount IS NOT NULL AND fee_amount > 0")
-        .where("provider IS NOT NULL")
-        .group(:provider)
+        .where("#{group_col} IS NOT NULL")
+
+      base = base.where.not(provider: "simulator") if group_by_method
+
+      rows = base
+        .group(group_col)
         .select(
-          "provider",
+          "#{group_col} AS provider",
           "COUNT(*) AS tx_count",
           "SUM(amount) AS gross_volume",
           "SUM(COALESCE(net_amount, amount - fee_amount)) AS net_volume",

@@ -10,11 +10,23 @@ module Analytics
       "flutterwave" => "Flutterwave"
     ).freeze
 
+    METHOD_TYPE_LABELS = {
+      "mobile_money"  => "Mobile Money",
+      "card"          => "Card",
+      "bank_transfer" => "Bank Transfer"
+    }.freeze
+
+    METHOD_TYPE_COLORS = {
+      "mobile_money"  => "#3D47F5",
+      "card"          => "#8b5cf6",
+      "bank_transfer" => "#06b6d4"
+    }.freeze
+
     FALLBACK_CHART_COLORS = %w[#3D47F5 #8b5cf6 #06b6d4 #d97706 #ec4899 #10b981 #f97316].freeze
 
     CURRENCY_PREFIXES = { "GHS" => "GH₵", "USD" => "$", "EUR" => "€", "GBP" => "£" }.freeze
 
-    def initialize(rows:, total_fees:, from:, to:, currency:, query: nil, has_custom_range: false)
+    def initialize(rows:, total_fees:, from:, to:, currency:, query: nil, has_custom_range: false, internal_staff: false)
       @rows             = rows
       @total_fees       = total_fees
       @from             = from
@@ -22,6 +34,7 @@ module Analytics
       @currency         = currency
       @query            = query
       @has_custom_range = has_custom_range
+      @internal_staff   = internal_staff
     end
 
     def view_template
@@ -62,39 +75,55 @@ module Analytics
       gross_total = @rows.sum(&:gross_volume)
       avg_pct     = gross_total > 0 ? (@total_fees.to_f / gross_total * 100).round(2) : 0.0
 
+      fees_label   = @internal_staff ? "Total Fees"       : "Fees Paid"
+      fees_sub     = @internal_staff ? "Platform fees collected across all rails" : "Platform fees charged across your payment methods"
+      group_label  = @internal_staff ? "Providers"        : "Payment Methods"
+
       render UI::Grid.new(columns: 3) do
         stat_cell(
-          "Total Fees",
+          fees_label,
           format_money(@total_fees, currency: @currency),
           sub: gross_total > 0 ? "#{avg_pct}% avg effective rate across all rails" : "No settled volume in this period"
         )
         stat_cell(
           "Transactions",
           number_with_delimiter(tx_count),
-          sub: "Paid transactions with platform fees"
+          sub: fees_sub
         )
         stat_cell(
-          "Providers",
+          group_label,
           @rows.size.to_s,
           sub: "#{@from.strftime('%-d %b %Y')} – #{@to.strftime('%-d %b %Y')}"
         )
       end
     end
 
-    def provider_color(provider, index = 0)
-      Payments::VolumeSummaryQuery::PROVIDER_COLORS.fetch(
-        provider.to_s,
-        FALLBACK_CHART_COLORS[index % FALLBACK_CHART_COLORS.size]
-      )
+    def row_label(r)
+      if @internal_staff
+        PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize)
+      else
+        METHOD_TYPE_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize)
+      end
+    end
+
+    def row_color(r, index = 0)
+      if @internal_staff
+        Payments::VolumeSummaryQuery::PROVIDER_COLORS.fetch(
+          r.provider.to_s,
+          FALLBACK_CHART_COLORS[index % FALLBACK_CHART_COLORS.size]
+        )
+      else
+        METHOD_TYPE_COLORS.fetch(r.provider.to_s, FALLBACK_CHART_COLORS[index % FALLBACK_CHART_COLORS.size])
+      end
     end
 
     def chart_section
       return if @rows.empty?
 
-      labels    = @rows.map { |r| PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize) }
+      labels    = @rows.map { |r| row_label(r) }
       fee_data  = @rows.map { |r| (r.total_fees / 100.0).round(2) }
       formatted = @rows.map { |r| format_money(r.total_fees, currency: r.currency) }
-      colors    = @rows.each_with_index.map { |r, idx| provider_color(r.provider, idx) }
+      colors    = @rows.each_with_index.map { |r, idx| row_color(r, idx) }
       prefix    = CURRENCY_PREFIXES.fetch(@currency, "")
       h         = bar_height(@rows.size)
 
@@ -141,8 +170,8 @@ module Analytics
     end
 
     def fees_table
-      provider_colors  = Payments::VolumeSummaryQuery::PROVIDER_COLORS
-      fallback_colors  = FALLBACK_CHART_COLORS
+      col_header    = @internal_staff ? "Provider"    : "Payment Method"
+      fees_col_hdr  = @internal_staff ? "Yagye fees"  : "Fees paid"
 
       render UI::Datatable.new(
         records:       @rows,
@@ -156,9 +185,12 @@ module Analytics
           plain((i + 1).to_s)
         end
 
-        t.column("Provider") do |r, i|
-          label = PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize)
-          color = provider_colors.fetch(r.provider.to_s, fallback_colors[i % fallback_colors.size])
+        col_hdr_captured   = col_header
+        fees_hdr_captured  = fees_col_hdr
+
+        t.column(col_hdr_captured) do |r, i|
+          label = row_label(r)
+          color = row_color(r, i)
 
           div(class: "flex items-center gap-2.5") do
             span(class: "w-2 h-2 rounded-full flex-shrink-0", style: "background:#{color}")
@@ -178,7 +210,7 @@ module Analytics
           plain format_money(r.net_volume, currency: r.currency)
         end
 
-        t.column("Yagye fees", class: "text-right font-semibold text-gray-900 tabular-nums") do |r|
+        t.column(fees_hdr_captured, class: "text-right font-semibold text-gray-900 tabular-nums") do |r|
           plain format_money(r.total_fees, currency: r.currency)
         end
 
