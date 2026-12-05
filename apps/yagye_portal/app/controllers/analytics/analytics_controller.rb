@@ -15,6 +15,12 @@ module Analytics
       rows       = filter_rows_by_query(rows, query, group_by_method: merchant) if query.present?
       total_fees = rows.sum(&:total_fees)
 
+      momo_breakdown = if merchant
+        Payments::FeeStatementQuery.new(
+          payment_scope.where(payment_method: "mobile_money").where.not(provider: "simulator")
+        ).call(from: from, to: to, currency: currency, group_by_method: false)
+      end
+
       render Analytics::FeeStatementView.new(
         rows:             rows,
         total_fees:       total_fees,
@@ -23,7 +29,8 @@ module Analytics
         currency:         currency,
         query:            query,
         has_custom_range: params[:from].present? || params[:to].present?,
-        internal_staff:   current_user.internal_staff?
+        internal_staff:   current_user.internal_staff?,
+        momo_breakdown:   momo_breakdown
       )
     end
 
@@ -48,6 +55,12 @@ module Analytics
       rows     = Payments::ProviderPerformanceQuery.new(payment_scope).call(from: from, to: to, currency: currency, group_by_method: merchant)
       rows     = filter_rows_by_query(rows, query, group_by_method: merchant) if query.present?
 
+      momo_breakdown = if merchant
+        Payments::ProviderPerformanceQuery.new(
+          payment_scope.where(payment_method: "mobile_money")
+        ).call(from: from, to: to, currency: currency, group_by_method: false)
+      end
+
       render Analytics::ProviderPerformanceView.new(
         rows:             rows,
         from:             from,
@@ -55,7 +68,8 @@ module Analytics
         currency:         currency,
         query:            query,
         has_custom_range: params[:from].present? || params[:to].present?,
-        internal_staff:   current_user.internal_staff?
+        internal_staff:   current_user.internal_staff?,
+        momo_breakdown:   momo_breakdown
       )
     end
 

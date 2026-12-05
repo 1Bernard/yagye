@@ -26,7 +26,7 @@ module Analytics
 
     CURRENCY_PREFIXES = { "GHS" => "GH₵", "USD" => "$", "EUR" => "€", "GBP" => "£" }.freeze
 
-    def initialize(rows:, total_fees:, from:, to:, currency:, query: nil, has_custom_range: false, internal_staff: false)
+    def initialize(rows:, total_fees:, from:, to:, currency:, query: nil, has_custom_range: false, internal_staff: false, momo_breakdown: nil)
       @rows             = rows
       @total_fees       = total_fees
       @from             = from
@@ -35,6 +35,7 @@ module Analytics
       @query            = query
       @has_custom_range = has_custom_range
       @internal_staff   = internal_staff
+      @momo_breakdown   = momo_breakdown
     end
 
     def view_template
@@ -51,6 +52,7 @@ module Analytics
         analytics_tabs
         summary_band
         chart_section
+        momo_breakdown_section
         fees_table
       end
     end
@@ -166,6 +168,76 @@ module Analytics
           p(class: "#{TYPE_CAPTION} mt-0.5") { plain subtitle } if subtitle
         end
         block.call
+      end
+    end
+
+    def momo_breakdown_section
+      return if @internal_staff
+      return if @momo_breakdown.blank?
+
+      momo_row = @rows.find { |r| r.provider == "mobile_money" }
+      return unless momo_row
+
+      provider_colors = Payments::VolumeSummaryQuery::PROVIDER_COLORS
+
+      div(class: "#{SURFACE_CARD} mb-5") do
+        div(class: "px-5 pt-4 pb-3 border-b border-gray-100") do
+          div(class: "flex items-center gap-2") do
+            span(class: "w-2 h-2 rounded-full flex-shrink-0", style: "background:#{METHOD_TYPE_COLORS['mobile_money']}")
+            p(class: TYPE_TITLE) { plain "Mobile Money network breakdown" }
+          end
+          p(class: "#{TYPE_CAPTION} mt-0.5") { plain "Fees and volume split across MNO networks within your Mobile Money total" }
+        end
+
+        div(class: "overflow-x-auto") do
+          table(class: "w-full text-sm") do
+            thead do
+              tr(class: "border-b border-gray-100") do
+                th(class: "#{TABLE_CELL} text-left font-medium text-gray-500 w-8 text-right") { plain "#" }
+                th(class: "#{TABLE_CELL} text-left font-medium text-gray-500") { plain "Network" }
+                th(class: "#{TABLE_CELL} text-right font-medium text-gray-500") { plain "Transactions" }
+                th(class: "#{TABLE_CELL} text-right font-medium text-gray-500") { plain "Gross volume" }
+                th(class: "#{TABLE_CELL} text-right font-medium text-gray-500") { plain "Net payout" }
+                th(class: "#{TABLE_CELL} text-right font-medium text-gray-500") { plain "Fees paid" }
+                th(class: "#{TABLE_CELL} text-right font-medium text-gray-500") { plain "Fee %" }
+                th(class: "#{TABLE_CELL} text-right font-medium text-gray-500") { plain "Share" }
+              end
+            end
+            tbody do
+              @momo_breakdown.each_with_index do |r, i|
+                label = PROVIDER_LABELS.fetch(r.provider.to_s, r.provider.to_s.humanize)
+                color = provider_colors.fetch(r.provider.to_s, FALLBACK_CHART_COLORS[i % FALLBACK_CHART_COLORS.size])
+                pct   = r.gross_volume > 0 ? (r.total_fees.to_f / r.gross_volume * 100).round(2) : 0.0
+                share = momo_row.total_fees > 0 ? (r.total_fees.to_f / momo_row.total_fees * 100).round(1) : 0.0
+
+                tr(class: "border-b border-gray-50 hover:bg-gray-50/60 transition-colors") do
+                  td(class: "#{TABLE_CELL} text-right text-gray-400 tabular-nums") { plain (i + 1).to_s }
+                  td(class: TABLE_CELL) do
+                    div(class: "flex items-center gap-2.5") do
+                      span(class: "w-2 h-2 rounded-full flex-shrink-0", style: "background:#{color}")
+                      span(class: TYPE_BODY_MD) { plain label }
+                    end
+                  end
+                  td(class: "#{TABLE_CELL} text-right tabular-nums") { plain number_with_delimiter(r.tx_count) }
+                  td(class: "#{TABLE_CELL} text-right tabular-nums") { plain format_money(r.gross_volume, currency: r.currency) }
+                  td(class: "#{TABLE_CELL} text-right tabular-nums") { plain format_money(r.net_volume, currency: r.currency) }
+                  td(class: "#{TABLE_CELL} text-right font-semibold text-gray-900 tabular-nums") { plain format_money(r.total_fees, currency: r.currency) }
+                  td(class: "#{TABLE_CELL} text-right tabular-nums") do
+                    span(class: "#{BADGE_XS} #{pct > 2.0 ? STATUS_WARNING : STATUS_NEUTRAL}") { plain "#{pct}%" }
+                  end
+                  td(class: "#{TABLE_CELL} text-right tabular-nums") do
+                    div(class: "flex items-center gap-2 justify-end") do
+                      div(class: "w-16 bg-gray-100 rounded-full", style: "height:3px") do
+                        div(class: "rounded-full h-full", style: "width:#{[ share, 100 ].min}%;background:#{color}")
+                      end
+                      span(class: "text-[11px] text-gray-500 tabular-nums") { plain "#{share}%" }
+                    end
+                  end
+                end
+              end
+            end
+          end
+        end
       end
     end
 
