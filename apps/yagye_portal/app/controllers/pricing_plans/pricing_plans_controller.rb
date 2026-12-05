@@ -4,6 +4,7 @@ module PricingPlans
   class PricingPlansController < ApplicationController
     def index
       authorize :pricing_plans, :index?
+      response.set_header("Cache-Control", "no-store")
       result    = CoreApiClient.new.list_pricing_plans
       all_plans = result.success? ? (result.body["data"] || []) : []
 
