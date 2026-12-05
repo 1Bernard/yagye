@@ -41,7 +41,7 @@ module UI
       def view_template
         return empty_state if @labels.empty?
 
-        div(class: "relative group", style: "height:#{@height}px", **stimulus_attrs) do
+        div(class: "relative group overflow-hidden", style: "height:#{@height}px", **stimulus_attrs) do
           div(class: "w-full h-full", data_ui__chart_target: "container")
           download_button
         end

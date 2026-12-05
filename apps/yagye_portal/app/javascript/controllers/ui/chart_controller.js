@@ -31,12 +31,16 @@ export default class extends Controller {
     this.colors = this.readColors()
     this.chart  = echarts.init(this.containerTarget)
     this.chart.setOption(this.buildOption())
-    this.resizeHandler = () => this.chart.resize()
-    window.addEventListener("resize", this.resizeHandler)
+
+    // ResizeObserver catches any container dimension change — including the
+    // app-shell padding-right shift when the AI panel slides open — without
+    // relying on window.resize which doesn't fire for CSS layout changes.
+    this._ro = new ResizeObserver(() => this.chart?.resize())
+    this._ro.observe(this.element)
   }
 
   disconnect() {
-    window.removeEventListener("resize", this.resizeHandler)
+    this._ro?.disconnect()
     this.chart?.dispose()
   }
 
