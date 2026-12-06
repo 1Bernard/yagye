@@ -96,7 +96,7 @@ gem "kamal", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
+gem "image_processing", ">= 2.0.3"
 
 group :development do
   gem "i18n-tasks"
@@ -125,7 +125,7 @@ group :test do
   # Stub Faraday HTTP calls to yagye_core's /internal API.
   # CoreApiClient never raises — WebMock lets us exercise all its code paths
   # (success, error response, network failure) without a running Core server.
-  gem "webmock"
+  gem "webmock", "~> 3.0"
 end
 
 group :development do
