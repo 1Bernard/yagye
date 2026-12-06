@@ -271,6 +271,48 @@ def test_run_skips_sandbox_payments(
     assert not _advisory_path(tmp_lake).exists()
 
 
+def test_run_test_mode_produces_advisory(
+    tmp_lake: Path,
+    duckdb_con,  # type: ignore[no-untyped-def]
+) -> None:
+    """payment_mode='test' aggregates test payments instead of live ones."""
+    prev_rows = [_row(day=_PREV_START, mode="test") for _ in range(8)]
+    cur_rows  = [_row(day=_WEEK_START, mode="test") for _ in range(10)]
+    _write(tmp_lake, prev_rows, _PREV_START)
+    _write(tmp_lake, cur_rows, _WEEK_START)
+
+    merchant_advisory.run(
+        _REF - timedelta(hours=1), _REF,
+        con=duckdb_con, llm_fn=_stub_llm,
+        payment_mode="test",
+    )
+
+    path = _advisory_path(tmp_lake)
+    assert path.exists(), "Advisory Parquet was not written for test mode"
+    row = pq.read_table(path).to_pylist()[0]
+    assert row["payment_count"] == 10
+    assert row["insight_text"] == _MOCK_INSIGHT
+
+
+def test_run_test_mode_ignores_live_payments(
+    tmp_lake: Path,
+    duckdb_con,  # type: ignore[no-untyped-def]
+) -> None:
+    """Live payments must not appear when payment_mode='test'."""
+    prev_rows = [_row(day=_PREV_START, mode="live") for _ in range(8)]
+    cur_rows  = [_row(day=_WEEK_START, mode="live") for _ in range(10)]
+    _write(tmp_lake, prev_rows, _PREV_START)
+    _write(tmp_lake, cur_rows, _WEEK_START)
+
+    merchant_advisory.run(
+        _REF - timedelta(hours=1), _REF,
+        con=duckdb_con, llm_fn=_stub_llm,
+        payment_mode="test",
+    )
+
+    assert not _advisory_path(tmp_lake).exists()
+
+
 def test_run_skips_when_no_silver_data(
     tmp_lake: Path,
     duckdb_con,  # type: ignore[no-untyped-def]

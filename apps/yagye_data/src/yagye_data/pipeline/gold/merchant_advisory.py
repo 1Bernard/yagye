@@ -236,7 +236,15 @@ def run(
     *,
     con: duckdb.DuckDBPyConnection | None = None,
     llm_fn: Callable[[str], str] | None = None,
+    payment_mode: str = "live",
 ) -> None:
+    """Run the merchant advisory gold ETL.
+
+    Args:
+        payment_mode: Which payment mode to aggregate. Defaults to ``'live'``
+            for production. Pass ``'test'`` to exercise the pipeline against
+            simulator data during development.
+    """
     if not settings.anthropic_api_key:
         logger.info("gold.merchant_advisory.skipped", reason="anthropic_api_key_not_set")
         return
@@ -249,6 +257,7 @@ def run(
         "gold.merchant_advisory.start",
         week_start=str(week_start),
         week_end=str(week_end),
+        payment_mode=payment_mode,
     )
 
     silver_glob = s3_uri(settings.silver_bucket, "payments/dt=*/part.parquet")
@@ -272,7 +281,7 @@ def run(
         WITH silver AS (
             SELECT *
             FROM read_parquet('{silver_glob}')
-            WHERE mode = 'live'
+            WHERE mode = '{payment_mode}'
               AND occurred_at::DATE >= DATE '{lookback_start}'
         ),
 

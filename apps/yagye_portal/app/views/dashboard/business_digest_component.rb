@@ -22,12 +22,17 @@ module Dashboard
     private
 
     def digest_state
-      return :locked unless live_mode?
-      return :full if @advisory&.enough_live_weeks? && @advisory&.insight_text.present?
-      :coming_soon
+      if live_mode?
+        return :full if @advisory&.enough_live_weeks? && @advisory&.insight_text.present?
+        :coming_soon
+      else
+        return :full if @advisory&.insight_text.present?
+        :locked
+      end
     end
 
-    def live_mode? = @mode == "live"
+    def live_mode?  = @mode == "live"
+    def simulated?  = !live_mode? && @advisory&.insight_text.present?
 
     def week_range
       return nil unless @advisory
@@ -40,7 +45,7 @@ module Dashboard
 
     def full_digest
       div do
-        digest_card_header(subtitle: week_range)
+        digest_card_header(subtitle: simulated? ? nil : week_range, simulated: simulated?)
         insight_callout(@advisory.insight_text)
         full_stat_grid
         signal_rows
@@ -214,7 +219,7 @@ module Dashboard
     # SHARED HELPERS
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-    def digest_card_header(subtitle: nil)
+    def digest_card_header(subtitle: nil, simulated: false)
       div(class: "flex items-start justify-between gap-2 mb-3.5") do
         div do
           div(class: "flex items-center gap-2 mb-[3px]") do
@@ -225,7 +230,12 @@ module Dashboard
           end
           p(class: "#{TYPE_CAPTION} mt-[2px]") { plain "Your weekly performance insight" }
         end
-        span(class: "#{TYPE_CAPTION} flex-shrink-0 mt-0.5") { plain subtitle } if subtitle
+        if simulated
+          span(class: "flex-shrink-0 text-[10.5px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap",
+               style: "color:#{AMBER};background:#{TINT_AMBER}") { plain "Simulated data" }
+        elsif subtitle
+          span(class: "#{TYPE_CAPTION} flex-shrink-0 mt-0.5") { plain subtitle }
+        end
       end
     end
 
@@ -234,6 +244,11 @@ module Dashboard
           style: "background:#{TINT_BRAND};border:1px solid rgba(61,71,245,0.12)") do
         p(class: "text-[12.5px] font-medium leading-relaxed",
           style: "color:#2D35B8") { plain text }
+        if simulated?
+          p(class: "text-[11px] mt-2 leading-relaxed", style: "color:#6B7280") do
+            plain "Based on your test transactions — insights update with real customer data after you go live."
+          end
+        end
       end
     end
 
