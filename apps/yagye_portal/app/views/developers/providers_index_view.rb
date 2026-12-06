@@ -10,10 +10,11 @@ module Developers
       "bank_transfer" => "Bank"
     }.freeze
 
-    def initialize(connections:, psps:, kyb_locked: false)
+    def initialize(connections:, psps:, kyb_locked: false, live_locked: false)
       @connections = connections
       @psps        = psps
       @kyb_locked  = kyb_locked
+      @live_locked = live_locked
     end
 
     def view_template
@@ -26,7 +27,7 @@ module Developers
           title:    "PSP Providers",
           subtitle: "Connect external payment providers for intelligent routing and failover."
         ) do
-          unless @kyb_locked
+          unless @kyb_locked || @live_locked
             render UI::Button.new(variant: :primary,
                                   href: new_developers_provider_path,
                                   data: { turbo_frame: "drawer-frame" }) do
@@ -38,6 +39,8 @@ module Developers
 
         if @kyb_locked
           render Shared::KybFeatureGate.new(feature: :psp_providers)
+        elsif @live_locked
+          render Shared::LiveModeGate.new(feature: :psp_providers)
         else
           stat_band
           connections_table

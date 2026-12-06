@@ -4,9 +4,10 @@ module Developers
   class MerchantRoutingIndexView < ApplicationComponent
     include UI::Theme
 
-    def initialize(configurations:, kyb_locked: false)
+    def initialize(configurations:, kyb_locked: false, live_locked: false)
       @configurations = configurations
       @kyb_locked     = kyb_locked
+      @live_locked    = live_locked
     end
 
     def view_template
@@ -19,7 +20,7 @@ module Developers
           title:    "Payment Routing",
           subtitle: "Configure how payments are distributed across your connected PSP providers."
         ) do
-          unless @kyb_locked
+          unless @kyb_locked || @live_locked
             render UI::Button.new(variant: :primary, href: new_developers_merchant_routing_path) do
               render UI::Icon.new(:plus, class: ICON_SM)
               plain "New configuration"
@@ -29,6 +30,8 @@ module Developers
 
         if @kyb_locked
           render Shared::KybFeatureGate.new(feature: :merchant_routing)
+        elsif @live_locked
+          render Shared::LiveModeGate.new(feature: :merchant_routing)
         else
           info_banner
           configurations_section

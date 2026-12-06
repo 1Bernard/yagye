@@ -4,11 +4,15 @@ module Developers
   class MerchantRoutingController < ApplicationController
     before_action :require_approved_merchant!
     skip_before_action :require_approved_merchant!, only: :index
+    before_action :require_live_mode!, except: :index
 
     def index
       authorize :developers, :manage_merchant_routing?
       if kyb_locked?
         return render Developers::MerchantRoutingIndexView.new(configurations: [], kyb_locked: true)
+      end
+      if live_locked?
+        return render Developers::MerchantRoutingIndexView.new(configurations: [], live_locked: true)
       end
       result = core.list_routing_configurations(
         scope: "merchant",
@@ -160,6 +164,17 @@ module Developers
 
     def kyb_locked?
       !current_user.internal_staff? && (current_user.merchant_tier || 0) < 2
+    end
+
+    def live_locked?
+      current_user.merchant_user? && Current.mode != "live"
+    end
+
+    def require_live_mode!
+      return if current_user.internal_staff?
+      unless Current.mode == "live"
+        redirect_to developers_merchant_routing_index_path, alert: "Routing management is only available in Live mode."
+      end
     end
 
     def require_approved_merchant!

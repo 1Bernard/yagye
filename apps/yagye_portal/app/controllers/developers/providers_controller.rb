@@ -4,6 +4,7 @@ module Developers
   class ProvidersController < ApplicationController
     before_action :require_approved_merchant!
     skip_before_action :require_approved_merchant!, only: :index
+    before_action :require_live_mode!, except: :index
 
     SUPPORTED_PSPS = [
       { code: "paystack",    label: "Paystack",    color: "#00C3F7", methods: %w[card mobile_money] },
@@ -15,6 +16,9 @@ module Developers
       authorize :developers, :manage_psp_connections?
       if kyb_locked?
         return render Developers::ProvidersIndexView.new(connections: [], psps: SUPPORTED_PSPS, kyb_locked: true)
+      end
+      if live_locked?
+        return render Developers::ProvidersIndexView.new(connections: [], psps: SUPPORTED_PSPS, live_locked: true)
       end
       result = core.list_provider_connections(current_user.merchant_code)
       all = result.success? ? (result.body["data"] || []) : []
@@ -100,6 +104,17 @@ module Developers
 
     def kyb_locked?
       !current_user.internal_staff? && (current_user.merchant_tier || 0) < 2
+    end
+
+    def live_locked?
+      current_user.merchant_user? && Current.mode != "live"
+    end
+
+    def require_live_mode!
+      return if current_user.internal_staff?
+      unless Current.mode == "live"
+        redirect_to developers_providers_path, alert: "PSP management is only available in Live mode."
+      end
     end
 
     def require_approved_merchant!
