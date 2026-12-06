@@ -48,7 +48,8 @@ module Layout
 
     def view_template
       is_ops         = @user.internal_staff?
-      pre_kyb        = !is_ops && !@kyb_approved && !@kyb_submitted
+      @pre_kyb       = !is_ops && !@kyb_approved && !@kyb_submitted
+      pre_kyb        = @pre_kyb
       in_review      = !is_ops && !@kyb_approved && @kyb_submitted
       chat_url       = if is_ops then "/ai/ops-chat"
       elsif pre_kyb then "/onboarding/ai-assist"
@@ -179,6 +180,17 @@ module Layout
             end
             p(style: "font-size:12.5px;line-height:1.5;color:#{MUTED_TEXT};max-width:320px") do
               plain greeting
+            end
+
+            if @pre_kyb
+              a(href: "/verify",
+                style: "display:inline-flex;align-items:center;gap:6px;margin-top:14px;" \
+                       "background:#3D47F5;color:white;font-size:12.5px;font-weight:600;" \
+                       "border-radius:10px;padding:9px 16px;text-decoration:none;" \
+                       "box-shadow:0 2px 8px rgba(61,71,245,0.25)") do
+                plain "Complete your application"
+                span(style: "font-size:14px;line-height:1") { plain "→" }
+              end
             end
           end
 
