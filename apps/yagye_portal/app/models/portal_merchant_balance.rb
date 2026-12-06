@@ -14,30 +14,29 @@ class PortalMerchantBalance < ApplicationRecord
   # +delta+ is a hash of column => signed_integer_amount (negative = deduct).
   # Uses INSERT … ON CONFLICT DO UPDATE with arithmetic to prevent lost updates.
   def self.apply_delta!(merchant_code:, currency:, mode:, delta:, event_id:)
-    conn = connection
-    sql = <<~SQL
-      INSERT INTO portal_merchant_balances
-        (merchant_code, currency, mode, last_applied_at,
-         available, pending, reserved, in_transit, last_event_id)
-      VALUES (
-        #{conn.quote(merchant_code)},
-        #{conn.quote(currency)},
-        #{conn.quote(mode)},
-        NOW(),
-        #{delta.fetch(:available, 0).to_i},
-        #{delta.fetch(:pending, 0).to_i},
-        #{delta.fetch(:reserved, 0).to_i},
-        #{delta.fetch(:in_transit, 0).to_i},
-        #{conn.quote(event_id)}
-      )
-      ON CONFLICT (merchant_code, currency, mode) DO UPDATE SET
-        available       = portal_merchant_balances.available       + EXCLUDED.available,
-        pending         = portal_merchant_balances.pending         + EXCLUDED.pending,
-        reserved        = portal_merchant_balances.reserved        + EXCLUDED.reserved,
-        in_transit      = portal_merchant_balances.in_transit      + EXCLUDED.in_transit,
-        last_event_id   = EXCLUDED.last_event_id,
-        last_applied_at = NOW()
-    SQL
-    conn.execute(sql)
+    sql = sanitize_sql_array([
+      <<~SQL,
+        INSERT INTO portal_merchant_balances
+          (merchant_code, currency, mode, last_applied_at,
+           available, pending, reserved, in_transit, last_event_id)
+        VALUES (?, ?, ?, NOW(), ?, ?, ?, ?, ?)
+        ON CONFLICT (merchant_code, currency, mode) DO UPDATE SET
+          available       = portal_merchant_balances.available       + EXCLUDED.available,
+          pending         = portal_merchant_balances.pending         + EXCLUDED.pending,
+          reserved        = portal_merchant_balances.reserved        + EXCLUDED.reserved,
+          in_transit      = portal_merchant_balances.in_transit      + EXCLUDED.in_transit,
+          last_event_id   = EXCLUDED.last_event_id,
+          last_applied_at = NOW()
+      SQL
+      merchant_code,
+      currency,
+      mode,
+      delta.fetch(:available, 0).to_i,
+      delta.fetch(:pending, 0).to_i,
+      delta.fetch(:reserved, 0).to_i,
+      delta.fetch(:in_transit, 0).to_i,
+      event_id
+    ])
+    connection.execute(sql)
   end
 end

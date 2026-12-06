@@ -3,8 +3,6 @@
 # Stores the merchant's chosen mode (test | live) in the session.
 # Ops users have no mode — this action is merchant-only.
 class PortalModeController < ApplicationController
-  skip_before_action :verify_authenticity_token, raise: false
-
   def update
     skip_authorization
 
