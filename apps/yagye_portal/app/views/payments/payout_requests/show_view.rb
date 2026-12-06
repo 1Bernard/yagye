@@ -37,7 +37,7 @@ module Payments
 
       def right_column
         div(class: "flex flex-col gap-5") do
-          review_card if helpers.policy(@req).review? && @req.pending?
+          review_card if policy(@req).review? && @req.pending?
           outcome_card if @req.reviewed_at.present?
         end
       end

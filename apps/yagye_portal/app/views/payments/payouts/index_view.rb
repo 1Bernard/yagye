@@ -28,7 +28,7 @@ module Payments
             title:    "Payouts",
             subtitle: "Scheduled and completed disbursements to your bank account."
           ) do
-            if Current.mode == "live" && helpers.policy(PortalPayoutRequest).create?
+            if Current.mode == "live" && policy(PortalPayoutRequest).create?
               render UI::Button.new(variant: :primary, href: new_payout_request_path,
                                    data: { turbo_frame: "drawer-frame" }) do
                 render UI::Icon.new(:plus, class: ICON_SM)

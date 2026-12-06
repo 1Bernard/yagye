@@ -219,8 +219,8 @@ module Layout
     end
 
     def notif_nav_badge
-      return unless Current.user
-      count = PortalNotification.for_user(Current.user).unread.count
+      return unless current_user
+      count = PortalNotification.for_user(current_user).unread.count
       style = "display:inline-flex;align-items:center;justify-content:center;min-width:16px;" \
               "height:16px;border-radius:8px;background:#3b82f6;color:#fff;font-size:9px;" \
               "font-weight:700;padding:0 4px;margin-left:4px;flex-shrink:0;"

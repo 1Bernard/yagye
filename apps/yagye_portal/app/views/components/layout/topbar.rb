@@ -201,7 +201,7 @@ module Layout
     end
 
     def user_menu
-      user = Current.user
+      user = current_user
       return unless user
 
       div(style: "position:relative", data: { controller: "dropdown" }) do

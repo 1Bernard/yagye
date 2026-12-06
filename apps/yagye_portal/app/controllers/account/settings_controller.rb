@@ -191,11 +191,7 @@ module Account
       end
 
       pending  = Payouts::PendingSettlementQuery.new(merchant_code).call
-      balance  = Payouts::BalanceSummaryQuery.new(
-        Payment.for_merchant(merchant_code),
-        PortalPayout.for_merchant(merchant_code),
-        settlement_relation: PortalSettlement.for_merchant(merchant_code)
-      ).call
+      balance = merchant_balance_summary(merchant_code)
 
       unsettled_amount = balance&.dig(:balance) || 0
       currency         = balance&.dig(:currency) || pending[:currency] || "GHS"

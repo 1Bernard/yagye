@@ -80,7 +80,7 @@ module Payments
               if logo
                 div(class: "w-7 h-7 rounded-full bg-white border border-gray-100 flex items-center justify-center overflow-hidden p-0.5",
                     title: Payment::PROVIDERS.fetch(@network.to_s, "")) do
-                  img(src: helpers.asset_path(logo), alt: Payment::PROVIDERS.fetch(@network.to_s, @network.to_s), class: "w-full h-full object-contain")
+                  img(src: asset_path(logo), alt: Payment::PROVIDERS.fetch(@network.to_s, @network.to_s), class: "w-full h-full object-contain")
                 end
               end
               span(class: "inline-flex items-center px-2.5 py-1 rounded-full text-[12px] font-semibold #{css}") do
@@ -332,7 +332,7 @@ module Payments
           div(class: "flex items-center gap-1.5") do
             if logo
               div(class: "w-5 h-5 rounded-full bg-white border border-gray-100 flex items-center justify-center overflow-hidden p-0.5 flex-shrink-0") do
-                img(src: helpers.asset_path(logo), alt: name, class: "w-full h-full object-contain")
+                img(src: asset_path(logo), alt: name, class: "w-full h-full object-contain")
               end
             end
             plain name

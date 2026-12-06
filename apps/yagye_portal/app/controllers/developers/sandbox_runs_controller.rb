@@ -19,7 +19,7 @@ module Developers
         subtotal_amount: 25_000,
         total_amount:    25_000,
         description:     "Order #001",
-        checkout_url:    "https://pay.yagye.com/s/#{session_id}",
+        checkout_url:    "#{ENV.fetch("CHECKOUT_BASE_URL", "https://pay.yagye.com")}/s/#{session_id}",
         success_url:     "https://yourstore.com/success?session_id={CHECKOUT_SESSION_ID}",
         cancel_url:      "https://yourstore.com/cart",
         collect_email:   true,

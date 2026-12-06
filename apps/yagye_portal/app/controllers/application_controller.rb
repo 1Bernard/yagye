@@ -137,9 +137,8 @@ class ApplicationController < ActionController::Base
     payload[:mode]          = Current.mode
   end
 
-  # PaperTrail — records the current user's email as the change author.
   def user_for_paper_trail
-    current_user&.email
+    current_user&.user_code
   end
 
   def after_sign_in_path_for(resource)
@@ -242,6 +241,14 @@ class ApplicationController < ActionController::Base
     else
       items.select { |i| Payment::TEST_MODES.include?(i["mode"]) }
     end
+  end
+
+  def merchant_balance_summary(merchant_code)
+    Payouts::BalanceSummaryQuery.new(
+      Payment.for_merchant(merchant_code),
+      PortalPayout.for_merchant(merchant_code),
+      settlement_relation: PortalSettlement.for_merchant(merchant_code)
+    ).call
   end
 
   def rewrite_presigned_url(url)

@@ -198,12 +198,8 @@ class DashboardController < ApplicationController
 
   def payout_balance_data
     return nil if current_user.internal_staff?
-    code       = current_user.merchant_code
-    Payouts::BalanceSummaryQuery.new(
-      Payment.for_merchant(code),
-      PortalPayout.for_merchant(code),
-      settlement_relation: PortalSettlement.for_merchant(code)
-    ).call
+    code = current_user.merchant_code
+    merchant_balance_summary(code)
   rescue StandardError
     nil
   end

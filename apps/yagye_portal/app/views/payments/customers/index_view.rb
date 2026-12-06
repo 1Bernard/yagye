@@ -204,8 +204,8 @@ module Payments
           t.actions do |c|
             if c["id"]
               path = merchant_app_id \
-                ? helpers.merchant_customer_path(merchant_app_id, c["id"]) \
-                : helpers.customer_path(c["id"])
+                ? merchant_customer_path(merchant_app_id, c["id"]) \
+                : customer_path(c["id"])
               a(href: path, class: DROPDOWN_ITEM) do
                 render UI::Icon.new(:eye, class: ICON_SM)
                 plain "View"

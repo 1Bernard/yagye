@@ -201,22 +201,19 @@ module Ai
       scope      = scoped_payments
       month_start = Time.current.beginning_of_month
 
-      # Unique customers by MSISDN (MoMo) or email (card/bank)
-      msisdn_ids = scope.where.not(customer_msisdn: [ nil, "" ]).distinct.pluck(:customer_msisdn)
-      email_ids  = scope.where(customer_msisdn: [ nil, "" ]).where.not(customer_email: [ nil, "" ])
-                        .distinct.pluck(:customer_email)
-      total_unique = (msisdn_ids + email_ids).uniq.size
+      customer_key = Arel.sql("COALESCE(NULLIF(customer_msisdn,''), customer_email)")
 
-      # New this month: first payment on record is within this month
-      new_msisdn = scope.where(customer_msisdn: msisdn_ids)
-                        .group(:customer_msisdn)
-                        .having("MIN(created_at) >= ?", month_start)
-                        .count.size
-      new_email  = scope.where(customer_msisdn: [ nil, "" ]).where(customer_email: email_ids)
-                        .group(:customer_email)
-                        .having("MIN(created_at) >= ?", month_start)
-                        .count.size
-      new_this_month = new_msisdn + new_email
+      total_unique = scope
+        .select("COUNT(DISTINCT #{customer_key}) AS cnt")
+        .first
+        .cnt
+        .to_i
+
+      new_this_month = scope
+        .group(customer_key)
+        .having("MIN(created_at) >= ?", month_start)
+        .count
+        .size
 
       # Top 5 customers by total paid amount — amounts only, no PII sent to LLM.
       # Group by customer AND currency to avoid summing GHS and USD minor units together.
