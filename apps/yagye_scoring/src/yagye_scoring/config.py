@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     # ── Service ───────────────────────────────────────────────────────────────
     app_env: str = "development"
     port: int = 8000
+    # Shared secret for internal service-to-service auth.
+    # Set SCORING_API_KEY in production; leave empty to disable auth in dev.
+    api_key: str = ""
 
     # ── S3 / Floci ────────────────────────────────────────────────────────────
     s3_endpoint_url: str | None = None

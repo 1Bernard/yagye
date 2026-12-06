@@ -21,6 +21,10 @@ config :simulator, Simulator.Web.Endpoint,
 
 config :simulator, :ecto_repos, [Simulator.Repo]
 
+# Session cookie signing salt — not secret (security comes from secret_key_base),
+# but kept longer than the trivial "sim_salt" to prevent cross-app reuse.
+config :simulator, session_signing_salt: "sim_session_v1_change_in_prod_xr9q"
+
 config :simulator, Oban,
   repo: Simulator.Repo,
   queues: [webhooks: 5, wallet_prompts: 10]

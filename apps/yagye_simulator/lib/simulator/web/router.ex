@@ -22,6 +22,10 @@ defmodule Simulator.Web.Router do
     })
   end
 
+  pipeline :admin_auth do
+    plug(Simulator.Web.Plugs.AuthenticateAdmin)
+  end
+
   # ── Health check (unauthenticated — used by blackbox probe and Docker healthcheck) ──
 
   scope "/", Simulator.Web.Controllers do
@@ -64,10 +68,10 @@ defmodule Simulator.Web.Router do
     get("/swaggerui", OpenApiSpex.Plug.SwaggerUI, path: "/api/openapi")
   end
 
-  # ── LiveView admin (unauthenticated — dev tool, add auth before staging) ─────
+  # ── LiveView admin (protected by SIMULATOR_ADMIN_SECRET HTTP Basic Auth) ─────
 
   scope "/admin", Simulator.Web do
-    pipe_through(:browser)
+    pipe_through([:browser, :admin_auth])
 
     live("/scenarios", Live.ScenarioLive, :index)
     live("/charges", Live.ChargeLive, :index)

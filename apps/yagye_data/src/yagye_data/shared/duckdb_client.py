@@ -12,6 +12,16 @@ import duckdb
 from yagye_data.config import settings
 
 
+def _duckdb_literal(val: str) -> str:
+    """Escape a string for safe interpolation into a DuckDB SET statement.
+
+    DuckDB SET does not support parameterised values, so we escape single-quotes
+    (SQL-standard doubling) and strip newlines. Values come from application
+    config (env vars), not user input, so the attack surface is minimal.
+    """
+    return val.replace("'", "''").replace("\n", "").replace("\r", "")
+
+
 def get_connection() -> duckdb.DuckDBPyConnection:
     """Return a new in-memory DuckDB connection pre-configured for S3/Floci."""
     con = duckdb.connect()
@@ -23,18 +33,23 @@ def get_connection() -> duckdb.DuckDBPyConnection:
 
     if settings.s3_endpoint_url:
         # Strip http(s):// prefix — DuckDB wants the host:port form
-        endpoint = settings.s3_endpoint_url.removeprefix("https://").removeprefix("http://")
+        endpoint = _duckdb_literal(
+            settings.s3_endpoint_url.removeprefix("https://").removeprefix("http://")
+        )
+        key_id = _duckdb_literal(settings.s3_access_key_id)
+        secret = _duckdb_literal(settings.s3_secret_access_key)
+        region = _duckdb_literal(settings.s3_region)
         con.execute(f"""
-            SET s3_endpoint        = '{endpoint}';
-            SET s3_access_key_id   = '{settings.s3_access_key_id}';
-            SET s3_secret_access_key = '{settings.s3_secret_access_key}';
-            SET s3_region          = '{settings.s3_region}';
-            SET s3_url_style       = 'path';
-            SET s3_use_ssl         = false;
+            SET s3_endpoint          = '{endpoint}';
+            SET s3_access_key_id     = '{key_id}';
+            SET s3_secret_access_key = '{secret}';
+            SET s3_region            = '{region}';
+            SET s3_url_style         = 'path';
+            SET s3_use_ssl           = false;
         """)
     else:
         # Real AWS — rely on instance profile or env credentials
-        con.execute(f"SET s3_region = '{settings.s3_region}';")
+        con.execute(f"SET s3_region = '{_duckdb_literal(settings.s3_region)}';")
 
     return con
 

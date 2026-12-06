@@ -375,7 +375,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
                     <button
                       type="button"
                       class="co-copy-btn"
-                      onclick={"navigator.clipboard.writeText('#{@virtual_account["account_number"]}').then(()=>{this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',2000)})"}
+                      onclick={"navigator.clipboard.writeText(#{Jason.encode!(@virtual_account["account_number"] || "")}).then(()=>{this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',2000)})"}
                     >Copy</button>
                   </div>
                 </div>

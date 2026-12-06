@@ -2,6 +2,9 @@ import Config
 
 config :simulator, Simulator.Repo, show_sensitive_data_on_connection_error: true
 
+# Allow ?api_key= query param in dev only (admin browser download links).
+config :simulator, allow_api_key_query_param: true
+
 config :logger, level: :debug
 
 config :logger, :default_handler,

@@ -11,18 +11,21 @@ defmodule Simulator.Web.Plugs.AuthenticateAccount do
     authenticate(conn, key)
   end
 
-  # Header takes precedence; query param is a fallback for browser download links
-  # in the local admin UI (dev/test only — never expose this in production).
+  # Header is the canonical method. Query param fallback is only enabled in dev
+  # (config :simulator, allow_api_key_query_param: true) so it never leaks into
+  # access logs in staging or production.
   defp extract_key(conn) do
     case get_req_header(conn, "x-api-key") do
       [key] ->
         key
 
       _ ->
-        conn
-        |> Plug.Conn.fetch_query_params()
-        |> Map.get(:query_params)
-        |> Map.get("api_key")
+        if Application.get_env(:simulator, :allow_api_key_query_param, false) do
+          conn
+          |> Plug.Conn.fetch_query_params()
+          |> Map.get(:query_params)
+          |> Map.get("api_key")
+        end
     end
   end
 

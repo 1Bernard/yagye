@@ -4,7 +4,7 @@ defmodule Simulator.Web.Endpoint do
   @session_options [
     store: :cookie,
     key: "_simulator_key",
-    signing_salt: "sim_salt",
+    signing_salt: Application.compile_env(:simulator, :session_signing_salt, "sim_session_v1_change_in_prod_xr9q"),
     same_site: "Lax"
   ]
 

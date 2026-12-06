@@ -102,7 +102,7 @@ defmodule Simulator.Web.Controllers.ChargeController do
     conn |> put_status(500) |> json(%{error: "charge_not_created"})
   end
 
-  defp render_error(conn, reason) do
-    conn |> put_status(422) |> json(%{error: inspect(reason)})
+  defp render_error(conn, _reason) do
+    conn |> put_status(422) |> json(%{error: "charge_error"})
   end
 end

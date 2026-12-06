@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from yagye_scoring.config import settings
@@ -16,6 +16,7 @@ configure_logging(use_json=settings.use_json_logging)
 
 import openlit  # noqa: E402 — must come after configure_logging
 
+from yagye_scoring.dependencies import verify_api_key  # noqa: E402
 from yagye_scoring.registry import ModelRegistry  # noqa: E402
 from yagye_scoring.routers import churn, recon, reserve, risk, routing, velocity  # noqa: E402
 
@@ -44,12 +45,14 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.include_router(routing.router)
-app.include_router(risk.router)
-app.include_router(reserve.router)
-app.include_router(churn.router)
-app.include_router(velocity.router)
-app.include_router(recon.router)
+_auth = [Depends(verify_api_key)]
+
+app.include_router(routing.router, dependencies=_auth)
+app.include_router(risk.router, dependencies=_auth)
+app.include_router(reserve.router, dependencies=_auth)
+app.include_router(churn.router, dependencies=_auth)
+app.include_router(velocity.router, dependencies=_auth)
+app.include_router(recon.router, dependencies=_auth)
 
 
 @app.get("/health", tags=["ops"])

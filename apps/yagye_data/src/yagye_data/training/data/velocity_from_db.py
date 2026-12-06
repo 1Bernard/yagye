@@ -83,12 +83,16 @@ JOIN peak_hour p ON t.msisdn_hash = p.msisdn_hash
 ORDER BY p.max_attempt_1h DESC
 """
 
+# Pre-escape at module load so the string isn't rebuilt on every training run.
+# DuckDB's postgres_query() receives SQL as a string literal, so inner single
+# quotes must be doubled (SQL-standard escaping).  _PG_SQL is a static constant
+# with no dynamic content, so this is safe.
+_PG_SQL_ESCAPED = _PG_SQL.replace("'", "''")
+
 
 def load_velocity_features() -> pd.DataFrame:
     """Return a DataFrame of velocity features + heuristic label from Core DB."""
     import duckdb
-
-    escaped = _PG_SQL.replace("'", "''")
 
     con = duckdb.connect()
     try:
@@ -97,7 +101,7 @@ def load_velocity_features() -> pd.DataFrame:
             f"ATTACH '{settings.database_url}' AS core (TYPE POSTGRES, READ_ONLY);"
         )
         df = con.execute(
-            f"FROM postgres_query('core', '{escaped}')"
+            f"FROM postgres_query('core', '{_PG_SQL_ESCAPED}')"
         ).df()
     finally:
         con.close()

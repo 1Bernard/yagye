@@ -25,7 +25,9 @@ class Settings(BaseSettings):
     ml_models_bucket: str = "yagye-ml-models"
 
     # ── Database (pre-P14 outbox polling) ─────────────────────────────────────
-    database_url: str = "postgresql://postgres:postgres@localhost:5432/yagye_core_dev"
+    # Must be set via DATABASE_URL env var — no credential default to avoid
+    # hardcoded secrets.  Local dev: add to .env (see .env.example).
+    database_url: str = ""
     # Set to sync merchant advisory insights into the portal DB after each gold run.
     portal_database_url: str = ""
 

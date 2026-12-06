@@ -118,7 +118,7 @@ export const YagyeSignupForm = () => {
   const [loading, setLoading]     = useState(false);
 
   const portalBase = (): string =>
-    (typeof window !== 'undefined' && (window as any).__PORTAL_URL) || 'http://localhost:3000';
+    (typeof window !== 'undefined' && (window as any).__PORTAL_URL) || '';
 
   const clearErr = (key: string) =>
     setErrors(p => { const n = { ...p }; delete n[key]; return n; });
