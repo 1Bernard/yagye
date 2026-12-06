@@ -17,6 +17,7 @@ class NotificationMailer < ApplicationMailer
     @notification = notification
     @subject      = EVENT_SUBJECTS.fetch(notification.event_type, notification.title)
     @action_url   = notification.link ? portal_url(notification.link) : portal_root_url
+    @settings_url = portal_url("/settings?tab=notifications")
 
     mail(to: user.email, subject: "[Yagye] #{@subject}")
   end

@@ -15,23 +15,25 @@ module Ai
   class AnthropicClient
     PROVIDERS = {
       "groq" => {
-        url:   "https://api.groq.com/openai/v1/",
-        model: "qwen/qwen3.8-27b",
-        key_env: "GROQ_API_KEY"
+        url:        "https://api.groq.com/openai/v1/",
+        model:      "qwen/qwen3.8-27b",
+        key_env:    "GROQ_API_KEY",
+        max_tokens: 900
       },
       "gemini" => {
-        url:   "https://generativelanguage.googleapis.com/v1beta/openai/",
-        model: "gemini-2.0-flash",
-        key_env: "GEMINI_API_KEY"
+        url:        "https://generativelanguage.googleapis.com/v1beta/openai/",
+        model:      "gemini-2.0-flash",
+        key_env:    "GEMINI_API_KEY",
+        max_tokens: 2048
       },
       "anthropic" => {
-        url:   "https://api.anthropic.com/v1/",
-        model: "claude-sonnet-5-5",
-        key_env: "ANTHROPIC_API_KEY"
+        url:        "https://api.anthropic.com/v1/",
+        model:      "claude-sonnet-5-5",
+        key_env:    "ANTHROPIC_API_KEY",
+        max_tokens: 2048
       }
     }.freeze
 
-    MAX_TOKENS    = 2048
     MAX_TOOL_ITERS = 5
 
     Result = Struct.new(:text, :error, keyword_init: true) do
@@ -76,7 +78,7 @@ module Ai
 
       body = {
         model:      @provider[:model],
-        max_tokens: MAX_TOKENS,
+        max_tokens: @provider[:max_tokens],
         system:     system,
         messages:   [ {
           role:    "user",
@@ -174,7 +176,7 @@ module Ai
     def call_api(messages:, tools:)
       body = {
         model:      @provider[:model],
-        max_tokens: MAX_TOKENS,
+        max_tokens: @provider[:max_tokens],
         messages:   messages
       }
 
