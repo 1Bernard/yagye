@@ -566,7 +566,7 @@ module Dashboard
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     def show_business_digest_widget?
-      !@is_ops && (@advisory_mode == "live" || @advisory&.insight_text.present?)
+      !@is_ops && @advisory_mode == "live"
     end
 
     def show_dashboard_api_keys_widget?

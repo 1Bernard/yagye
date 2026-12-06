@@ -13,6 +13,9 @@ class DashboardController < ApplicationController
     return head :not_found if current_user.internal_staff?
 
     code = current_user.merchant_code
+    mode = Current.mode.presence || "live"
+    return head :not_found unless mode == "live"
+
     advisory = MerchantAdvisory.latest_for(code)
     return head :not_found if advisory.nil?
 
@@ -266,7 +269,7 @@ class DashboardController < ApplicationController
     return nil if current_user.internal_staff?
 
     mode     = Current.mode.presence || "live"
-    advisory = MerchantAdvisory.latest_for(current_user.merchant_code)
+    advisory = mode == "live" ? MerchantAdvisory.latest_for(current_user.merchant_code) : nil
     { mode: mode, advisory: advisory }
   rescue StandardError
     nil

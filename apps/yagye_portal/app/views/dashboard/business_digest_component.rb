@@ -22,17 +22,12 @@ module Dashboard
     private
 
     def digest_state
-      if live_mode?
-        return :full if @advisory&.enough_live_weeks? && @advisory&.insight_text.present?
-        :coming_soon
-      else
-        return :full if @advisory&.insight_text.present?
-        :locked
-      end
+      return :locked unless live_mode?
+      return :full if @advisory&.enough_live_weeks? && @advisory&.insight_text.present?
+      :coming_soon
     end
 
-    def live_mode?  = @mode == "live"
-    def simulated?  = !live_mode? && @advisory&.insight_text.present?
+    def live_mode? = @mode == "live"
 
     def week_range
       return nil unless @advisory
@@ -45,7 +40,7 @@ module Dashboard
 
     def full_digest
       div do
-        digest_card_header(subtitle: simulated? ? nil : week_range, simulated: simulated?)
+        digest_card_header(subtitle: week_range)
         insight_callout(@advisory.insight_text)
         full_stat_grid
         signal_rows
@@ -190,28 +185,38 @@ module Dashboard
                style: "color:#{BRAND};background:#{TINT_BRAND}") { plain "Live only" }
         end
 
-        div(class: "grid grid-cols-3 gap-[1px] bg-gray-100 rounded-xl overflow-hidden mb-5 opacity-25 select-none pointer-events-none blur-[2px]") do
-          locked_mock_cell("Revenue",  "GHS 12,480")
-          locked_mock_cell("Payments", "94")
-          locked_mock_cell("Success",  "97.8%")
+        div(class: "rounded-xl p-4 mb-4 bg-gray-50 border border-gray-100") do
+          p(class: "text-[11px] font-semibold text-gray-400 uppercase tracking-widest mb-3") { plain "What's inside" }
+          div(class: "flex flex-col gap-2.5") do
+            locked_feature_row(:wallet,    "Weekly revenue vs prior week")
+            locked_feature_row(:clock,     "Peak trading day & time")
+            locked_feature_row(:users,     "New and returning customer signals")
+            locked_feature_row(:sparkles,  "AI-written performance insight")
+          end
         end
 
-        div(class: "py-2 text-center") do
-          p(class: "text-[13px] font-medium text-gray-500") do
-            plain "Go live to unlock your business digest."
+        div do
+          div(class: "flex items-center justify-between mb-1.5") do
+            p(class: TYPE_MICRO) { plain "Progress to first digest" }
+            p(class: TYPE_MICRO) { plain "0 of 2 weeks" }
+          end
+          div(class: "bg-gray-100 rounded-full", style: "height:4px") do
+            div(class: "rounded-full h-full", style: "width:0%;background:#{BRAND}")
           end
         end
       end
 
-      div(class: "pt-3.5 border-t border-gray-100 mt-2") do
-        p(class: TYPE_CAPTION) { plain "Available in live mode only." }
+      div(class: "pt-3.5 border-t border-gray-100 mt-4") do
+        p(class: TYPE_CAPTION) { plain "Go live and complete 2 trading weeks to unlock." }
       end
     end
 
-    def locked_mock_cell(label, value)
-      div(class: "bg-white px-3 py-3") do
-        p(class: "text-[9.5px] font-semibold text-gray-400 uppercase tracking-widest mb-[2px]") { plain label }
-        p(class: "text-[12.5px] font-bold text-gray-900 tabular-nums") { plain value }
+    def locked_feature_row(icon, label)
+      div(class: "flex items-center gap-2.5") do
+        span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
+          render UI::Icon.new(icon, class: "w-full h-full")
+        end
+        p(class: TYPE_BODY_MD) { plain label }
       end
     end
 
@@ -219,7 +224,7 @@ module Dashboard
     # SHARED HELPERS
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-    def digest_card_header(subtitle: nil, simulated: false)
+    def digest_card_header(subtitle: nil)
       div(class: "flex items-start justify-between gap-2 mb-3.5") do
         div do
           div(class: "flex items-center gap-2 mb-[3px]") do
@@ -230,12 +235,7 @@ module Dashboard
           end
           p(class: "#{TYPE_CAPTION} mt-[2px]") { plain "Your weekly performance insight" }
         end
-        if simulated
-          span(class: "flex-shrink-0 text-[10.5px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap",
-               style: "color:#{AMBER};background:#{TINT_AMBER}") { plain "Simulated data" }
-        elsif subtitle
-          span(class: "#{TYPE_CAPTION} flex-shrink-0 mt-0.5") { plain subtitle }
-        end
+        span(class: "#{TYPE_CAPTION} flex-shrink-0 mt-0.5") { plain subtitle } if subtitle
       end
     end
 
@@ -244,11 +244,6 @@ module Dashboard
           style: "background:#{TINT_BRAND};border:1px solid rgba(61,71,245,0.12)") do
         p(class: "text-[12.5px] font-medium leading-relaxed",
           style: "color:#2D35B8") { plain text }
-        if simulated?
-          p(class: "text-[11px] mt-2 leading-relaxed", style: "color:#6B7280") do
-            plain "Based on your test transactions — insights update with real customer data after you go live."
-          end
-        end
       end
     end
 
