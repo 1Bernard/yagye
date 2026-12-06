@@ -39,8 +39,10 @@ module Layout
       drawer_shell
       modal_shell
       if current_user
-        kyb_ok_for_ai = current_user.merchant_user? ? kyb_banner_progress&.approved? : true
-        render Layout::AiChatPanel.new(user: current_user, kyb_approved: kyb_ok_for_ai != false)
+        kyb_for_ai    = current_user.merchant_user? ? kyb_banner_progress : nil
+        kyb_approved  = kyb_for_ai ? kyb_for_ai.approved? : true
+        kyb_submitted = kyb_for_ai ? (kyb_for_ai.all_complete? && !kyb_approved) : false
+        render Layout::AiChatPanel.new(user: current_user, kyb_approved: kyb_approved, kyb_submitted: kyb_submitted)
       end
       if (guide = setup_guide_progress)
         render Layout::SetupGuide.new(progress: guide)

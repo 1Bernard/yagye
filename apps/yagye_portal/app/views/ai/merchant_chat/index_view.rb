@@ -23,8 +23,18 @@ module Ai
         { icon: :arrow_right,   label: "How do I go live?",          desc: "Steps from approval to first real payment" }
       ].freeze
 
-      def initialize(kyb_approved: true)
-        @kyb_approved = kyb_approved
+      PENDING_REVIEW_SUGGESTIONS = [
+        { icon: :clock,         label: "How long does review take?",   desc: "Typical KYB review timeline"               },
+        { icon: :hash,          label: "How do I test a payment?",     desc: "Use the simulator while you wait"           },
+        { icon: :layers,        label: "What unlocks after approval?", desc: "PSP providers, routing, live payments"      },
+        { icon: :check_circle,  label: "What was submitted?",         desc: "Review your application details"             },
+        { icon: :mail,          label: "Will I be notified?",         desc: "How Yagye contacts you with updates"         },
+        { icon: :arrow_right,   label: "What's next after approval?", desc: "Steps from approval to your first payment"  }
+      ].freeze
+
+      def initialize(kyb_approved: true, kyb_submitted: false)
+        @kyb_approved  = kyb_approved
+        @kyb_submitted = kyb_submitted
       end
 
       def view_template
@@ -179,14 +189,23 @@ module Ai
       end
 
       def welcome_section
-        pre_kyb     = !@kyb_approved
+        pre_kyb     = !@kyb_approved && !@kyb_submitted
+        in_review   = !@kyb_approved && @kyb_submitted
         headline    = pre_kyb ? "How can I help today?" : "What would you like to explore?"
         subheadline = if pre_kyb
           "Complete your KYB application to start accepting live payments."
+        elsif in_review
+          "Your application is submitted and under review. Typically takes 2–3 business days."
         else
           "Ask about your payment volume, channel performance, payout balances, or attach a CSV to reconcile."
         end
-        suggestions = pre_kyb ? ONBOARDING_SUGGESTIONS : SUGGESTIONS
+        suggestions = if pre_kyb
+          ONBOARDING_SUGGESTIONS
+        elsif in_review
+          PENDING_REVIEW_SUGGESTIONS
+        else
+          SUGGESTIONS
+        end
 
         div(class: "flex flex-col items-center justify-center min-h-full px-6 pb-16 pt-8",
             data: { ai_page_target: "welcome" }) do
@@ -279,7 +298,13 @@ module Ai
                          "box-shadow:0 4px 16px rgba(0,0,0,0.04);padding:12px 14px 10px") do
                 textarea(name: "message",
                          rows: 1,
-                         placeholder: (!@kyb_approved ? "Ask Yagye AI about KYB, testing payments, or going live…" : "Ask Yagye AI about your payments, settlements, or balances…"),
+                         placeholder: (if !@kyb_approved && !@kyb_submitted
+                                        "Ask Yagye AI about KYB, testing payments, or going live…"
+                                      elsif !@kyb_approved && @kyb_submitted
+                                        "Ask about review timelines, testing, or what happens after approval…"
+                                      else
+                                        "Ask Yagye AI about your payments, settlements, or balances…"
+                                      end),
                          class: "w-full resize-none border-0 bg-transparent text-[14px] " \
                                 "leading-relaxed placeholder-gray-400 outline-none max-h-[140px]",
                          style: "color:#{INK}",

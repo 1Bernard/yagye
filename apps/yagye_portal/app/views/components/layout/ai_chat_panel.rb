@@ -31,14 +31,25 @@ module Layout
       { icon: :arrow_right,   label: "How do I go live?",         desc: "Steps from approval to first real payment" }
     ].freeze
 
-    def initialize(user:, kyb_approved: true)
-      @user        = user
-      @kyb_approved = kyb_approved
+    PENDING_REVIEW_SUGGESTIONS = [
+      { icon: :clock,         label: "How long does review take?",   desc: "Typical KYB review timeline"               },
+      { icon: :hash,          label: "How do I test a payment?",     desc: "Use the simulator while you wait"           },
+      { icon: :layers,        label: "What unlocks after approval?", desc: "PSP providers, routing, live payments"      },
+      { icon: :check_circle,  label: "What was submitted?",         desc: "Review your application details"             },
+      { icon: :mail,          label: "Will I be notified?",         desc: "How Yagye contacts you with updates"         },
+      { icon: :arrow_right,   label: "What's next after approval?", desc: "Steps from approval to your first payment"  }
+    ].freeze
+
+    def initialize(user:, kyb_approved: true, kyb_submitted: false)
+      @user          = user
+      @kyb_approved  = kyb_approved
+      @kyb_submitted = kyb_submitted
     end
 
     def view_template
       is_ops         = @user.internal_staff?
-      pre_kyb        = !is_ops && !@kyb_approved
+      pre_kyb        = !is_ops && !@kyb_approved && !@kyb_submitted
+      in_review      = !is_ops && !@kyb_approved && @kyb_submitted
       chat_url       = if is_ops then "/ai/ops-chat"
       elsif pre_kyb then "/onboarding/ai-assist"
       else "/ai/chat"
@@ -49,6 +60,8 @@ module Layout
         "Analyze payments, check provider health, review risk flags, and more."
       elsif pre_kyb
         "Complete your KYB application to start accepting live payments."
+      elsif in_review
+        "Your application is submitted and under review. Typically takes 2–3 business days."
       else
         "Check balances, review payments, and understand your activity."
       end
@@ -56,6 +69,8 @@ module Layout
         OPS_SUGGESTIONS
       elsif pre_kyb
         ONBOARDING_SUGGESTIONS
+      elsif in_review
+        PENDING_REVIEW_SUGGESTIONS
       else
         MERCHANT_SUGGESTIONS
       end

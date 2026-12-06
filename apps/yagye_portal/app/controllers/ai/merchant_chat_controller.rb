@@ -64,8 +64,10 @@ module Ai
 
     def index
       skip_authorization
-      kyb_ok = kyb_banner_progress&.approved? != false
-      render Ai::MerchantChat::IndexView.new(kyb_approved: kyb_ok)
+      kyb           = kyb_banner_progress
+      kyb_approved  = kyb ? kyb.approved? : true
+      kyb_submitted = kyb ? (kyb.all_complete? && !kyb_approved) : false
+      render Ai::MerchantChat::IndexView.new(kyb_approved: kyb_approved, kyb_submitted: kyb_submitted)
     end
 
     def create
