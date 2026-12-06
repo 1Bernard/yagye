@@ -119,9 +119,13 @@ defmodule YagyeCore.Risk.ScoringClient do
   end
 
   defp atomize_keys(map) when is_map(map) do
-    Map.new(map, fn {k, v} -> {String.to_atom(k), v} end)
-  rescue
-    _ -> map
+    Map.new(map, fn {k, v} ->
+      try do
+        {String.to_existing_atom(k), v}
+      rescue
+        ArgumentError -> {k, v}
+      end
+    end)
   end
 
   defp atomize_keys(other), do: other

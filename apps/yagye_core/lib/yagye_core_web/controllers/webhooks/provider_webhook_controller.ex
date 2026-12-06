@@ -153,9 +153,14 @@ defmodule YagyeCoreWeb.Controllers.Webhooks.ProviderWebhookController do
   # We validate against each v1 token; Stripe may include multiple (key rotation).
   defp verify_stripe_signature(_raw_body, nil, _credential), do: {:error, :invalid_signature}
 
+  # Stripe's own library enforces a 300-second tolerance window to prevent replay attacks.
+  @stripe_timestamp_tolerance 300
+
   defp verify_stripe_signature(raw_body, sig_header, %{"stripe_webhook_secret" => webhook_secret}) do
     with {timestamp, v1_tokens} <- parse_stripe_sig(sig_header),
-         true <- is_binary(timestamp) and v1_tokens != [] do
+         true <- is_binary(timestamp) and v1_tokens != [],
+         {ts_int, ""} <- Integer.parse(timestamp),
+         true <- abs(System.os_time(:second) - ts_int) <= @stripe_timestamp_tolerance do
       signed_payload = "#{timestamp}.#{raw_body}"
 
       expected =
