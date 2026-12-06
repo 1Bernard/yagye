@@ -54,7 +54,6 @@ module Layout
       elsif pre_kyb then "/onboarding/ai-assist"
       else "/ai/chat"
       end
-      @full_page_url = pre_kyb ? "/verify" : chat_url
       first_name     = @user.full_name.to_s.split.first.presence || "there"
       greeting       = if is_ops
         "Analyze payments, check provider health, review risk flags, and more."
@@ -118,7 +117,7 @@ module Layout
           end
         end
 
-        # Right: New chat · History · Full view · Close
+        # Right: New chat · History · Close
         div(class: "flex items-center gap-1 flex-shrink-0") do
           button(type: "button",
                  class: "topbar-icon-btn w-7 h-7 rounded-lg flex items-center justify-center",
@@ -134,14 +133,6 @@ module Layout
                  title: "Conversation history",
                  data: { action: "click->ai-chat#showThreads" }) do
             span(class: "flex w-[13.5px] h-[13.5px]") { render UI::Icon.new(:clock, class: "w-full h-full") }
-          end
-
-          a(href: @full_page_url,
-            class: "topbar-icon-btn flex items-center gap-1 px-2 h-7 rounded-lg no-underline",
-            style: "color:#{MUTED_TEXT}",
-            title: "Open full view") do
-            span(class: "flex w-[12.5px] h-[12.5px]") { render UI::Icon.new(:external_link, class: "w-full h-full") }
-            span(class: "text-[11.5px] font-medium") { plain "Full view" }
           end
 
           button(type: "button",
