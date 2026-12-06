@@ -16,6 +16,11 @@ defmodule YagyeCheckout.CoreClient do
     get("/internal/invoices/#{URI.encode_www_form(public_id)}/view")
   end
 
+  @doc "Fetches receipt data for the customer-facing receipt page."
+  def get_receipt(public_id) do
+    get("/internal/payments/#{URI.encode_www_form(public_id)}/receipt")
+  end
+
   @doc "Creates a checkout session from a payment link slug. Returns token for redirect."
   def create_session_from_link(slug, opts \\ []) do
     body = %{slug: slug}

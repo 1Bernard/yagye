@@ -1,4 +1,4 @@
-defmodule YagyeCoreWeb.Controllers.Public.ReceiptHTML do
+defmodule YagyeCheckoutWeb.ReceiptHTML do
   @moduledoc false
 
   use Phoenix.Component
@@ -12,13 +12,6 @@ defmodule YagyeCoreWeb.Controllers.Public.ReceiptHTML do
   end
 
   def format_amount(_, _), do: "—"
-
-  # Returns {symbol, number_string} for hero display with separate styling.
-  def format_amount_parts(amount, currency) when is_integer(amount) do
-    {currency_symbol(currency), :erlang.float_to_binary(amount / 100.0, decimals: 2)}
-  end
-
-  def format_amount_parts(_, _), do: {"", "—"}
 
   def format_method("mobile_money"), do: "Mobile Money"
   def format_method("card"), do: "Card"
@@ -40,10 +33,6 @@ defmodule YagyeCoreWeb.Controllers.Public.ReceiptHTML do
 
   def format_datetime(%DateTime{} = dt) do
     Calendar.strftime(dt, "%d %b %Y, %I:%M %p UTC")
-  end
-
-  def show_powered_by?(settings) do
-    Map.get(settings, "show_powered_by", true) != false
   end
 
   # Renders a simple SVG barcode from the hex chars in a public_id.

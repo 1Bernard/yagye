@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Receipt · <%= @data.merchant.trading_name %></title>
+  <title>Receipt · <%= @receipt["merchant"]["trading_name"] %></title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" />
@@ -454,29 +454,29 @@
 </head>
 <body>
   <%
-    payment      = @data.payment
-    merchant     = @data.merchant
-    customer     = @data.customer
-    config       = @data.checkout_config
-    settings     = merchant.receipt_settings || %{}
-    network      = Map.get(payment.metadata || %{}, "network")
-    short_ref    = payment.public_id |> String.slice(-8, 8) |> String.upcase()
-    logo_url     = config && config.logo_url
-    display_name = (config && config.display_name) || merchant.trading_name
+    payment      = @receipt["payment"]
+    merchant     = @receipt["merchant"]
+    customer     = @receipt["customer"]
+    config       = @receipt["checkout_config"]
+    settings     = merchant["receipt_settings"] || %{}
+    network      = Map.get(payment["metadata"] || %{}, "network")
+    short_ref    = payment["public_id"] |> String.slice(-8, 8) |> String.upcase()
+    logo_url     = config && config["logo_url"]
+    display_name = (config && config["display_name"]) || merchant["trading_name"]
     initials     = display_name |> String.split() |> Enum.take(2)
                      |> Enum.map(&String.first/1) |> Enum.join() |> String.upcase()
     custom_note  = Map.get(settings, "custom_note")
-    is_refunded  = payment.state in ["refunded", "partially_refunded"]
+    is_refunded  = payment["state"] in ["refunded", "partially_refunded"]
     refunded_amt =
       cond do
-        is_integer(payment.refunded_amount) and payment.refunded_amount > 0 ->
-          payment.refunded_amount
-        payment.state == "refunded" ->
-          payment.amount
+        is_integer(payment["refunded_amount"]) and payment["refunded_amount"] > 0 ->
+          payment["refunded_amount"]
+        payment["state"] == "refunded" ->
+          payment["amount"]
         true ->
           0
       end
-    net_paid_amt = max(payment.amount - refunded_amt, 0)
+    net_paid_amt = max(payment["amount"] - refunded_amt, 0)
     is_partial_refund = is_refunded and net_paid_amt > 0
   %>
 
@@ -492,8 +492,8 @@
         <% end %>
         <div class="merchant-title-group">
           <span class="merchant-name"><%= display_name %></span>
-          <%= if payment.mode && payment.mode != "live" do %>
-            <span class={"mode-badge mode-badge--#{payment.mode}"}><%= String.capitalize(payment.mode) %></span>
+          <%= if payment["mode"] && payment["mode"] != "live" do %>
+            <span class={"mode-badge mode-badge--#{payment["mode"]}"}><%= String.capitalize(payment["mode"]) %></span>
           <% end %>
           <%= if is_refunded do %>
             <span class="status-badge"><%= if is_partial_refund, do: "Partially refunded", else: "Refunded" %></span>
@@ -502,7 +502,7 @@
       </div>
       <div class="header-meta">
         <span class="receipt-num">No. <%= short_ref %></span>
-        <span class="receipt-date"><%= format_datetime(payment.inserted_at) %></span>
+        <span class="receipt-date"><%= format_datetime(payment["inserted_at"]) %></span>
       </div>
     </div>
 
@@ -512,13 +512,13 @@
         <div class="party-icon">↩️</div>
         <h1 class="thankyou"><%= if is_partial_refund, do: "Payment partially refunded", else: "Payment refunded" %></h1>
         <p class="confirm-msg">
-          A refund of <strong><%= format_amount(refunded_amt, payment.currency) %></strong> has been issued for reference <strong class="ref-accent"><%= short_ref %></strong>.
+          A refund of <strong><%= format_amount(refunded_amt, payment["currency"]) %></strong> has been issued for reference <strong class="ref-accent"><%= short_ref %></strong>.
         </p>
       <% else %>
         <div class="party-icon">🎉</div>
         <h1 class="thankyou">Thank you for your payment!</h1>
         <p class="confirm-msg">
-          Your reference <strong class="ref-accent"><%= short_ref %></strong> has been confirmed.<%= if customer && customer.name do %> We appreciate your business, <%= customer.name %>.<% end %>
+          Your reference <strong class="ref-accent"><%= short_ref %></strong> has been confirmed.<%= if customer && customer["name"] do %> We appreciate your business, <%= customer["name"] %>.<% end %>
         </p>
       <% end %>
     </div>
@@ -535,10 +535,10 @@
       <div class="line-item">
         <span class="item-num">1</span>
         <div class="item-body">
-          <span class="item-desc"><%= payment.description || "Checkout payment" %></span>
-          <span class="item-method"><%= format_method(payment.method) %><%= if payment.method == "mobile_money" && network do %> · <%= format_network(network) %><% end %></span>
+          <span class="item-desc"><%= payment["description"] || "Checkout payment" %></span>
+          <span class="item-method"><%= format_method(payment["method"]) %><%= if payment["method"] == "mobile_money" && network do %> · <%= format_network(network) %><% end %></span>
         </div>
-        <span class="item-amount"><%= format_amount(payment.amount, payment.currency) %></span>
+        <span class="item-amount"><%= format_amount(payment["amount"], payment["currency"]) %></span>
       </div>
     </div>
 
@@ -547,25 +547,25 @@
       <%= if is_refunded do %>
         <div class="total-subrow">
           <span class="total-subrow-label">Original amount</span>
-          <span class="total-subrow-value"><%= format_amount(payment.amount, payment.currency) %></span>
+          <span class="total-subrow-value"><%= format_amount(payment["amount"], payment["currency"]) %></span>
         </div>
         <div class="total-subrow">
           <span class="total-subrow-label">Refunded</span>
-          <span class="total-subrow-value total-subrow-value--refund">−<%= format_amount(refunded_amt, payment.currency) %></span>
+          <span class="total-subrow-value total-subrow-value--refund">−<%= format_amount(refunded_amt, payment["currency"]) %></span>
         </div>
         <div class="total-main" style="padding-top: 8px; border-top: 1px solid var(--border-med);">
           <span class="total-label">Net Paid</span>
-          <span class="total-value"><%= format_amount(net_paid_amt, payment.currency) %></span>
+          <span class="total-value"><%= format_amount(net_paid_amt, payment["currency"]) %></span>
         </div>
       <% else %>
         <div class="total-main">
           <span class="total-label">Total</span>
-          <span class="total-value"><%= format_amount(payment.amount, payment.currency) %></span>
+          <span class="total-value"><%= format_amount(payment["amount"], payment["currency"]) %></span>
         </div>
       <% end %>
       <div class="total-method">
         <span class="total-method-label">Payment method</span>
-        <span class="total-method-value"><%= format_method(payment.method) %><%= if payment.method == "mobile_money" && network do %> · <%= format_network(network) %><% end %></span>
+        <span class="total-method-value"><%= format_method(payment["method"]) %><%= if payment["method"] == "mobile_money" && network do %> · <%= format_network(network) %><% end %></span>
       </div>
     </div>
 
@@ -583,13 +583,13 @@
 
     <!-- ⑧ Barcode -->
     <div class="barcode-wrap">
-      <%= barcode_svg(payment.public_id) %>
+      <%= barcode_svg(payment["public_id"]) %>
     </div>
 
     <!-- ⑨ Footer -->
     <div class="receipt-footer">
       <div class="footer-left">
-        <p><%= merchant.default_currency %> · <%= merchant.country %></p>
+        <p><%= merchant["default_currency"] %> · <%= merchant["country"] %></p>
       </div>
       <%= if Map.get(settings, "show_powered_by") != false do %>
         <div class="secured-by">

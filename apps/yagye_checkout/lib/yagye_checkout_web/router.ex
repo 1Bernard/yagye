@@ -30,6 +30,11 @@ defmodule YagyeCheckoutWeb.Router do
     live "/:id", YagyeCheckoutWeb.Live.InvoiceLive, :show
   end
 
+  scope "/r" do
+    pipe_through :browser
+    get "/:public_id", YagyeCheckoutWeb.ReceiptController, :show
+  end
+
   scope "/s" do
     pipe_through :browser
     live "/:token", YagyeCheckoutWeb.Live.CheckoutLive, :index

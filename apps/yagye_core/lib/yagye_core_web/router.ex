@@ -46,6 +46,7 @@ defmodule YagyeCoreWeb.Router do
 
   alias YagyeCoreWeb.Controllers.Internal.InvoicesController, as: InternalInvoicesController
   alias YagyeCoreWeb.Controllers.Internal.InvoiceViewController
+  alias YagyeCoreWeb.Controllers.Internal.ReceiptViewController
 
   alias YagyeCoreWeb.Controllers.Internal.CheckoutSessionsController,
     as: InternalCheckoutSessionsController
@@ -60,7 +61,6 @@ defmodule YagyeCoreWeb.Router do
   alias YagyeCoreWeb.Controllers.Internal.PricingController, as: InternalPricingController
   alias YagyeCoreWeb.Controllers.Internal.ProviderConnectionsController
   alias YagyeCoreWeb.Controllers.Internal.ReceiptSettingsController
-  alias YagyeCoreWeb.Controllers.Public.ReceiptController
 
   alias YagyeCoreWeb.Controllers.Internal.SettlementBatchesController,
     as: InternalSettlementBatchesController
@@ -114,12 +114,6 @@ defmodule YagyeCoreWeb.Router do
   scope "/" do
     get("/health", YagyeCoreWeb.HealthController, :check)
     get("/metrics", YagyeCoreWeb.MetricsController, :index)
-  end
-
-  # Public receipt pages — no auth required
-  scope "/" do
-    pipe_through :browser
-    get("/r/:public_id", ReceiptController, :show)
   end
 
   scope "/provider-webhooks" do
@@ -385,6 +379,7 @@ defmodule YagyeCoreWeb.Router do
     post("/invoices/presign-pdf", InternalInvoicesController, :presign_pdf)
     get("/invoices/:id", InternalInvoicesController, :show)
     get("/invoices/:public_id/view", InvoiceViewController, :show)
+    get("/payments/:public_id/receipt", ReceiptViewController, :show)
     patch("/invoices/:id", InternalInvoicesController, :update)
     post("/invoices/:id/issue", InternalInvoicesController, :issue)
     post("/invoices/:id/void", InternalInvoicesController, :void)
