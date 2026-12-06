@@ -37,8 +37,9 @@ module Shared
       }
     }.freeze
 
-    def initialize(feature:)
-      @cfg = FEATURES.fetch(feature)
+    def initialize(feature:, kyb_submitted: false)
+      @cfg           = FEATURES.fetch(feature)
+      @kyb_submitted = kyb_submitted
     end
 
     def view_template
@@ -135,16 +136,31 @@ module Shared
             end
           end
 
-          a(href: verify_path,
-            class: "kyb-gate-cta",
-            style: "display: block; background: #{BRAND}; color: white; font-weight: 600; " \
-                   "font-size: 13.5px; border-radius: 10px; padding: 12px 20px; " \
-                   "text-decoration: none; margin-bottom: 10px") do
-            plain "Complete KYB Application  →"
-          end
-
-          p(style: "font-size: 12px; color: #9CA3AF") do
-            plain "Usually reviewed within 1–2 business days"
+          if @kyb_submitted
+            div(style: "display: flex; align-items: center; justify-content: center; gap: 8px; " \
+                       "background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; " \
+                       "padding: 12px 20px; margin-bottom: 10px") do
+              span(style: "display: flex; width: 16px; height: 16px; color: #D97706; flex-shrink: 0") do
+                render UI::Icon.new(:clock, class: "w-full h-full")
+              end
+              span(style: "font-size: 13.5px; font-weight: 600; color: #92400E") do
+                plain "Application submitted — under review"
+              end
+            end
+            p(style: "font-size: 12px; color: #9CA3AF") do
+              plain "Expect a response within 1–2 business days"
+            end
+          else
+            a(href: verify_path,
+              class: "kyb-gate-cta",
+              style: "display: block; background: #{BRAND}; color: white; font-weight: 600; " \
+                     "font-size: 13.5px; border-radius: 10px; padding: 12px 20px; " \
+                     "text-decoration: none; margin-bottom: 10px") do
+              plain "Complete KYB Application  →"
+            end
+            p(style: "font-size: 12px; color: #9CA3AF") do
+              plain "Usually reviewed within 1–2 business days"
+            end
           end
         end
       end

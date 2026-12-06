@@ -26,6 +26,17 @@ module Shared
           "Visual graph editor — no code required"
         ],
         note: "Routing rules only apply to live transactions."
+      },
+      reserves: {
+        icon:     :lock,
+        title:    "Rolling Reserves — Live Mode Only",
+        subtitle: "Reserve holds and forecasts only apply to live settlements. Switch to Live mode to view your reserve activity.",
+        bullets:  [
+          "Real-time visibility into held, released, and drawn balances",
+          "30-, 60-, and 90-day rolling release forecasts",
+          "Per-transaction reserve hold breakdown and exports"
+        ],
+        note: "No reserve holds are created in Test mode."
       }
     }.freeze
 

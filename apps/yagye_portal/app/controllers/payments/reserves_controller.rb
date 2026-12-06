@@ -17,8 +17,11 @@ module Payments
 
     def index
       authorize :reserve, :index?, policy_class: ReservePolicy
-      if kyb_locked? || Current.mode != "live"
-        return render Payments::Reserves::IndexView.new(kyb_locked: true)
+      if kyb_locked?
+        return render Payments::Reserves::IndexView.new(kyb_locked: true, kyb_submitted: kyb_submitted?)
+      end
+      if Current.mode != "live"
+        return render Payments::Reserves::IndexView.new(live_locked: true)
       end
 
       client       = CoreApiClient.new
@@ -77,6 +80,10 @@ module Payments
 
     def kyb_locked?
       !current_user.internal_staff? && (current_user.merchant_tier || 0) < 3
+    end
+
+    def kyb_submitted?
+      !current_user.internal_staff? && (current_user.merchant_tier || 0) >= 2
     end
 
     def stream_reserve_csv(holds)
