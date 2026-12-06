@@ -106,11 +106,6 @@ defmodule YagyeCoreWeb.Router do
     plug(:accepts, ["json"])
   end
 
-  pipeline :browser do
-    plug :accepts, ["html"]
-    plug :put_secure_browser_headers
-  end
-
   scope "/" do
     get("/health", YagyeCoreWeb.HealthController, :check)
     get("/metrics", YagyeCoreWeb.MetricsController, :index)
