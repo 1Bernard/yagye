@@ -98,11 +98,21 @@ defmodule YagyeCore.Risk.ScoringClient do
 
   defp extra_req_opts, do: Application.get_env(:yagye_core, :scoring_req_opts, [])
 
+  defp scoring_headers do
+    case Application.get_env(:yagye_core, :scoring)[:api_key] do
+      key when is_binary(key) and key != "" -> [{"x-api-key", key}]
+      _ -> []
+    end
+  end
+
   defp post(path, body) do
     cfg = Application.get_env(:yagye_core, :scoring)
     url = cfg[:service_url] <> path
     timeout = cfg[:timeout_ms]
-    opts = [json: body, receive_timeout: timeout, retry: false] ++ extra_req_opts()
+
+    opts =
+      [json: body, receive_timeout: timeout, retry: false, headers: scoring_headers()] ++
+        extra_req_opts()
 
     case Req.post(url, opts) do
       {:ok, %Req.Response{status: 200, body: resp_body}} ->

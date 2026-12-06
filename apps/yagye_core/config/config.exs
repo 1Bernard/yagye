@@ -18,6 +18,7 @@ config :yagye_core,
 # Flip RISK_ML_ENABLED=true and ROUTING_ML_ROLLOUT_PERCENT>0 to activate.
 config :yagye_core, :scoring,
   service_url: System.get_env("SCORING_SERVICE_URL", "http://localhost:8001"),
+  api_key: System.get_env("SCORING_API_KEY", ""),
   risk_ml_enabled: System.get_env("RISK_ML_ENABLED", "false") == "true",
   routing_ml_rollout_percent:
     String.to_integer(System.get_env("ROUTING_ML_ROLLOUT_PERCENT", "0")),

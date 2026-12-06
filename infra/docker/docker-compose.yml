@@ -131,6 +131,7 @@ services:
       RECEIPT_BASE_URL: "http://localhost:4000"
       # P20 — Scoring service (shadow mode; rollout percent stays 0 until post-P22)
       SCORING_SERVICE_URL: http://yagye_scoring:8000
+      SCORING_API_KEY: ${SCORING_API_KEY:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     # Run migrations then start server. YagyeCore.Release.migrate/0 is idempotent.
@@ -176,6 +177,7 @@ services:
       PORT: "4001"
       PHX_HOST: localhost
       DB_SSL_VERIFY_NONE: "1"
+      SIMULATOR_ADMIN_SECRET: ${SIMULATOR_ADMIN_SECRET:-}
       # Observability — send OTLP traces to Alloy
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer ${OTLP_BEARER_TOKEN:-yagye_dev_otlp_token}"
@@ -682,6 +684,7 @@ services:
       # Shadow mode: both rollout percents stay 0 until post-P22 activation
       ROUTING_ML_ROLLOUT_PERCENT: 0
       RISK_ML_ROLLOUT_PERCENT: 0
+      SCORING_API_KEY: ${SCORING_API_KEY:-}
       # Observability — OpenTelemetry + OpenLIT (ADR-0028)
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
