@@ -109,6 +109,7 @@ class Users::SessionsController < Devise::SessionsController
 
     totp = ROTP::TOTP.new(secret, issuer: "Yagye")
     unless totp.verify(params[:otp_code].to_s.gsub(/\s+/, ""), drift_behind: 15, drift_ahead: 15)
+      UserAuditEvents::Record.call(user: user, event_type: :totp_enrollment_failed, request: request)
       redirect_to users_totp_enrollment_path, alert: "Invalid code. Make sure your authenticator is showing the current code and try again."
       return
     end
