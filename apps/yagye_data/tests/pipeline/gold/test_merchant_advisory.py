@@ -156,7 +156,7 @@ def test_run_produces_parquet_with_insight(
     _write(tmp_lake, prev_rows, _PREV_START)
     _write(tmp_lake, cur_rows, _WEEK_START)
 
-    merchant_advisory.run(_REF - timedelta(hours=1), _REF, con=duckdb_con, llm_fn=_stub_llm)
+    merchant_advisory.run(_REF, con=duckdb_con, llm_fn=_stub_llm)
 
     path = _advisory_path(tmp_lake)
     assert path.exists(), "Advisory Parquet was not written"
@@ -184,7 +184,7 @@ def test_run_week_on_week_deltas(
     _write(tmp_lake, prev_rows, _PREV_START)
     _write(tmp_lake, cur_rows, _WEEK_START)
 
-    merchant_advisory.run(_REF - timedelta(hours=1), _REF, con=duckdb_con, llm_fn=_stub_llm)
+    merchant_advisory.run(_REF, con=duckdb_con, llm_fn=_stub_llm)
 
     tbl = pq.read_table(_advisory_path(tmp_lake))
     row = tbl.to_pylist()[0]
@@ -219,7 +219,7 @@ def test_run_customer_cohort_counts(
     _write(tmp_lake, prev_rows, _PREV_START)
     _write(tmp_lake, cur_rows, _WEEK_START)
 
-    merchant_advisory.run(_REF - timedelta(hours=1), _REF, con=duckdb_con, llm_fn=_stub_llm)
+    merchant_advisory.run(_REF, con=duckdb_con, llm_fn=_stub_llm)
 
     tbl = pq.read_table(_advisory_path(tmp_lake))
     row = tbl.to_pylist()[0]
@@ -239,7 +239,7 @@ def test_run_skips_merchant_below_min_payments(
     _write(tmp_lake, prev_rows, _PREV_START)
     _write(tmp_lake, cur_rows, _WEEK_START)
 
-    merchant_advisory.run(_REF - timedelta(hours=1), _REF, con=duckdb_con, llm_fn=_stub_llm)
+    merchant_advisory.run(_REF, con=duckdb_con, llm_fn=_stub_llm)
 
     assert not _advisory_path(tmp_lake).exists()
 
@@ -252,7 +252,7 @@ def test_run_skips_merchant_below_min_live_weeks(
     cur_rows = [_row(day=_WEEK_START) for _ in range(10)]
     _write(tmp_lake, cur_rows, _WEEK_START)
 
-    merchant_advisory.run(_REF - timedelta(hours=1), _REF, con=duckdb_con, llm_fn=_stub_llm)
+    merchant_advisory.run(_REF, con=duckdb_con, llm_fn=_stub_llm)
 
     assert not _advisory_path(tmp_lake).exists()
 
@@ -266,7 +266,7 @@ def test_run_skips_sandbox_payments(
     _write(tmp_lake, prev_rows, _PREV_START)
     _write(tmp_lake, cur_rows, _WEEK_START)
 
-    merchant_advisory.run(_REF - timedelta(hours=1), _REF, con=duckdb_con, llm_fn=_stub_llm)
+    merchant_advisory.run(_REF, con=duckdb_con, llm_fn=_stub_llm)
 
     assert not _advisory_path(tmp_lake).exists()
 
@@ -282,7 +282,7 @@ def test_run_test_mode_produces_advisory(
     _write(tmp_lake, cur_rows, _WEEK_START)
 
     merchant_advisory.run(
-        _REF - timedelta(hours=1), _REF,
+        _REF,
         con=duckdb_con, llm_fn=_stub_llm,
         payment_mode="test",
     )
@@ -305,7 +305,7 @@ def test_run_test_mode_ignores_live_payments(
     _write(tmp_lake, cur_rows, _WEEK_START)
 
     merchant_advisory.run(
-        _REF - timedelta(hours=1), _REF,
+        _REF,
         con=duckdb_con, llm_fn=_stub_llm,
         payment_mode="test",
     )
@@ -317,7 +317,7 @@ def test_run_skips_when_no_silver_data(
     tmp_lake: Path,
     duckdb_con,  # type: ignore[no-untyped-def]
 ) -> None:
-    merchant_advisory.run(_REF - timedelta(hours=1), _REF, con=duckdb_con, llm_fn=_stub_llm)
+    merchant_advisory.run(_REF, con=duckdb_con, llm_fn=_stub_llm)
     assert not _advisory_path(tmp_lake).exists()
 
 
@@ -341,7 +341,7 @@ def test_run_skips_when_api_key_absent(
     cur_rows = [_row(day=_WEEK_START) for _ in range(10)]
     _write(tmp_lake, cur_rows, _WEEK_START)
 
-    merchant_advisory.run(_REF - timedelta(hours=1), _REF, con=duckdb_con, llm_fn=_stub_llm)
+    merchant_advisory.run(_REF, con=duckdb_con, llm_fn=_stub_llm)
     assert not _advisory_path(tmp_lake).exists()
 
 
@@ -359,7 +359,7 @@ def test_run_writes_empty_insight_on_llm_error(
     _write(tmp_lake, prev_rows, _PREV_START)
     _write(tmp_lake, cur_rows, _WEEK_START)
 
-    merchant_advisory.run(_REF - timedelta(hours=1), _REF, con=duckdb_con, llm_fn=_failing_llm)
+    merchant_advisory.run(_REF, con=duckdb_con, llm_fn=_failing_llm)
 
     # Row is still written — empty insight is better than a missing row
     path = _advisory_path(tmp_lake)

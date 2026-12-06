@@ -9,8 +9,7 @@ class DashboardController < ApplicationController
   end
 
   def business_digest_drawer
-    authorize :dashboard, :index?
-    return head :not_found if current_user.internal_staff?
+    authorize :dashboard, :business_digest?
 
     code = current_user.merchant_code
     mode = Current.mode.presence || "live"

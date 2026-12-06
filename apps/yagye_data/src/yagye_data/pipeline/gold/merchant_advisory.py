@@ -32,8 +32,11 @@ from yagye_data.shared.s3_client import s3_uri
 logger = get_logger(__name__)
 
 # Thresholds — merchants below either threshold are skipped this week.
-_MIN_PAYMENTS: int = 5     # live payments in the current week
-_MIN_LIVE_WEEKS: int = 2   # distinct ISO weeks with live activity (90-day window)
+# Keep in sync with MerchantAdvisory#enough_live_weeks? in the portal model.
+_MIN_PAYMENTS: int = 5     # payments in the current week
+_MIN_LIVE_WEEKS: int = 2   # distinct ISO weeks with activity (90-day window)
+
+_VALID_PAYMENT_MODES: frozenset[str] = frozenset({"live", "test", "sandbox"})
 
 _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -190,7 +193,7 @@ def _sync_to_portal_db(rows: list[dict[str, Any]], week_end: date) -> None:
     """
 
     try:
-        with psycopg.connect(portal_db_url, autocommit=True) as conn:
+        with psycopg.connect(portal_db_url) as conn:
             with conn.cursor() as cur:
                 for row in rows:
                     cur.execute(sql, {
@@ -231,7 +234,6 @@ def _sync_to_portal_db(rows: list[dict[str, Any]], week_end: date) -> None:
 
 
 def run(
-    window_start: datetime,
     window_end: datetime,
     *,
     con: duckdb.DuckDBPyConnection | None = None,
@@ -241,10 +243,15 @@ def run(
     """Run the merchant advisory gold ETL.
 
     Args:
+        window_end: Reference timestamp; the last completed Mon–Sun week
+            relative to this point is aggregated.
         payment_mode: Which payment mode to aggregate. Defaults to ``'live'``
             for production. Pass ``'test'`` to exercise the pipeline against
             simulator data during development.
     """
+    if payment_mode not in _VALID_PAYMENT_MODES:
+        raise ValueError(f"Invalid payment_mode: {payment_mode!r}")
+
     if not settings.anthropic_api_key:
         logger.info("gold.merchant_advisory.skipped", reason="anthropic_api_key_not_set")
         return
@@ -259,6 +266,7 @@ def run(
         week_end=str(week_end),
         payment_mode=payment_mode,
     )
+
 
     silver_glob = s3_uri(settings.silver_bucket, "payments/dt=*/part.parquet")
     try:
@@ -281,7 +289,7 @@ def run(
         WITH silver AS (
             SELECT *
             FROM read_parquet('{silver_glob}')
-            WHERE mode = '{payment_mode}'
+            WHERE mode = $payment_mode
               AND occurred_at::DATE >= DATE '{lookback_start}'
         ),
 
@@ -431,7 +439,7 @@ def run(
           AND COALESCE(lw.completed_live_weeks, 0) >= {_MIN_LIVE_WEEKS}
     """
 
-    result = con.execute(sql)
+    result = con.execute(sql, {"payment_mode": payment_mode})
     columns = [col[0] for col in result.description]
     raw_rows = [dict(zip(columns, row)) for row in result.fetchall()]
 

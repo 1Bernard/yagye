@@ -14,7 +14,6 @@ module Dashboard
         case digest_state
         when :full        then full_digest
         when :coming_soon then coming_soon_state
-        when :locked      then locked_state
         end
       end
     end
@@ -151,8 +150,8 @@ module Dashboard
 
         div do
           div(class: "flex items-center justify-between mb-1.5") do
-            p(class: TYPE_MICRO) { plain "Progress" }
-            p(class: TYPE_MICRO) { plain "0 of 2 weeks" }
+            p(class: TYPE_MICRO) { plain "Until first digest" }
+            p(class: TYPE_MICRO) { plain "2 live weeks" }
           end
           div(class: "bg-gray-100 rounded-full", style: "height:4px") do
             div(class: "rounded-full h-full", style: "width:0%;background:#{BRAND}")
@@ -162,61 +161,6 @@ module Dashboard
 
       div(class: "pt-3.5 border-t border-gray-100 mt-4") do
         p(class: TYPE_CAPTION) { plain "Insight unlocks after week 2 on live mode." }
-      end
-    end
-
-    # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    # LOCKED (sandbox / simulation)
-    # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-    def locked_state
-      div do
-        div(class: "flex items-start justify-between gap-2 mb-4") do
-          div do
-            div(class: "flex items-center gap-2 mb-[3px]") do
-              span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
-                render UI::Icon.new(:sparkles, class: "w-full h-full")
-              end
-              p(class: TYPE_TITLE) { plain "Business Digest" }
-            end
-            p(class: "#{TYPE_CAPTION} mt-[2px]") { plain "Your weekly performance insight" }
-          end
-          span(class: "flex-shrink-0 text-[10.5px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap",
-               style: "color:#{BRAND};background:#{TINT_BRAND}") { plain "Live only" }
-        end
-
-        div(class: "rounded-xl p-4 mb-4 bg-gray-50 border border-gray-100") do
-          p(class: "text-[11px] font-semibold text-gray-400 uppercase tracking-widest mb-3") { plain "What's inside" }
-          div(class: "flex flex-col gap-2.5") do
-            locked_feature_row(:wallet,    "Weekly revenue vs prior week")
-            locked_feature_row(:clock,     "Peak trading day & time")
-            locked_feature_row(:users,     "New and returning customer signals")
-            locked_feature_row(:sparkles,  "AI-written performance insight")
-          end
-        end
-
-        div do
-          div(class: "flex items-center justify-between mb-1.5") do
-            p(class: TYPE_MICRO) { plain "Progress to first digest" }
-            p(class: TYPE_MICRO) { plain "0 of 2 weeks" }
-          end
-          div(class: "bg-gray-100 rounded-full", style: "height:4px") do
-            div(class: "rounded-full h-full", style: "width:0%;background:#{BRAND}")
-          end
-        end
-      end
-
-      div(class: "pt-3.5 border-t border-gray-100 mt-4") do
-        p(class: TYPE_CAPTION) { plain "Go live and complete 2 trading weeks to unlock." }
-      end
-    end
-
-    def locked_feature_row(icon, label)
-      div(class: "flex items-center gap-2.5") do
-        span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
-          render UI::Icon.new(icon, class: "w-full h-full")
-        end
-        p(class: TYPE_BODY_MD) { plain label }
       end
     end
 
@@ -243,7 +187,7 @@ module Dashboard
       div(class: "rounded-xl p-3.5 mb-4",
           style: "background:#{TINT_BRAND};border:1px solid rgba(61,71,245,0.12)") do
         p(class: "text-[12.5px] font-medium leading-relaxed",
-          style: "color:#2D35B8") { plain text }
+          style: "color:#{BRAND_DARK}") { plain text }
       end
     end
 

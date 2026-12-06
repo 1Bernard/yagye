@@ -44,7 +44,7 @@ module Dashboard
       div(class: "px-5 py-5 border-b border-gray-100") do
         div(class: "rounded-xl p-4",
             style: "background:#{TINT_BRAND};border:1px solid rgba(61,71,245,0.12)") do
-          p(class: "text-[13px] font-medium leading-relaxed", style: "color:#2D35B8") do
+          p(class: "text-[13px] font-medium leading-relaxed", style: "color:#{BRAND_DARK}") do
             plain @advisory.insight_text
           end
         end

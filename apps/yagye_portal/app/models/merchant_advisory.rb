@@ -13,11 +13,4 @@ class MerchantAdvisory < ApplicationRecord
     completed_live_weeks.to_i >= 2
   end
 
-  def revenue_delta_direction
-    revenue_delta_pct.to_f >= 0 ? :up : :down
-  end
-
-  def payment_delta_direction
-    payment_delta_pct.to_f >= 0 ? :up : :down
-  end
 end

@@ -8,7 +8,8 @@
 #   4. Tailwind JIT must scan app/components/**/*.rb for class detection.
 module UI
   module Theme
-    BRAND = "#3D47F5"
+    BRAND      = "#3D47F5"
+    BRAND_DARK = "#2D35B8"  # used for text on TINT_BRAND backgrounds (insight callouts)
 
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     # TYPE SCALE — single source of truth for hierarchy.

@@ -6,4 +6,9 @@ class DashboardPolicy < ApplicationPolicy
   def index?
     user.present?
   end
+
+  # Only merchant users have a business digest; ops never do.
+  def business_digest?
+    user.present? && !user.internal_staff?
+  end
 end
