@@ -15,7 +15,8 @@ module Developers
     def index
       authorize :developers, :manage_psp_connections?
       if kyb_locked?
-        return render Developers::ProvidersIndexView.new(connections: [], psps: SUPPORTED_PSPS, kyb_locked: true)
+        return render Developers::ProvidersIndexView.new(connections: [], psps: SUPPORTED_PSPS,
+                                                         kyb_locked: true, kyb_submitted: kyb_submitted?)
       end
       if live_locked?
         return render Developers::ProvidersIndexView.new(connections: [], psps: SUPPORTED_PSPS, live_locked: true)
@@ -103,7 +104,11 @@ module Developers
     private
 
     def kyb_locked?
-      !current_user.internal_staff? && (current_user.merchant_tier || 0) < 2
+      !current_user.internal_staff? && (current_user.merchant_tier || 0) < 3
+    end
+
+    def kyb_submitted?
+      !current_user.internal_staff? && (current_user.merchant_tier || 0) >= 2
     end
 
     def live_locked?
@@ -119,9 +124,9 @@ module Developers
 
     def require_approved_merchant!
       return if current_user.internal_staff?
-      unless (current_user.merchant_tier || 0) >= 2
+      unless (current_user.merchant_tier || 0) >= 3
         redirect_to developers_path,
-          alert: "PSP management requires a submitted KYB application."
+          alert: "PSP management requires an approved account."
       end
     end
 

@@ -9,7 +9,8 @@ module Developers
     def index
       authorize :developers, :manage_merchant_routing?
       if kyb_locked?
-        return render Developers::MerchantRoutingIndexView.new(configurations: [], kyb_locked: true)
+        return render Developers::MerchantRoutingIndexView.new(configurations: [], kyb_locked: true,
+                                                               kyb_submitted: kyb_submitted?)
       end
       if live_locked?
         return render Developers::MerchantRoutingIndexView.new(configurations: [], live_locked: true)
@@ -163,7 +164,11 @@ module Developers
     end
 
     def kyb_locked?
-      !current_user.internal_staff? && (current_user.merchant_tier || 0) < 2
+      !current_user.internal_staff? && (current_user.merchant_tier || 0) < 3
+    end
+
+    def kyb_submitted?
+      !current_user.internal_staff? && (current_user.merchant_tier || 0) >= 2
     end
 
     def live_locked?
@@ -179,9 +184,9 @@ module Developers
 
     def require_approved_merchant!
       return if current_user.internal_staff?
-      unless (current_user.merchant_tier || 0) >= 2
+      unless (current_user.merchant_tier || 0) >= 3
         redirect_to developers_path,
-          alert: "Routing customization requires a submitted KYB application."
+          alert: "Routing customization requires an approved account."
       end
     end
 
