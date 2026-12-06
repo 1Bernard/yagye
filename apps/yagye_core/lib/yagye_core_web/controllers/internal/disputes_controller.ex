@@ -13,7 +13,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.DisputesController do
     attrs = %{
       reason: params["reason"] || "chargeback",
       network: params["network"] || "unknown",
-      amount: params["amount"] && String.to_integer(to_string(params["amount"])),
+      amount: parse_int_opt(params["amount"]),
       currency: params["currency"]
     }
 
@@ -74,5 +74,14 @@ defmodule YagyeCoreWeb.Controllers.Internal.DisputesController do
   rescue
     ArgumentError ->
       conn |> put_status(422) |> json(%{error: "invalid_outcome"})
+  end
+
+  defp parse_int_opt(nil), do: nil
+
+  defp parse_int_opt(val) do
+    case Integer.parse(to_string(val)) do
+      {n, ""} -> n
+      _ -> nil
+    end
   end
 end

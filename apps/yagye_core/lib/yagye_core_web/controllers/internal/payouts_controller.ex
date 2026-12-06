@@ -108,7 +108,13 @@ defmodule YagyeCoreWeb.Controllers.Internal.PayoutsController do
 
   defp parse_amount(nil), do: nil
   defp parse_amount(val) when is_integer(val), do: val
-  defp parse_amount(val), do: String.to_integer(to_string(val))
+
+  defp parse_amount(val) do
+    case Integer.parse(to_string(val)) do
+      {n, ""} -> n
+      _ -> nil
+    end
+  end
 
   defp changeset_errors(%Ecto.Changeset{} = cs) do
     Ecto.Changeset.traverse_errors(cs, fn {msg, opts} ->

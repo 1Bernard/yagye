@@ -93,7 +93,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.RefundApprovalsController do
 
   # GET /internal/refunds/pending
   def pending(conn, params) do
-    opts = [limit: String.to_integer(params["limit"] || "50")]
+    opts = [limit: parse_int(params["limit"] || "50", 50)]
     {:ok, page} = Disputes.get_pending_approval_refunds(opts)
 
     conn
@@ -122,5 +122,12 @@ defmodule YagyeCoreWeb.Controllers.Internal.RefundApprovalsController do
       initiated_by: refund.initiated_by,
       inserted_at: refund.inserted_at
     }
+  end
+
+  defp parse_int(val, default) do
+    case Integer.parse(to_string(val)) do
+      {n, ""} -> n
+      _ -> default
+    end
   end
 end

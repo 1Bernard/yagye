@@ -17,7 +17,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.ReservesController do
   # GET /internal/merchants/:merchant_code/reserves
   def index(conn, %{"merchant_code" => merchant_code} = params) do
     limit = parse_limit(params)
-    offset = String.to_integer(params["offset"] || "0")
+    offset = parse_int(params["offset"] || "0", 0)
 
     with {:ok, merchant} <- Merchants.get_merchant(merchant_code) do
       reserves = Reserves.list_merchant_reserves(merchant.id)
@@ -56,14 +56,10 @@ defmodule YagyeCoreWeb.Controllers.Internal.ReservesController do
            Reserves.create_policy(merchant.id, %{
              mode: params["mode"] || "live",
              kind: params["kind"],
-             percentage_bps:
-               params["percentage_bps"] &&
-                 String.to_integer(to_string(params["percentage_bps"])),
-             fixed_amount:
-               params["fixed_amount"] &&
-                 String.to_integer(to_string(params["fixed_amount"])),
+             percentage_bps: parse_int_opt(params["percentage_bps"]),
+             fixed_amount: parse_int_opt(params["fixed_amount"]),
              currency: params["currency"] || merchant.default_currency,
-             hold_days: params["hold_days"] && String.to_integer(to_string(params["hold_days"])),
+             hold_days: parse_int_opt(params["hold_days"]),
              reason: params["reason"],
              created_by: created_by
            }) do
@@ -177,7 +173,23 @@ defmodule YagyeCoreWeb.Controllers.Internal.ReservesController do
   # ── Private ───────────────────────────────────────────────────────────────
 
   defp parse_limit(%{"export" => "true"}), do: 10_000
-  defp parse_limit(params), do: min(String.to_integer(params["limit"] || "50"), 200)
+  defp parse_limit(params), do: min(parse_int(params["limit"] || "50", 50), 200)
+
+  defp parse_int(val, default) do
+    case Integer.parse(to_string(val)) do
+      {n, ""} -> n
+      _ -> default
+    end
+  end
+
+  defp parse_int_opt(nil), do: nil
+
+  defp parse_int_opt(val) do
+    case Integer.parse(to_string(val)) do
+      {n, ""} -> n
+      _ -> nil
+    end
+  end
 
   defp current_policy(reserves) do
     Enum.find(reserves, &(&1.status == "active")) ||

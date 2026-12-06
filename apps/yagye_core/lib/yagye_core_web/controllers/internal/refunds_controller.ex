@@ -12,8 +12,14 @@ defmodule YagyeCoreWeb.Controllers.Internal.RefundsController do
   def create(conn, %{"payment_id" => payment_public_id} = params) do
     amount =
       case params["amount"] do
-        nil -> nil
-        v -> String.to_integer(to_string(v))
+        nil ->
+          nil
+
+        v ->
+          case Integer.parse(to_string(v)) do
+            {n, ""} -> n
+            _ -> nil
+          end
       end
 
     attrs = %{

@@ -35,7 +35,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.LeadsController do
 
   def index(conn, params) do
     status = params["status"]
-    limit = min(String.to_integer(params["limit"] || "50"), 200)
+    limit = min(parse_int(params["limit"] || "50", 50), 200)
     leads = Sales.list_leads(status: status, limit: limit)
 
     Response.ok(conn, %{
@@ -56,5 +56,12 @@ defmodule YagyeCoreWeb.Controllers.Internal.LeadsController do
           }
         end)
     })
+  end
+
+  defp parse_int(val, default) do
+    case Integer.parse(to_string(val)) do
+      {n, ""} -> n
+      _ -> default
+    end
   end
 end

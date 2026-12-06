@@ -79,7 +79,13 @@ defmodule YagyeCoreWeb.Controllers.Internal.SplitRulesController do
 
   defp parse_integer(nil), do: nil
   defp parse_integer(v) when is_integer(v), do: v
-  defp parse_integer(v) when is_binary(v), do: String.to_integer(v)
+
+  defp parse_integer(v) when is_binary(v) do
+    case Integer.parse(v) do
+      {n, ""} -> n
+      _ -> nil
+    end
+  end
 
   defp require_param(nil, name), do: {:error, {:missing_param, name}}
   defp require_param("", name), do: {:error, {:missing_param, name}}

@@ -21,10 +21,10 @@ defmodule YagyeCoreWeb.Controllers.Internal.PricingController do
 
     attrs = %{
       name: params["name"],
-      version: params["version"] && String.to_integer(to_string(params["version"])),
+      version: parse_int_opt(params["version"]),
       currency: params["currency"],
       fee_mode: params["fee_mode"],
-      monthly_fee: params["monthly_fee"] && String.to_integer(to_string(params["monthly_fee"])),
+      monthly_fee: parse_int_opt(params["monthly_fee"]),
       effective_from: params["effective_from"],
       created_by: actor
     }
@@ -220,8 +220,8 @@ defmodule YagyeCoreWeb.Controllers.Internal.PricingController do
 
   # GET /internal/merchants/:merchant_code/fee-invoices
   def list_fee_invoices(conn, %{"merchant_code" => merchant_code} = params) do
-    limit = params["limit"] && String.to_integer(params["limit"])
-    offset = params["offset"] && String.to_integer(params["offset"])
+    limit = parse_int_opt(params["limit"])
+    offset = parse_int_opt(params["offset"])
 
     opts =
       [limit: limit, offset: offset]
@@ -375,4 +375,13 @@ defmodule YagyeCoreWeb.Controllers.Internal.PricingController do
   end
 
   defp parse_scheduled_at(_), do: nil
+
+  defp parse_int_opt(nil), do: nil
+
+  defp parse_int_opt(val) do
+    case Integer.parse(to_string(val)) do
+      {n, ""} -> n
+      _ -> nil
+    end
+  end
 end

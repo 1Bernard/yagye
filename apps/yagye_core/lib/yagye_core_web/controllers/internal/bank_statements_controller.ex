@@ -74,7 +74,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.BankStatementsController do
 
   def index(conn, params) do
     ref = params["account_reference"]
-    limit = min(String.to_integer(params["limit"] || "50"), 200)
+    limit = min(parse_int(params["limit"] || "50", 50), 200)
     statements = BankReconciliation.list_statements(ref, limit: limit)
 
     Response.ok(conn, %{
@@ -141,5 +141,12 @@ defmodule YagyeCoreWeb.Controllers.Internal.BankStatementsController do
       bank_reference: l["bank_reference"],
       counterparty: l["counterparty"]
     }
+  end
+
+  defp parse_int(val, default) do
+    case Integer.parse(to_string(val)) do
+      {n, ""} -> n
+      _ -> default
+    end
   end
 end

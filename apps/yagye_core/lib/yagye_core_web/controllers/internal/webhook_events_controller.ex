@@ -51,5 +51,12 @@ defmodule YagyeCoreWeb.Controllers.Internal.WebhookEventsController do
   end
 
   defp parse_limit(nil), do: 50
-  defp parse_limit(v), do: min(String.to_integer(v), 100)
+  defp parse_limit(v), do: min(parse_int(v, 50), 100)
+
+  defp parse_int(val, default) do
+    case Integer.parse(to_string(val)) do
+      {n, ""} -> n
+      _ -> default
+    end
+  end
 end

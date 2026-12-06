@@ -15,7 +15,7 @@ defmodule YagyeCoreWeb.Controllers.Webhooks.WebhookDeliveriesController do
     endpoint_id = params["endpoint_id"]
     event_id = params["event_id"]
     event_type = params["event_type"]
-    attempt = (params["attempt"] || 2) |> to_string() |> String.to_integer()
+    attempt = parse_int(to_string(params["attempt"] || ""), 2)
     body = params["body"] || %{}
 
     with {:ok, endpoint} <- MerchantWebhooks.get_endpoint_by_public_id(endpoint_id),
@@ -48,6 +48,13 @@ defmodule YagyeCoreWeb.Controllers.Webhooks.WebhookDeliveriesController do
 
       {:error, :not_found} ->
         conn |> put_status(404) |> json(%{error: %{code: "not_found"}})
+    end
+  end
+
+  defp parse_int(val, default) do
+    case Integer.parse(to_string(val)) do
+      {n, ""} -> n
+      _ -> default
     end
   end
 end

@@ -12,7 +12,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.PayoutLedgerAuditController do
   def index(conn, params) do
     opts = [
       mode: params["mode"],
-      limit: String.to_integer(params["limit"] || "100")
+      limit: parse_int(params["limit"] || "100", 100)
     ]
 
     gaps = Payouts.list_ledger_gaps(opts)
@@ -37,5 +37,12 @@ defmodule YagyeCoreWeb.Controllers.Internal.PayoutLedgerAuditController do
       completed_at: payout.completed_at && DateTime.to_iso8601(payout.completed_at),
       inserted_at: payout.inserted_at && DateTime.to_iso8601(payout.inserted_at)
     }
+  end
+
+  defp parse_int(val, default) do
+    case Integer.parse(to_string(val)) do
+      {n, ""} -> n
+      _ -> default
+    end
   end
 end
