@@ -117,7 +117,11 @@ class SettlementEventsConsumer < ApplicationConsumer
     Payment
       .where(merchant_code: evt.merchant_code, mode: evt.mode, currency: evt.currency)
       .where(settlement_code: nil)
-      .where(settled_at: from..to)
+      .where(status: %w[paid partially_refunded refunded])
+      .where(
+        "settled_at BETWEEN :from AND :to OR (settled_at IS NULL AND paid_at BETWEEN :from AND :to)",
+        from: from, to: to
+      )
       .update_all(settlement_code: evt.settlement_code)
   rescue StandardError => e
     Rails.logger.warn("[SettlementEventsConsumer] stamp_period_fallback failed: #{e.message}")

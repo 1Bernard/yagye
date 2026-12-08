@@ -54,10 +54,22 @@ module Payments
 
       # Collect all settlement_codes for this period (one per provider batch),
       # then load every portal_payment stamped with any of them.
+      # If no payments carry a settlement_code yet (stamping race or missing
+      # settled_at on the Core event), fall back to paid_at within the period.
       settlement_codes = period_base.pluck(:settlement_code)
       payments = policy_scope(Payment)
         .where(settlement_code: settlement_codes)
         .order(paid_at: :asc)
+
+      if payments.none? && payout_record.period_start.present? && payout_record.period_end.present?
+        payments = policy_scope(Payment)
+          .where(merchant_code: payout_record.merchant_code,
+                 mode:          payout_record.mode,
+                 currency:      payout_record.currency)
+          .where(status: %w[paid partially_refunded refunded])
+          .where(paid_at: payout_record.period_start..payout_record.period_end)
+          .order(paid_at: :asc)
+      end
 
       render Payments::Payouts::ShowView.new(payout: payout_record, payments: payments)
     end

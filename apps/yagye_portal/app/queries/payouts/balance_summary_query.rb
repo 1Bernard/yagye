@@ -54,7 +54,6 @@ module Payouts
         .where(state: %w[dispatched reconciling reconciled])
         .order(bank_dispatched_at: :desc)
         .pick(:bank_dispatched_at)
-        &.beginning_of_day
     end
 
     def next_scheduled_payout

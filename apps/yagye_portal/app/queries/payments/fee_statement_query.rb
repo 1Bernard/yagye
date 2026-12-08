@@ -20,8 +20,6 @@ module Payments
         .where("fee_amount IS NOT NULL AND fee_amount > 0")
         .where("#{group_col} IS NOT NULL")
 
-      base = base.where.not(provider: "simulator") if group_by_method
-
       rows = base
         .group(group_col)
         .select(
