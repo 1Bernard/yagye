@@ -195,12 +195,10 @@ module Developers
     end
 
     def empty_state
-      div(class: "#{SURFACE_CARD} flex flex-col items-center justify-center py-20 gap-4 mt-2") do
-        div(class: "w-14 h-14 rounded-2xl bg-gray-100 flex items-center justify-center") do
-          span(class: "flex w-6 h-6 text-gray-400") { render UI::Icon.new(:layers, class: "w-full h-full") }
-        end
+      div(class: "#{SURFACE_CARD} flex flex-col items-center justify-center py-16 gap-3 mt-2") do
+        span(class: "flex w-7 h-7 text-gray-300") { render UI::Icon.new(:layers, class: "w-full h-full") }
         div(class: "text-center") do
-          p(class: TYPE_TITLE) { plain "No PSPs connected yet" }
+          p(class: "text-[13px] font-medium text-gray-500") { plain "No PSPs connected yet" }
           p(class: "#{TYPE_CAPTION} mt-1 max-w-[360px]") do
             plain "Connect Paystack or Stripe to enable intelligent multi-PSP routing."
           end

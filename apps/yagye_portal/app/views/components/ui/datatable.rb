@@ -124,44 +124,28 @@ module UI
     end
 
     def empty_state
-      # Resolve title/subtitle — backward-compat with legacy empty_message-only callers.
       if @empty_title
         title    = @empty_title
         subtitle = @empty_message
       elsif @empty_message
-        title    = @empty_message  # old callers: message becomes the heading
+        title    = @empty_message
         subtitle = nil
       else
         title    = "No records yet"
         subtitle = nil
       end
 
-      div(class: "py-16 flex flex-col items-center justify-center text-center px-6",
-          style: "background:radial-gradient(ellipse 55% 35% at 50% 25%,rgba(61,71,245,0.035) 0%,transparent 100%)") do
-        # Icon — card container with shadow and border
-        div(class: "relative w-[52px] h-[52px] flex items-center justify-center") do
-          div(class: "absolute inset-0 rounded-2xl border border-gray-200 bg-white shadow-sm")
-          span(class: "relative flex w-[22px] h-[22px] text-gray-400") do
-            render UI::Icon.new(@empty_icon, class: "w-full h-full")
-          end
+      div(class: "py-16 flex flex-col items-center gap-2") do
+        span(class: "w-7 h-7 text-gray-300") do
+          render UI::Icon.new(@empty_icon, class: "w-full h-full")
         end
-
-        # Title
-        p(class: "mt-4 text-[14.5px] font-semibold text-gray-800 leading-snug tracking-[-0.01em]") do
-          plain title
-        end
-
-        # Subtitle (only shown when there is a true two-level hierarchy)
+        p(class: "text-[13px] font-medium text-gray-500 mt-1") { plain title }
         if subtitle
-          p(class: "mt-1.5 text-[12.5px] text-gray-400 max-w-[260px] leading-relaxed") do
-            plain subtitle
-          end
+          p(class: "#{TYPE_CAPTION} text-center") { plain subtitle }
         end
-
-        # Optional CTA button
         if @empty_cta
           cta = @empty_cta
-          link_opts = { href: cta[:href], class: "mt-5 #{BTN_PRIMARY}" }
+          link_opts = { href: cta[:href], class: "mt-4 #{BTN_PRIMARY}" }
           link_opts[:data] = { turbo_frame: cta[:turbo_frame] } if cta[:turbo_frame]
           a(**link_opts) do
             render UI::Icon.new(cta[:icon], class: ICON_SM) if cta[:icon]

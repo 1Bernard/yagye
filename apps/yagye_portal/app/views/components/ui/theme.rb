@@ -303,6 +303,7 @@ module UI
       "succeeded"          => STATUS_SUCCESS,
       "success"            => STATUS_SUCCESS,
       "completed"          => STATUS_SUCCESS,
+      "processed"          => STATUS_SUCCESS,
       "approved"           => STATUS_SUCCESS,
       "active"             => STATUS_SUCCESS,
       "clean"              => STATUS_SUCCESS,

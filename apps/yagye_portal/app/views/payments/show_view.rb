@@ -308,7 +308,7 @@ module Payments
     # ── Receipt card ─────────────────────────────────────────────────────────
 
     def receipt_card
-      base        = (ENV["RECEIPT_BASE_URL"].presence || "http://localhost:4000").delete_suffix("/")
+      base        = (ENV["RECEIPT_BASE_URL"].presence || "http://localhost:4010").delete_suffix("/")
       receipt_url = "#{base}/r/#{@payment.core_payment_id}"
 
       render UI::Card.new do |c|
@@ -358,7 +358,7 @@ module Payments
     def core_events_card
       render UI::Card.new do |c|
         c.header("Payment events") do
-          a(href: developers_path(tab: "logs"),
+          a(href: current_user.internal_staff? ? developers_deliveries_path : developers_path(tab: "logs"),
             class: "#{TYPE_CAPTION} hover:underline no-underline",
             style: "color:#{BRAND}") do
             plain "Webhook logs →"

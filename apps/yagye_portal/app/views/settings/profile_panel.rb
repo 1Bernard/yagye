@@ -320,7 +320,9 @@ module Settings
             quick_nav_link("Security",       "2FA, sessions & password", :shield, "amber",  settings_path(tab: "security"))
             quick_nav_link("Notifications",  "Alerts & preferences",     :bell,   "purple", settings_path(tab: "notifications"))
             quick_nav_link("Allowlists",     "IPs & MSISDNs",            :lock,   "teal",   settings_path(tab: "allowlists"))
-            quick_nav_link("API & Webhooks", "Keys & endpoints",         :key,    "brand",  developers_path)
+            unless current_user.internal_staff?
+              quick_nav_link("API & Webhooks", "Keys & endpoints",       :key,    "brand",  developers_path)
+            end
             quick_nav_link("Team",           "Members & roles",          :users,  "green",  team_users_path)
           end
         end

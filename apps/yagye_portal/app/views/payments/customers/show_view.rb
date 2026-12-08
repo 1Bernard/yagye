@@ -12,10 +12,11 @@ module Payments
         churned:    { label: "Churned",    css: "bg-gray-100 text-gray-500 border-gray-200" }
       }.freeze
 
-      def initialize(customer:, stat: nil, network: nil)
-        @c       = customer
-        @stat    = stat
-        @network = network
+      def initialize(customer:, stat: nil, network: nil, back_path: nil)
+        @c         = customer
+        @stat      = stat
+        @network   = network
+        @back_path = back_path
       end
 
       def view_template
@@ -24,7 +25,7 @@ module Payments
           active_nav:  :customers,
           title:       label,
           breadcrumbs: [
-            { label: "Customers", href: customers_path },
+            { label: "Customers", href: @back_path || customers_path },
             { label: label }
           ]
         ) do

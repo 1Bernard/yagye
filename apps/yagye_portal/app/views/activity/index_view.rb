@@ -134,11 +134,9 @@ module Activity
     end
 
     def empty_state
-      div(class: "px-6 py-16 flex flex-col items-center gap-3 text-center") do
-        div(class: "w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center mb-1") do
-          span(class: "w-5 h-5 text-gray-400") { render UI::Icon.new(:clock, class: "w-full h-full") }
-        end
-        p(class: TYPE_BODY_MD) { plain "No events yet" }
+      div(class: "px-6 py-16 flex flex-col items-center gap-2 text-center") do
+        span(class: "w-7 h-7 text-gray-300") { render UI::Icon.new(:clock, class: "w-full h-full") }
+        p(class: "text-[13px] font-medium text-gray-500 mt-1") { plain "No events yet" }
         p(class: TYPE_CAPTION) { plain "Activity will appear here as payments, settlements, and disputes are processed." }
       end
     end

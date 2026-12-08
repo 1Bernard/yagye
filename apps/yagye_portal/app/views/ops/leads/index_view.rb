@@ -59,8 +59,10 @@ module Ops
       end
 
       def empty_state
-        div(class: "py-16 text-center") do
-          p(class: TYPE_BODY_MD) { plain "No leads found." }
+        div(class: "py-16 flex flex-col items-center gap-2") do
+          span(class: "w-7 h-7 text-gray-300") { render UI::Icon.new(:users, class: "w-full h-full") }
+          p(class: "text-[13px] font-medium text-gray-500 mt-1") { plain "No leads found" }
+          p(class: "#{TYPE_CAPTION} text-center") { plain "No merchant applications match the current filters." }
         end
       end
 

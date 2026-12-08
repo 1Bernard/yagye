@@ -157,12 +157,10 @@ module Developers
     end
 
     def empty_state
-      div(class: "#{SURFACE_CARD} flex flex-col items-center justify-center py-20 gap-4") do
-        div(class: "w-14 h-14 rounded-2xl bg-gray-100 flex items-center justify-center") do
-          span(class: "flex w-6 h-6 text-gray-400") { render UI::Icon.new(:swap, class: "w-full h-full") }
-        end
+      div(class: "#{SURFACE_CARD} flex flex-col items-center justify-center py-16 gap-3") do
+        span(class: "flex w-7 h-7 text-gray-300") { render UI::Icon.new(:swap, class: "w-full h-full") }
         div(class: "text-center") do
-          p(class: TYPE_TITLE) { plain "No routing configurations yet" }
+          p(class: "text-[13px] font-medium text-gray-500") { plain "No routing configurations yet" }
           p(class: "#{TYPE_CAPTION} mt-1 max-w-[360px]") do
             plain "Create a routing configuration to control how payments flow across your connected PSPs."
           end
