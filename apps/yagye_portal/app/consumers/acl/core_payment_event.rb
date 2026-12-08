@@ -70,10 +70,11 @@ module Acl
 
     # ── Fee & Refund breakdown ────────────────────────────────────────────────
     # net_amount = amount - platform_fee. When nil the event predates fee recording.
-    def net_amount      = @p.key?("net_amount") ? @p["net_amount"].to_i : nil
-    def fee_amount      = net_amount.nil? ? nil : (amount - net_amount)
-    def refund_amount   = @p.key?("refund_amount") ? @p["refund_amount"].to_i : nil
-    def refunded_amount = @p.key?("refunded_amount") ? @p["refunded_amount"].to_i : nil
+    def net_amount        = @p.key?("net_amount") ? @p["net_amount"].to_i : nil
+    def fee_amount        = net_amount.nil? ? nil : (amount - net_amount)
+    def refund_amount     = @p.key?("refund_amount") ? @p["refund_amount"].to_i : nil
+    def refund_fee_credit = @p.key?("refund_fee_credit") ? @p["refund_fee_credit"].to_i : 0
+    def refunded_amount   = @p.key?("refunded_amount") ? @p["refunded_amount"].to_i : nil
     def event_id        = @p["event_id"].to_s
 
     # ── Fulfilment / shipping risk signals ────────────────────────────────────

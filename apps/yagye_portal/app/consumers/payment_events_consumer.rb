@@ -87,17 +87,19 @@ class PaymentEventsConsumer < ApplicationConsumer
   end
 
   def deduct_refund_balance(payment, event)
-    # Deduct the incremental refund_amount if present, falling back to payment.net_amount || payment.amount.
-    amount = event.refund_amount.to_i.positive? ? event.refund_amount.to_i : (payment.net_amount || payment.amount)
+    # Net cost to the merchant = gross refund minus the fee Core reverses.
+    # Falls back to payment.net_amount || payment.amount for events that predate fee_credit.
+    gross = event.refund_amount.to_i.positive? ? event.refund_amount.to_i : (payment.net_amount || payment.amount)
+    amount = gross - event.refund_fee_credit.to_i
     return unless amount.to_i.positive?
 
     dedup_key = if event.event_id.present?
                   "#{event.public_id}:refund_balance:#{event.event_id}"
-                elsif event.refunded_amount.present?
+    elsif event.refunded_amount.present?
                   "#{event.public_id}:refund_balance:#{event.refunded_amount}"
-                else
+    else
                   "#{event.public_id}:refund_balance"
-                end
+    end
 
     with_idempotency(event_id: dedup_key, consumer: self.class.name) do
       PortalMerchantBalance.apply_delta!(
@@ -197,7 +199,7 @@ class PaymentEventsConsumer < ApplicationConsumer
   end
 
   def dispatch_customer_receipt(event)
-    receipt_base = (ENV["RECEIPT_BASE_URL"].presence || "http://localhost:4000").delete_suffix("/")
+    receipt_base = (ENV["RECEIPT_BASE_URL"].presence || "http://localhost:4010").delete_suffix("/")
     receipt_url  = "#{receipt_base}/r/#{event.public_id}"
     cur_label    = event.currency == "GHS" ? "GH₵" : "#{event.currency} "
     amount_str   = format("#{cur_label}%.2f", event.amount / 100.0)
