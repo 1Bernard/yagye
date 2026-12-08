@@ -33,7 +33,7 @@ module Payments
       rows = @relation
         .where(currency: currency)
         .where("created_at >= ? AND created_at <= ?", from, to)
-        .where("provider IS NOT NULL AND provider != 'simulator'")
+        .where("provider IS NOT NULL")
         .where("#{group_col} IS NOT NULL")
         .where(status: TERMINAL_STATUSES)
         .group(group_col)

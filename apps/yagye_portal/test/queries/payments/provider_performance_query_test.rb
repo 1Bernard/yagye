@@ -111,13 +111,13 @@ module Payments
 
     # ── exclusions ─────────────────────────────────────────────────────────────
 
-    test "excludes simulator provider" do
+    test "includes simulator provider so merchants see the full payment mix" do
       payment(provider: "simulator", status: "paid")
       payment(provider: "mtn_momo",  status: "paid")
 
       providers = run_query.map(&:provider)
-      assert_not_includes providers, "simulator"
-      assert_includes     providers, "mtn_momo"
+      assert_includes providers, "simulator"
+      assert_includes providers, "mtn_momo"
     end
 
     test "excludes non-terminal statuses from counts" do
