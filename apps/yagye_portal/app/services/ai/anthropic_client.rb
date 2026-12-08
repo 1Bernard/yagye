@@ -6,7 +6,7 @@ module Ai
   # the API key is missing so the app boots without it configured.
   #
   # Provider is selected via LLM_PROVIDER env var:
-  #   LLM_PROVIDER=groq     → Groq (free, Llama 3.3 70B)   [default]
+  #   LLM_PROVIDER=groq     → Groq (free, Llama 3.1 8B Instant)   [default]
   #   LLM_PROVIDER=gemini   → Google Gemini Flash (free tier)
   #   LLM_PROVIDER=anthropic → Anthropic Claude Sonnet
   #
@@ -16,7 +16,7 @@ module Ai
     PROVIDERS = {
       "groq" => {
         url:        "https://api.groq.com/openai/v1/",
-        model:      "qwen/qwen3.8-27b",
+        model:      "llama-3.1-8b-instant",
         key_env:    "GROQ_API_KEY",
         max_tokens: 900
       },
@@ -45,8 +45,10 @@ module Ai
       @conn = Faraday.new(url: @provider[:url]) do |f|
         f.request  :json
         f.response :json, content_type: /\bjson$/
+        # 429 is excluded: Groq rate-limit windows are 15–30s; retrying at 0.5s
+        # just wastes quota. Surface the error immediately so the user can retry.
         f.request  :retry, max: 2, interval: 0.5,
-                           retry_statuses: [ 429, 502, 503, 504 ]
+                           retry_statuses: [ 502, 503, 504 ]
         f.adapter  Faraday.default_adapter
         f.options.timeout      = 60
         f.options.open_timeout = 10
@@ -133,9 +135,8 @@ module Ai
             return Result.new(text: text.presence || "No response.")
           end
 
-          # Strip thinking tokens from content before adding to conversation history.
-          # Qwen3 on Groq injects <think>…</think> blocks into the assistant message;
-          # leaving them in causes the NEXT API call to be rejected with a 400.
+          # Strip thinking tokens that some models inject (e.g. Qwen3) — leaving
+          # them in causes the next API call to be rejected with a 400.
           tool_call_msg = message.dup
           if tool_call_msg["content"].is_a?(String)
             stripped = strip_thinking(tool_call_msg["content"])
