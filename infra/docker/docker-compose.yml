@@ -128,7 +128,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       # Checkout service — public URL as seen by browsers (host-side port mapping)
       CHECKOUT_BASE_URL: "http://localhost:4010"
-      RECEIPT_BASE_URL: "http://localhost:4000"
+      RECEIPT_BASE_URL: "http://localhost:4010"
       # P20 — Scoring service (shadow mode; rollout percent stays 0 until post-P22)
       SCORING_SERVICE_URL: http://yagye_scoring:8000
       SCORING_API_KEY: ${SCORING_API_KEY:-}
@@ -258,7 +258,7 @@ services:
       RAILS_LOG_TO_STDOUT: "true"
       RUBY_IO_BUFFERING: "0"
       PORTAL_ORIGIN: ${PORTAL_ORIGIN:-http://localhost:3000}
-      PORTAL_HOST: ${PORTAL_HOST:-localhost}
+      PORTAL_HOST: ${PORTAL_HOST:-localhost:3000}
       PORTAL_EXTRA_HOSTS: ${PORTAL_EXTRA_HOSTS:-localhost:3000}
       PORTAL_DISABLE_SSL: "true"
       # SKIP_MFA: "true"  # Uncomment to bypass MFA in local dev
@@ -301,7 +301,7 @@ services:
       # AI chat — Groq (free, fast Llama 3.3 70B). Get a key at console.groq.com.
       LLM_PROVIDER: "groq"
       GROQ_API_KEY: ${GROQ_API_KEY:-}
-      RECEIPT_BASE_URL: http://localhost:4000
+      RECEIPT_BASE_URL: http://localhost:4010
       # Rewrite Core's internal Floci presigned URLs (floci:4566) to the
       # browser-accessible host so the client can PUT files directly to S3.
       S3_PRESIGNED_URL_HOST: http://localhost:4566
