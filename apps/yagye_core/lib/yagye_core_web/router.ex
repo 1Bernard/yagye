@@ -135,6 +135,7 @@ defmodule YagyeCoreWeb.Router do
 
     post("/applications/:application_id/approve", ApplicationsController, :approve)
     post("/applications/:application_id/reject", ApplicationsController, :reject)
+    post("/applications/:application_id/start-review", ApplicationsController, :start_review)
 
     # Self-service merchant signup — creates merchant + issues first test key atomically
     post("/merchant-registrations", MerchantRegistrationsController, :create)
@@ -425,16 +426,9 @@ defmodule YagyeCoreWeb.Router do
     # Pricing — plan management and merchant assignment
     get("/pricing-plans", InternalPricingController, :list_plans)
     post("/pricing-plans", InternalPricingController, :create_plan)
-    get("/pricing-plans/:plan_id", InternalPricingController, :get_plan)
-    post("/pricing-plans/:plan_id/rules", InternalPricingController, :create_rule)
-    post("/pricing-plans/:plan_id/activate", InternalPricingController, :activate_plan)
-    # Maker-checker: request → peer approves/rejects → default applied (optionally scheduled)
-    post(
-      "/pricing-plans/:plan_id/request-default",
-      InternalPricingController,
-      :request_default_plan
-    )
 
+    # Literal sub-paths must come before the /:plan_id wildcard or Phoenix will
+    # match "default-requests" / "scheduled-default" as a plan_id.
     get("/pricing-plans/default-requests", InternalPricingController, :list_default_requests)
 
     get(
@@ -457,6 +451,17 @@ defmodule YagyeCoreWeb.Router do
 
     # Approved-but-not-yet-applied default change (for merchant upcoming-change notice)
     get("/pricing-plans/scheduled-default", InternalPricingController, :get_scheduled_default)
+
+    get("/pricing-plans/:plan_id", InternalPricingController, :get_plan)
+    post("/pricing-plans/:plan_id/rules", InternalPricingController, :create_rule)
+    post("/pricing-plans/:plan_id/activate", InternalPricingController, :activate_plan)
+    # Maker-checker: request → peer approves/rejects → default applied (optionally scheduled)
+    post(
+      "/pricing-plans/:plan_id/request-default",
+      InternalPricingController,
+      :request_default_plan
+    )
+
     get("/merchants/:merchant_code/pricing-plan", InternalPricingController, :get_merchant_plan)
     patch("/merchants/:merchant_code/pricing-plan", InternalPricingController, :assign_plan)
     get("/merchants/:merchant_code/fee-invoices", InternalPricingController, :list_fee_invoices)
