@@ -15,9 +15,10 @@ module Ai
 
     def dispatch(tool_name, input)
       case tool_name
-      when "get_kyb_status"         then get_kyb_status
-      when "save_business_profile"  then save_business_profile(input)
-      when "save_contact_details"   then save_contact_details(input)
+      when "get_kyb_status"          then get_kyb_status
+      when "save_business_profile"   then save_business_profile(input)
+      when "save_contact_details"    then save_contact_details(input)
+      when "save_registered_address" then save_registered_address(input)
       else { error: "unknown tool: #{tool_name}" }
       end
     end
@@ -26,12 +27,12 @@ module Ai
       [
         {
           name: "get_kyb_status",
-          description: "Returns the merchant's current KYB verification status and step-by-step progress.",
+          description: "Returns the merchant's current KYB verification status, step progress, and all already-saved field values. Call this first to know what is already filled in.",
           input_schema: { type: "object", properties: {} }
         },
         {
           name: "save_business_profile",
-          description: "Saves the merchant's business profile information. Call this once you have enough details from the conversation. Omit fields the merchant has not provided.",
+          description: "Saves the merchant's business profile information. Call this whenever the merchant shares any profile field. Omit fields the merchant has not provided.",
           input_schema: {
             type: "object",
             properties: {
@@ -51,19 +52,39 @@ module Ai
                 description: "Business category — must be one of: ecommerce_retail, food_beverage, professional_services, education, healthcare, travel_hospitality, entertainment_media, nonprofit, other"
               },
               tin:                 { type: "string", description: "Tax Identification Number (TIN)" },
-              registration_number: { type: "string", description: "Business registration certificate number" }
+              registration_number: { type: "string", description: "Business registration certificate number (RC number from RGD or reference number from GRA)" }
             }
           }
         },
         {
           name: "save_contact_details",
-          description: "Saves the merchant's business contact information. Call this once you have an email or phone number.",
+          description: "Saves the merchant's business contact information. Call this whenever the merchant shares any contact field — email, phone, website, or social handle. Omit fields not yet provided.",
           input_schema: {
             type: "object",
             properties: {
-              general_email: { type: "string", description: "Main business email address" },
-              phone_number:  { type: "string", description: "Business phone number (NOT an MSISDN for payments)" },
-              website_url:   { type: "string", description: "Business website URL" }
+              general_email:     { type: "string", description: "Main business email address for correspondence and account notices" },
+              support_email:     { type: "string", description: "Customer support email address" },
+              disputes_email:    { type: "string", description: "Email for chargebacks and payment disputes" },
+              phone_number:      { type: "string", description: "Business phone number with country code, e.g. +233 24 000 0000 (NOT an MSISDN for mobile money payments)" },
+              whatsapp_number:   { type: "string", description: "WhatsApp contact number" },
+              website_url:       { type: "string", description: "Business website URL" },
+              twitter_handle:    { type: "string", description: "X (Twitter) handle, e.g. @handle" },
+              facebook_username: { type: "string", description: "Facebook page username" },
+              instagram_handle:  { type: "string", description: "Instagram handle, e.g. @handle" }
+            }
+          }
+        },
+        {
+          name: "save_registered_address",
+          description: "Saves the merchant's registered business address — the legal address on the company registration certificate (RGD / GRA). Call this whenever the merchant shares their address details.",
+          input_schema: {
+            type: "object",
+            properties: {
+              country:        { type: "string", description: "Two-letter country code, e.g. GH for Ghana, NG for Nigeria" },
+              region:         { type: "string", description: "Region or state, e.g. Greater Accra" },
+              city:           { type: "string", description: "City or town" },
+              street_address: { type: "string", description: "Street name and number" },
+              gps_address:    { type: "string", description: "Ghana Post GPS address in format GH-XXX-XXXX, e.g. GH-123-4567" }
             }
           }
         }
@@ -83,7 +104,9 @@ module Ai
         { kind: d["kind"], filename: d["filename"], status: d["status"] }
       end
 
-      m = @kyb_progress.merchant
+      m    = @kyb_progress.merchant
+      c    = @kyb_progress.contact || {}
+      addr = @kyb_progress.registered_address || {}
 
       {
         overall_status:   if @kyb_progress.rejected? then "rejected"
@@ -102,6 +125,24 @@ module Ai
           category:            m["category"],
           tin:                 m["tin"],
           registration_number: m["registration_number"]
+        },
+        contact_fields: {
+          general_email:     c["general_email"],
+          support_email:     c["support_email"],
+          disputes_email:    c["disputes_email"],
+          phone_number:      c["phone_number"],
+          whatsapp_number:   c["whatsapp_number"],
+          website_url:       c["website_url"],
+          twitter_handle:    c["twitter_handle"],
+          facebook_username: c["facebook_username"],
+          instagram_handle:  c["instagram_handle"]
+        },
+        registered_address: {
+          country:        addr["country"],
+          region:         addr["region"],
+          city:           addr["city"],
+          street_address: addr["street_address"],
+          gps_address:    addr["gps_address"]
         }
       }
     end
@@ -129,9 +170,15 @@ module Ai
 
     def save_contact_details(input)
       payload = {
-        general_email: input["general_email"].presence,
-        phone_number:  input["phone_number"].presence,
-        website_url:   input["website_url"].presence
+        general_email:     input["general_email"].presence,
+        support_email:     input["support_email"].presence,
+        disputes_email:    input["disputes_email"].presence,
+        phone_number:      input["phone_number"].presence,
+        whatsapp_number:   input["whatsapp_number"].presence,
+        website_url:       input["website_url"].presence,
+        twitter_handle:    input["twitter_handle"].presence,
+        facebook_username: input["facebook_username"].presence,
+        instagram_handle:  input["instagram_handle"].presence
       }.compact
 
       return { error: "No contact fields provided" } if payload.empty?
@@ -141,6 +188,27 @@ module Ai
         { saved: true, fields: payload.keys }
       else
         { saved: false, error: result.error_message || "Could not save contact details" }
+      end
+    rescue StandardError => e
+      { saved: false, error: e.message }
+    end
+
+    def save_registered_address(input)
+      payload = {
+        country:        input["country"].presence,
+        region:         input["region"].presence,
+        city:           input["city"].presence,
+        street_address: input["street_address"].presence,
+        gps_address:    input["gps_address"].presence
+      }.compact
+
+      return { error: "No address fields provided" } if payload.empty?
+
+      result = CoreApiClient.new.update_merchant_address(@merchant_code, "registered", payload)
+      if result.success?
+        { saved: true, fields: payload.keys }
+      else
+        { saved: false, error: result.error_message || "Could not save registered address" }
       end
     rescue StandardError => e
       { saved: false, error: e.message }
