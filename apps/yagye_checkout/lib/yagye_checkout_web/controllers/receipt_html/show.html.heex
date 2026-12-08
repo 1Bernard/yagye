@@ -105,33 +105,38 @@
       text-overflow: ellipsis;
     }
 
-    .mode-badge {
-      display: inline-flex;
+    /* ── Mode banner (simulation / test / sandbox) ─── */
+    .mode-banner {
+      display: flex;
       align-items: center;
-      font-size: 10px;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 16px;
+      font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      padding: 2px 8px;
-      border-radius: 999px;
-      flex-shrink: 0;
-      line-height: 1.4;
+      border-radius: 16px 16px 0 0;
     }
 
-    .mode-badge--simulation,
-    .mode-badge--test {
+    .mode-banner--simulation,
+    .mode-banner--test {
       background: #FEF3C7;
       color: #92400E;
     }
 
-    .mode-badge--sandbox {
+    .mode-banner--sandbox {
       background: #DBEAFE;
       color: #1E40AF;
     }
 
+    .mode-banner svg { flex-shrink: 0; }
+
+    /* ── Refunded status badge (header-meta column) ── */
     .status-badge {
       display: inline-flex;
       align-items: center;
+      gap: 4px;
       font-size: 10px;
       font-weight: 700;
       letter-spacing: 0.06em;
@@ -204,7 +209,9 @@
       font-size: 36px;
       line-height: 1;
       margin-bottom: 14px;
-      display: block;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .thankyou {
@@ -482,7 +489,20 @@
 
   <div class="receipt">
 
-    <!-- ① Merchant header -->
+    <!-- ① Mode banner (simulation / test / sandbox only) -->
+    <%= if payment["mode"] && payment["mode"] != "live" do %>
+      <div class={"mode-banner mode-banner--#{payment["mode"]}"}>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/>
+          <line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        <%= String.capitalize(payment["mode"]) %> mode — not a real transaction
+      </div>
+    <% end %>
+
+    <!-- ② Merchant header -->
     <div class="merchant-header">
       <div class="merchant-left">
         <%= if logo_url && logo_url != "" do %>
@@ -492,15 +512,18 @@
         <% end %>
         <div class="merchant-title-group">
           <span class="merchant-name"><%= display_name %></span>
-          <%= if payment["mode"] && payment["mode"] != "live" do %>
-            <span class={"mode-badge mode-badge--#{payment["mode"]}"}><%= String.capitalize(payment["mode"]) %></span>
-          <% end %>
-          <%= if is_refunded do %>
-            <span class="status-badge"><%= if is_partial_refund, do: "Partially refunded", else: "Refunded" %></span>
-          <% end %>
         </div>
       </div>
       <div class="header-meta">
+        <%= if is_refunded do %>
+          <span class="status-badge">
+            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/>
+            </svg>
+            <%= if is_partial_refund, do: "Partial refund", else: "Refunded" %>
+          </span>
+        <% end %>
         <span class="receipt-num">No. <%= short_ref %></span>
         <span class="receipt-date"><%= format_datetime(payment["inserted_at"]) %></span>
       </div>
@@ -509,7 +532,14 @@
     <!-- ② Hero -->
     <div class="hero">
       <%= if is_refunded do %>
-        <div class="party-icon">↩️</div>
+        <div class="party-icon">
+          <div style="width:56px;height:56px;border-radius:50%;background:#F3E8FF;display:flex;align-items:center;justify-content:center;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24"
+                 fill="none" stroke="#7C3AED" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/>
+            </svg>
+          </div>
+        </div>
         <h1 class="thankyou"><%= if is_partial_refund, do: "Payment partially refunded", else: "Payment refunded" %></h1>
         <p class="confirm-msg">
           A refund of <strong><%= format_amount(refunded_amt, payment["currency"]) %></strong> has been issued for reference <strong class="ref-accent"><%= short_ref %></strong>.
