@@ -108,8 +108,14 @@ module Compliance
       application = find_owned!(PortalMerchantApplication)
       application.update!(reviewed_by: current_user.user_code, status: "under_review")
       if application.merchant_code.present?
+        # Direct KYB flow: merchant already registered; transition its onboarding_state.
         CoreApiClient.new.create_kyb_review(application.merchant_code,
                                             reviewed_by: current_user.user_code)
+      elsif application.application_code.present?
+        # Application flow: transition Core's MerchantApplication status to "under_review"
+        # so it can be approved in the next step.
+        CoreApiClient.new.start_application_review(application.application_code,
+                                                   reviewed_by: current_user.user_code)
       end
       redirect_to kyb_reviews_path(tab: "in_review"), notice: "Assigned to #{current_user.full_name}."
     end

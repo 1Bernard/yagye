@@ -26,6 +26,12 @@ class CoreApiClient
 
   # ── KYB / internal ────────────────────────────────────────────────────────
 
+  # POST /internal/applications/:code/start-review
+  def start_application_review(application_code, reviewed_by:)
+    post("/internal/applications/#{application_code}/start-review",
+         { reviewed_by: reviewed_by })
+  end
+
   # POST /internal/applications/:code/approve
   def approve_application(application_code, approved_by:)
     post("/internal/applications/#{application_code}/approve",
