@@ -8,10 +8,10 @@ module Dashboard
     include UI::Theme
 
     SUGGESTIONS = [
-      { icon: :building,     label: "Fill in my business details", text: "Let's fill in my business profile — business type, category, and registration details" },
-      { icon: :shield,       label: "What's my KYB status?",       text: "What's my current KYB status and what's left to complete?"                             },
-      { icon: :check_circle, label: "What documents do I need?",   text: "What documents do I need to upload for verification?"                                   },
-      { icon: :clock,        label: "How long does review take?",  text: "How long does KYB review typically take after I submit?"                                }
+      { icon: :arrow_right,  label: "Start now — take me through it", text: "Let's go through the verification together. Ask me each question one at a time and I'll answer." },
+      { icon: :hash,         label: "What will you ask me?",          text: "What questions will you ask me during the verification process, and what information do I need ready?" },
+      { icon: :layers,       label: "What do I unlock after approval?", text: "What features and capabilities unlock once my business is verified and approved?"                  },
+      { icon: :clock,        label: "How long does review take?",      text: "How long does KYB review typically take after I submit my details?"                                 }
     ].freeze
 
     def view_template
@@ -41,10 +41,10 @@ module Dashboard
           end
           div(class: "min-w-0") do
             p(style: "font-size:14px;font-weight:700;color:#{INK};letter-spacing:-0.015em") do
-              plain "Let's get you verified"
+              plain "Your first live payment is one step away"
             end
             p(style: "font-size:11.5px;color:#{MUTED_TEXT};margin-top:1px") do
-              plain "Answer a few questions and I'll fill your KYB form for you"
+              plain "Chat with me for 5 minutes — I'll handle the verification form"
             end
           end
         end
@@ -69,7 +69,7 @@ module Dashboard
 
       div(data: { ai_page_target: "welcome" }) do
         p(style: "font-size:13.5px;color:#{MUTED_TEXT};margin-bottom:14px") do
-          plain "Hi #{first_name}! To start accepting live payments, complete your business verification. What would you like to do first?"
+          plain "Hi #{first_name}! Tell me about your business and I'll ask the right questions, fill in your verification form, and get you ready to accept real payments — most merchants are done in under 5 minutes."
         end
 
         div(class: "grid grid-cols-2 gap-2") do
@@ -101,7 +101,7 @@ module Dashboard
               style: "border:1px solid #{BORDER_MED};background:#{CARD_BG}") do
             textarea(name: "message",
                      rows: 1,
-                     placeholder: "Ask anything about verification…",
+                     placeholder: "Ask anything, or say 'let's start'…",
                      class: "flex-1 resize-none border-0 bg-transparent text-[13.5px] leading-relaxed " \
                             "placeholder-gray-400 outline-none max-h-[100px]",
                      style: "color:#{INK}",
@@ -125,7 +125,7 @@ module Dashboard
           class: "inline-flex items-center gap-1 text-[11.5px] no-underline hover:opacity-75 transition-opacity",
           style: "color:#{MUTED_TEXT}",
           data:  { turbo_frame: "_top" }) do
-          plain "Open step-by-step form"
+          plain "Prefer to fill the form yourself?"
           span(class: "flex w-[11px] h-[11px]") { render UI::Icon.new(:external_link, class: "w-full h-full") }
         end
       end

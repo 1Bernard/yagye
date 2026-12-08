@@ -13,7 +13,9 @@ export default class extends Controller {
     this.ensureStyles()
     this._onTurboLoad = () => { if (this.isOpen) this._pushShell(true) }
     document.addEventListener("turbo:load", this._onTurboLoad)
-    if (localStorage.getItem("ai_panel_open") === "1") this.open()
+    const modalFrame = document.getElementById("modal-frame")
+    const modalPending = modalFrame && modalFrame.getAttribute("src")
+    if (localStorage.getItem("ai_panel_open") === "1" && !modalPending) this.open()
   }
 
   disconnect() {
