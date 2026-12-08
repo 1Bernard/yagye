@@ -185,6 +185,9 @@ module Payments
             end
           end
           t.column("Period") { |s| plain s.period_label }
+          t.column("Provider") do |s|
+            span(class: "text-[12px] text-gray-600") { plain s.provider_name }
+          end
           t.column("Mode") do |s|
             mode_cls = case s.mode
             when "live"    then "text-green-700 bg-green-50"
