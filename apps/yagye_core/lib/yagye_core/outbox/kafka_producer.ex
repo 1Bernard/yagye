@@ -38,9 +38,10 @@ defmodule YagyeCore.Outbox.KafkaProducer do
     case topic_for(event_type) do
       {:ok, topic} ->
         message = flatten(envelope)
+        key = partition_key(envelope)
         partition = select_partition(topic, envelope)
 
-        case :brod.produce_sync(@client, topic, partition, "", Jason.encode!(message)) do
+        case :brod.produce_sync(@client, topic, partition, key, Jason.encode!(message)) do
           :ok ->
             :ok
 
@@ -68,8 +69,12 @@ defmodule YagyeCore.Outbox.KafkaProducer do
     end
   end
 
-  defp select_partition(topic, %EventEnvelope{merchant_id: mid, aggregate_id: agg_id}) do
-    key = mid || agg_id
+  defp partition_key(%EventEnvelope{merchant_id: mid, aggregate_id: agg_id}) do
+    mid || agg_id || ""
+  end
+
+  defp select_partition(topic, envelope) do
+    key = partition_key(envelope)
 
     case :brod.get_partitions_count(@client, topic) do
       {:ok, count} -> rem(:erlang.phash2(key), count)
