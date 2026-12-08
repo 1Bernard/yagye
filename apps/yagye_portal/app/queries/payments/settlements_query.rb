@@ -44,7 +44,11 @@ module Payments
           q: pattern
         )
       end
-      scoped.order("portal_settlements.last_applied_at DESC")
+      scoped.order(
+        "portal_settlements.period_end DESC",
+        "portal_settlements.merchant_code",
+        "portal_settlements.provider_code"
+      )
     end
   end
 end
