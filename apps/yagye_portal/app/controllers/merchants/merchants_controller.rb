@@ -41,6 +41,8 @@ module Merchants
       reserve_policy    = nil
       pricing_plan      = nil
 
+      kyb_data = nil
+
       if (mc = application.merchant_code).present?
         client = CoreApiClient.new
         ubos_r      = client.list_beneficial_owners(mc)
@@ -49,6 +51,7 @@ module Merchants
         reserves_r  = client.list_merchant_reserves(mc)
         plan_r      = client.get_merchant_pricing_plan(mc)
         dests_r     = client.list_payout_destinations(mc)
+        kyb_r       = client.get_kyb_status(mc)
 
         beneficial_owners = ubos_r.success?     ? (ubos_r.body["data"] || []) : []
         documents         = docs_r.success?     ? (docs_r.body["data"] || []) : []
@@ -60,6 +63,7 @@ module Merchants
         end
         pricing_plan      = plan_r.success?      ? plan_r.body                 : nil
         payout_dests      = dests_r.success?     ? (dests_r.body["data"] || []) : []
+        kyb_data          = kyb_r.success?       ? kyb_r.body                  : nil
       end
 
       application.reviewed_by = resolve_user_display(application.reviewed_by)
@@ -72,7 +76,8 @@ module Merchants
         screening:         screening,
         reserve_policy:    reserve_policy,
         pricing_plan:      pricing_plan,
-        payout_dests:      payout_dests
+        payout_dests:      payout_dests,
+        kyb_data:          kyb_data
       )
     end
 
