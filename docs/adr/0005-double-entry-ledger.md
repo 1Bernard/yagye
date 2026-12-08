@@ -66,11 +66,16 @@ All financial state in Yagye is stored in a **double-entry ledger** (`YagyeCore.
 - Concurrent writes are safe: inserts to `journal_entries` do not require
   read-modify-write cycles, eliminating a class of race conditions that plague
   running-balance designs.
+- **Balance reads are O(1) regardless of posting volume.** `ledger_balances`
+  maintains one row per account updated atomically on every posting via
+  `SELECT FOR UPDATE` + `UPDATE … SET balance = balance + delta`. Reading a
+  merchant's balance (`Ledger.get_balance/1`, `Ledger.merchant_payable_balance/3`)
+  is always a single primary-key lookup — it never scans `ledger_postings`. The
+  full `SUM()` scan over postings is performed only by the `LedgerIntegrityWorker`
+  drift check, which runs on a 15-minute schedule and is explicitly not on the
+  hot path.
 
 ### Negative / Trade-offs
-- Querying a current balance requires aggregation (`SUM`), not a single column read.
-  Materialised views or periodic snapshots may be needed for performance at scale
-  (deferred to Phase 5+).
 - The schema is more complex than a simple `accounts.balance` column. Every
   transaction requires careful construction of the correct debit/credit pair.
 - Developers unfamiliar with double-entry bookkeeping require onboarding before

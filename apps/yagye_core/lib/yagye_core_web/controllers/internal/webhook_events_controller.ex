@@ -14,6 +14,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.WebhookEventsController do
       provider_code: params["provider_code"],
       event_type: params["event_type"],
       state: params["state"],
+      mode: params["mode"],
       starting_after: params["after"],
       limit: parse_limit(params["limit"])
     ]
@@ -41,6 +42,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.WebhookEventsController do
       event_id: evt.event_id,
       event_type: evt.event_type,
       state: evt.state,
+      mode: evt.mode,
       signature_valid: evt.signature_valid,
       attempt_count: evt.attempt_count,
       error: evt.error,

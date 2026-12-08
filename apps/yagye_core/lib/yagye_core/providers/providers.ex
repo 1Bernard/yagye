@@ -384,6 +384,28 @@ defmodule YagyeCore.Providers do
     end
   end
 
+  # Like get_merchant_credential_for_psp/2 but also returns the matched mode.
+  # Used by inbound webhook handlers to tag webhook_events with the correct mode.
+  def get_merchant_credential_for_psp_with_mode(provider_code, merchant_id) do
+    with {:ok, provider} <- fetch_provider_by_code(provider_code) do
+      resolve_credential_with_mode(provider.id, merchant_id)
+    end
+  end
+
+  defp resolve_credential_with_mode(provider_id, merchant_id) do
+    case fetch_credential(provider_id, merchant_id, "live") do
+      {:ok, cred} -> {:ok, "live", cred}
+      _ -> resolve_sandbox_credential(provider_id, merchant_id)
+    end
+  end
+
+  defp resolve_sandbox_credential(provider_id, merchant_id) do
+    case fetch_credential(provider_id, merchant_id, "sandbox") do
+      {:ok, cred} -> {:ok, "sandbox", cred}
+      err -> err
+    end
+  end
+
   defp fetch_provider_by_id(id) do
     case Repo.get(Provider, id) do
       nil -> {:error, :no_provider}

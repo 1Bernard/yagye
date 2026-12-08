@@ -5,6 +5,7 @@ defmodule YagyeCore.Webhooks.Schemas.WebhookEvent do
   import Ecto.Changeset
 
   @valid_states ~w[pending processed failed]
+  @valid_modes ~w[simulation sandbox live]
 
   schema "webhook_events" do
     field :provider_code, :string
@@ -15,6 +16,7 @@ defmodule YagyeCore.Webhooks.Schemas.WebhookEvent do
     field :signature_valid, :boolean, default: true
     field :attempt_count, :integer, default: 1
     field :state, :string, default: "pending"
+    field :mode, :string, default: "simulation"
     field :error, :string
     field :processed_at, :utc_datetime_usec
 
@@ -32,11 +34,13 @@ defmodule YagyeCore.Webhooks.Schemas.WebhookEvent do
       :signature_valid,
       :attempt_count,
       :state,
+      :mode,
       :error,
       :processed_at
     ])
     |> validate_required([:provider_code, :event_id, :event_type, :raw_body])
     |> validate_inclusion(:state, @valid_states)
+    |> validate_inclusion(:mode, @valid_modes)
     |> unique_constraint([:provider_code, :event_id],
       name: :webhook_events_provider_code_event_id_index
     )

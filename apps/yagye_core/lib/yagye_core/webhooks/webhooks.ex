@@ -24,7 +24,8 @@ defmodule YagyeCore.Webhooks do
         event_type: event_type,
         raw_body: raw_body,
         signature_valid: Keyword.get(opts, :signature_valid, true),
-        attempt_count: Keyword.get(opts, :attempt_count, 1)
+        attempt_count: Keyword.get(opts, :attempt_count, 1),
+        mode: Keyword.get(opts, :mode, "simulation")
       })
 
     Multi.new()
@@ -49,11 +50,7 @@ defmodule YagyeCore.Webhooks do
   def list_webhook_events(opts \\ []) do
     import Ecto.Query
 
-    provider_code = Keyword.get(opts, :provider_code)
-    event_type = Keyword.get(opts, :event_type)
-    state = Keyword.get(opts, :state)
     limit = Keyword.get(opts, :limit, 50)
-    starting_after = Keyword.get(opts, :starting_after)
 
     base =
       from(w in WebhookEvent,
@@ -61,19 +58,7 @@ defmodule YagyeCore.Webhooks do
         limit: ^(limit + 1)
       )
 
-    base = if provider_code, do: where(base, [w], w.provider_code == ^provider_code), else: base
-    base = if event_type, do: where(base, [w], w.event_type == ^event_type), else: base
-    base = if state, do: where(base, [w], w.state == ^state), else: base
-
-    base =
-      if starting_after do
-        case Repo.get(WebhookEvent, starting_after) do
-          nil -> base
-          cursor -> where(base, [w], w.inserted_at < ^cursor.inserted_at)
-        end
-      else
-        base
-      end
+    base = apply_webhook_filters(base, opts)
 
     rows = Repo.all(base)
     has_more = length(rows) > limit
@@ -81,6 +66,33 @@ defmodule YagyeCore.Webhooks do
     next = if has_more, do: List.last(data) && List.last(data).id, else: nil
 
     %{data: data, has_more: has_more, next: next}
+  end
+
+  defp apply_webhook_filters(base, opts) do
+    import Ecto.Query
+
+    provider_code = Keyword.get(opts, :provider_code)
+    event_type = Keyword.get(opts, :event_type)
+    state = Keyword.get(opts, :state)
+    mode = Keyword.get(opts, :mode)
+    starting_after = Keyword.get(opts, :starting_after)
+
+    base = if provider_code, do: where(base, [w], w.provider_code == ^provider_code), else: base
+    base = if event_type, do: where(base, [w], w.event_type == ^event_type), else: base
+    base = if state, do: where(base, [w], w.state == ^state), else: base
+    base = if mode, do: where(base, [w], w.mode == ^mode), else: base
+    apply_cursor_filter(base, starting_after)
+  end
+
+  defp apply_cursor_filter(base, nil), do: base
+
+  defp apply_cursor_filter(base, starting_after) do
+    import Ecto.Query
+
+    case Repo.get(WebhookEvent, starting_after) do
+      nil -> base
+      cursor -> where(base, [w], w.inserted_at < ^cursor.inserted_at)
+    end
   end
 
   def get_webhook_event(id) do

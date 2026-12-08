@@ -47,11 +47,11 @@ defmodule YagyeCoreWeb.Controllers.Webhooks.ProviderWebhookController do
     verif_hash = conn |> get_req_header("verif-hash") |> List.first()
 
     with {:ok, payload} <- Jason.decode(raw_body),
-         {:ok, credential} <-
-           Providers.get_merchant_credential_for_psp("flutterwave", merchant_id),
+         {:ok, mode, credential} <-
+           Providers.get_merchant_credential_for_psp_with_mode("flutterwave", merchant_id),
          :ok <- verify_flutterwave_hash(verif_hash, credential),
          {:ok, event_id, event_type} <- extract_flutterwave_event(payload) do
-      case Webhooks.receive_webhook("flutterwave", event_id, event_type, raw_body) do
+      case Webhooks.receive_webhook("flutterwave", event_id, event_type, raw_body, mode: mode) do
         {:ok, _} -> send_resp(conn, 200, "")
         {:error, :already_received} -> send_resp(conn, 200, "")
         {:error, _} -> send_resp(conn, 422, "")
@@ -67,10 +67,11 @@ defmodule YagyeCoreWeb.Controllers.Webhooks.ProviderWebhookController do
     signature = conn |> get_req_header("x-paystack-signature") |> List.first()
 
     with {:ok, payload} <- Jason.decode(raw_body),
-         {:ok, credential} <- Providers.get_merchant_credential_for_psp("paystack", merchant_id),
+         {:ok, mode, credential} <-
+           Providers.get_merchant_credential_for_psp_with_mode("paystack", merchant_id),
          :ok <- verify_paystack_hmac(raw_body, signature, credential),
          {:ok, event_id, event_type} <- extract_paystack_event(payload) do
-      case Webhooks.receive_webhook("paystack", event_id, event_type, raw_body) do
+      case Webhooks.receive_webhook("paystack", event_id, event_type, raw_body, mode: mode) do
         {:ok, _} -> send_resp(conn, 200, "")
         {:error, :already_received} -> send_resp(conn, 200, "")
         {:error, _} -> send_resp(conn, 422, "")
@@ -89,10 +90,11 @@ defmodule YagyeCoreWeb.Controllers.Webhooks.ProviderWebhookController do
     sig_header = conn |> get_req_header("stripe-signature") |> List.first()
 
     with {:ok, payload} <- Jason.decode(raw_body),
-         {:ok, credential} <- Providers.get_merchant_credential_for_psp("stripe", merchant_id),
+         {:ok, mode, credential} <-
+           Providers.get_merchant_credential_for_psp_with_mode("stripe", merchant_id),
          :ok <- verify_stripe_signature(raw_body, sig_header, credential),
          {:ok, event_id, event_type} <- extract_stripe_event(payload) do
-      case Webhooks.receive_webhook("stripe", event_id, event_type, raw_body) do
+      case Webhooks.receive_webhook("stripe", event_id, event_type, raw_body, mode: mode) do
         {:ok, _} -> send_resp(conn, 200, "")
         {:error, :already_received} -> send_resp(conn, 200, "")
         {:error, _} -> send_resp(conn, 422, "")
