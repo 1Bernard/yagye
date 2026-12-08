@@ -31,7 +31,9 @@ module PricingPlans
           end
         end
 
-        form(action: pricing_plans_path, method: "post", class: "flex flex-col flex-1") do
+        form(action: pricing_plans_path, method: "post",
+             data: { turbo_frame: "_top" },
+             class: "flex flex-col flex-1") do
           input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
 
           div(class: "p-6 flex flex-col gap-5 flex-1") do

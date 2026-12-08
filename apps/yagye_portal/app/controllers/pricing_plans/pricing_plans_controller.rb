@@ -28,10 +28,16 @@ module PricingPlans
         p["status"] == "draft" && p["created_by"] != current_user.user_code
       end
 
-      codes = all_plans.filter_map { |p| p["created_by"] }.uniq
-      name_map = User.where(user_code: codes).pluck(:user_code, :first_name, :last_name)
+      plan_codes    = all_plans.filter_map { |p| p["created_by"] }.uniq
+      request_codes = pending_requests.filter_map { |r| r["requested_by"] }.uniq
+      all_codes     = (plan_codes + request_codes).uniq
+      name_map = User.where(user_code: all_codes).pluck(:user_code, :first_name, :last_name)
                      .to_h { |code, first, last| [ code, "#{first} #{last}".strip ] }
       all_plans.each { |p| p["created_by"] = name_map[p["created_by"]] || p["created_by"] }
+      pending_requests.each do |r|
+        r["requested_by_code"] = r["requested_by"]
+        r["requested_by_name"] = name_map[r["requested_by"]] || r["requested_by"]
+      end
 
       render PricingPlans::IndexView.new(plans: plans, tab: tab, query: query, stats: stats,
                                          pending_requests: pending_requests,

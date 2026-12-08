@@ -86,17 +86,20 @@ module PricingPlans
                 end
                 div(class: "mt-2 flex flex-col gap-1.5") do
                   pending.each do |req|
+                    is_own_request = req["requested_by_code"] == current_user.user_code
                     div(class: "flex items-center justify-between gap-4") do
                       p(class: "#{TYPE_CAPTION} text-amber-700") do
-                        plain "\"#{req["plan_name"]}\" — requested by #{req["requested_by"]}"
+                        plain "\"#{req["plan_name"]}\" — requested by #{req["requested_by_name"]}"
                       end
                       div(class: "flex gap-2 shrink-0") do
-                        a(href: approve_modal_default_request_path(req["id"]),
-                          data: { turbo_frame: "modal-frame" },
-                          class: "text-xs font-medium text-indigo-600 hover:underline") { plain "Approve" }
-                        a(href: reject_modal_default_request_path(req["id"]),
-                          data: { turbo_frame: "modal-frame" },
-                          class: "text-xs font-medium text-red-600 hover:underline") { plain "Reject" }
+                        unless is_own_request
+                          a(href: approve_modal_default_request_path(req["id"]),
+                            data: { turbo_frame: "modal-frame" },
+                            class: "text-xs font-medium text-indigo-600 hover:underline") { plain "Approve" }
+                          a(href: reject_modal_default_request_path(req["id"]),
+                            data: { turbo_frame: "modal-frame" },
+                            class: "text-xs font-medium text-red-600 hover:underline") { plain "Reject" }
+                        end
                         a(href: pricing_plan_path(req["plan_id"]),
                           class: "text-xs font-medium text-gray-500 hover:underline") { plain "View plan" }
                       end
