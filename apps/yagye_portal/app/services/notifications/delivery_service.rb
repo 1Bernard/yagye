@@ -155,10 +155,14 @@ module Notifications
       stream  = "#{STREAM_PREFIX}#{user.id}"
       unread  = PortalNotification.for_user(user).unread.count
 
-      badge_html = ApplicationController.render(Notifications::BadgeComponent.new(unread_count: unread))
+      # Use ActionController::Base (not ApplicationController) — Devise helpers on
+      # ApplicationController need a Warden proxy which isn't present in job context.
+      renderer = ActionController::Base
+
+      badge_html = renderer.render(Notifications::BadgeComponent.new(unread_count: unread))
       Turbo::StreamsChannel.broadcast_replace_to(stream, target: "notif-bell", html: badge_html)
 
-      row_html = ApplicationController.render(Notifications::RowComponent.new(notification: notif))
+      row_html = renderer.render(Notifications::RowComponent.new(notification: notif))
       Turbo::StreamsChannel.broadcast_prepend_to(stream, target: "notif-list", html: row_html)
     rescue StandardError => e
       Rails.logger.warn("[Notifications] broadcast failed: #{e.message}")

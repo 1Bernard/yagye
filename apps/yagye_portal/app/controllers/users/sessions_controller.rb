@@ -127,7 +127,8 @@ class Users::SessionsController < Devise::SessionsController
     # Store codes in session briefly so we can show them once after sign-in
     session[:totp_just_enrolled_codes] = plain_codes
 
-    redirect_to settings_totp_recovery_codes_path, notice: "Two-factor authentication is now active. Save these recovery codes."
+    next_path = user.internal_staff? ? welcome_path : settings_totp_recovery_codes_path
+    redirect_to next_path, notice: "Two-factor authentication is now active. Save these recovery codes."
   end
 
   # POST /users/request-email-otp

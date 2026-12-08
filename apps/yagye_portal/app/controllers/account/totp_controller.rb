@@ -63,11 +63,21 @@ module Account
         return redirect_to settings_path(tab: "security")
       end
 
-      render Settings::TotpRecoveryCodesView.new(
-        current_user:   current_user,
-        recovery_codes: codes,
-        csrf_token:     form_authenticity_token
-      )
+      if current_user.internal_staff?
+        render Onboarding::StaffWelcomeView.new(
+          current_user:   current_user,
+          recovery_codes: codes,
+          confirm_path:   settings_totp_acknowledge_path,
+          csrf_token:     form_authenticity_token,
+          showcase:       Onboarding::WelcomeShowcaseBuilder.for_staff(current_user)
+        )
+      else
+        render Settings::TotpRecoveryCodesView.new(
+          current_user:   current_user,
+          recovery_codes: codes,
+          csrf_token:     form_authenticity_token
+        )
+      end
     end
 
     # POST /settings/totp/recovery-codes/acknowledge

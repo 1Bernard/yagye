@@ -27,7 +27,7 @@ module Merchants
 
       @user = User.new(user_params)
       @user.kind = "merchant_user"
-      @user.skip_confirmation!
+      @user.skip_confirmation! if @user.respond_to?(:skip_confirmation!)
 
       unless @user.valid?
         return render signup_view, status: :unprocessable_entity

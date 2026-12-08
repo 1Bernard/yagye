@@ -41,7 +41,12 @@ module Merchants
       stat     = ref.present? ? query.call(refs: [ ref ])[ref] : nil
       network  = ref.present? ? query.primary_networks(refs: [ ref ])[ref] : nil
 
-      render Payments::Customers::ShowView.new(customer: customer, stat: stat, network: network)
+      render Payments::Customers::ShowView.new(
+        customer:  customer,
+        stat:      stat,
+        network:   network,
+        back_path: merchant_customers_path(params[:id])
+      )
     end
 
     private

@@ -24,15 +24,21 @@ export default class extends Controller {
       window.getSelection()?.removeAllRanges()
       window.getSelection()?.addRange(range)
     }
-    this.copyLabelTarget.textContent = "Copied!"
-    setTimeout(() => { this.copyLabelTarget.textContent = "Copy" }, 2000)
+    if (this.hasCopyBtnTarget) this.copyBtnTarget.classList.add("is-copied")
+    this.copyLabelTarget.textContent = "Copied"
+    setTimeout(() => {
+      if (this.hasCopyBtnTarget) this.copyBtnTarget.classList.remove("is-copied")
+      this.copyLabelTarget.textContent = "Copy"
+    }, 1600)
   }
 
+  // Yagye keys have the prefix `<kind>_<mode>_` (e.g. `ysk_test_`, `ysk_live_`).
+  // Only expose the first 2 segments so base64url tokens are never leaked.
   #masked() {
     const v = this.valueValue
     if (!v) return ""
     const parts  = v.split("_")
-    const prefix = parts.slice(0, 3).join("_") + "_"
+    const prefix = parts.length >= 2 ? `${parts.slice(0, 2).join("_")}_` : `${v.slice(0, 4)}_`
     const suffix = v.slice(-4)
     return `${prefix}${"•".repeat(24)}${suffix}`
   }

@@ -64,6 +64,8 @@ class SmsNotifier
   end
 
   private_class_method def self.enqueue(to:, content:, tag: nil)
+    return unless ENV["BREVO_API_KEY"].present?
+
     SmsNotifierJob.perform_later(to: to, content: content, tag: tag)
   end
 end
