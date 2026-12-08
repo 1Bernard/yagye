@@ -67,11 +67,13 @@ module Account
       # ── Platform default notice ───────────────────────────────────────────────
 
       def platform_default_notice
+        plan_name = @plan["name"].presence || "this plan"
+
         div(class: "mb-5 rounded-xl border border-blue-200 bg-blue-50 px-5 py-3.5") do
           div(class: "flex items-start gap-3") do
             span(class: "text-blue-500 mt-0.5 shrink-0") { render UI::Icon.new(:info_circle, class: "w-4 h-4") }
             p(class: "#{TYPE_CAPTION} text-blue-700") do
-              plain "You are on the platform standard rate. All merchants without a custom negotiated plan use this rate. "
+              plain "#{plan_name} is the platform default rate — applied to all merchants without a custom negotiated plan. "
               plain "Contact your account manager to discuss custom pricing."
             end
           end

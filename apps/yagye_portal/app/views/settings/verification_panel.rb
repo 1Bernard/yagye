@@ -91,6 +91,10 @@ module Settings
           render UI::Button.new(variant: :primary, href: verify_path, data: { turbo_frame: "_top" }) do
             plain "Start verification →"
           end
+        elsif @tier == 2
+          render UI::Button.new(variant: :outline, href: verify_path, data: { turbo_frame: "_top" }) do
+            plain "Review submission"
+          end
         elsif @tier == 3
           span(class: "#{BADGE} #{STATUS_SUCCESS} flex-shrink-0") do
             plain "Fully verified"
