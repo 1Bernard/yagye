@@ -46,14 +46,18 @@ module Compliance
       screening         = nil
       portal_merchant   = nil
 
+      kyb_data = nil
+
       if (mc = application.merchant_code).present?
         client              = CoreApiClient.new
         ubos_r              = client.list_beneficial_owners(mc)
         docs_r              = client.list_kyb_documents(mc)
         screening_r         = client.get_merchant_screening_status(mc)
+        kyb_r               = client.get_kyb_status(mc)
         beneficial_owners   = ubos_r.success?      ? (ubos_r.body["data"]     || []) : []
         documents           = docs_r.success?      ? (docs_r.body["data"]     || []) : []
         screening           = screening_r.success? ? screening_r.body              : nil
+        kyb_data            = kyb_r.success?       ? kyb_r.body                   : nil
         portal_merchant     = PortalMerchant.find_for(mc)
       end
 
@@ -65,6 +69,7 @@ module Compliance
         beneficial_owners: beneficial_owners,
         documents:         documents,
         screening:         screening,
+        kyb_data:          kyb_data,
         portal_merchant:   portal_merchant
       )
     end

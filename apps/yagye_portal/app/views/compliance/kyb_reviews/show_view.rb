@@ -34,11 +34,18 @@ module Compliance
       "rejected"     => "Reject document"
     }.freeze
 
-    def initialize(application:, beneficial_owners: [], documents: [], screening: nil, portal_merchant: nil)
+    REGISTRATION_TYPE_LABELS = {
+      "rgd"   => "RGD (Registrar General's Dept.)",
+      "gra"   => "GRA (Ghana Revenue Authority)",
+      "other" => "Other"
+    }.freeze
+
+    def initialize(application:, beneficial_owners: [], documents: [], screening: nil, kyb_data: nil, portal_merchant: nil)
       @app               = application
       @beneficial_owners = beneficial_owners
       @documents         = documents
       @screening         = screening
+      @kyb_data          = kyb_data || {}
       @portal_merchant   = portal_merchant
     end
 
@@ -66,6 +73,7 @@ module Compliance
       div(class: "flex flex-col gap-5") do
         applicant_hero
         business_details_card
+        contacts_card
         ubos_card
         open_hits_card if open_hits.any?
         documents_card
@@ -165,17 +173,67 @@ module Compliance
     # ── Business details ──────────────────────────────────────────────────────
 
     def business_details_card
+      profile  = @kyb_data["merchant"] || {}
+      reg_num  = profile["registration_number"].presence || "—"
+      reg_type = REGISTRATION_TYPE_LABELS.fetch(profile["registration_type"].to_s, "—")
+      tin      = profile["tin"].presence || "—"
+
       render UI::Card.new do |c|
         c.header("Business details", icon: :building)
         c.body(padding: false) do
           render UI::DetailList.new do |list|
-            list.row("Legal name",     @app.legal_name)
-            list.row("Trading name",   @app.trading_name.presence || "—")
-            list.row("Country",        country_label)
-            list.row("Industry",       @app.industry&.humanize || "—")
-            list.row("Employee range", @app.employee_range || "—")
-            list.row("Merchant code",  @app.merchant_code.presence || "Pending assignment", mono: true)
-            list.row("Application",    @app.application_code, mono: true)
+            list.row("Legal name",           @app.legal_name)
+            list.row("Trading name",         @app.trading_name.presence || "—")
+            list.row("Country",              country_label)
+            list.row("Industry",             @app.industry&.humanize || "—")
+            list.row("Employee range",       @app.employee_range || "—")
+            list.row("Registration number",  reg_num, mono: reg_num != "—")
+            list.row("Registration type",    reg_type)
+            list.row("TIN",                  tin, mono: tin != "—")
+            list.row("Merchant code",        @app.merchant_code.presence || "Pending assignment", mono: true)
+            list.row("Application",          @app.application_code, mono: true)
+          end
+        end
+      end
+    end
+
+    # ── Contact details ───────────────────────────────────────────────────────
+
+    def contacts_card
+      contact = @kyb_data["contact"] || {}
+      addr    = (@kyb_data["addresses"] || {})["registered"] || {}
+
+      render UI::Card.new do |c|
+        c.header("Contact details", icon: :mail)
+        c.body(padding: false) do
+          render UI::DetailList.new do |list|
+            list.row("General email",   contact["general_email"].presence   || "—")
+            list.row("Support email",   contact["support_email"].presence   || "—")
+            list.row("Disputes email",  contact["disputes_email"].presence  || "—")
+            list.row("Phone",           contact["phone_number"].presence    || "—")
+            list.row("Website",         contact["website_url"].presence     || "—")
+            list.row("WhatsApp",        contact["whatsapp_number"].presence || "—") if contact["whatsapp_number"].present?
+            list.row("X (Twitter)",     contact["twitter_handle"].presence  || "—") if contact["twitter_handle"].present?
+            list.row("Facebook",        contact["facebook_username"].presence|| "—") if contact["facebook_username"].present?
+            list.row("Instagram",       contact["instagram_handle"].presence|| "—") if contact["instagram_handle"].present?
+          end
+
+          if addr.any? { |_, v| v.present? }
+            div(class: "px-5 py-3 border-t border-gray-50") do
+              p(class: "#{TYPE_MICRO} mb-2") { plain "Registered address" }
+              p(class: TYPE_BODY_MD) do
+                parts = [
+                  addr["street_address"],
+                  addr["city"],
+                  addr["region"],
+                  COUNTRY_NAMES.fetch(addr["country"].to_s, addr["country"])
+                ].compact.reject(&:blank?)
+                plain parts.join(", ").presence || "—"
+              end
+              if addr["gps_address"].present?
+                p(class: "#{TYPE_MONO} mt-0.5 text-gray-500") { plain addr["gps_address"] }
+              end
+            end
           end
         end
       end
