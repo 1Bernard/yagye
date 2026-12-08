@@ -13,6 +13,10 @@ module Onboarding
         [ "Kenya",   "KE" ]
       ].freeze
 
+      # Maps country code → subdivision label used in that country
+      REGION_LABEL = { "GH" => "Region", "NG" => "State", "KE" => "County" }.freeze
+      REGION_LABEL.default = "Region"
+
       def initialize(progress:)
         @progress   = progress
         @contact    = progress.contact || {}
@@ -185,21 +189,36 @@ module Onboarding
       # ── Address grid ──────────────────────────────────────────────────────
 
       def address_fields(prefix, addr)
-        div(class: "grid grid-cols-1 sm:grid-cols-2 gap-4") do
+        country       = addr["country"].to_s
+        region_label  = REGION_LABEL[country]
+        show_gps      = country.blank? || country == "GH"
+
+        div(class: "grid grid-cols-1 sm:grid-cols-2 gap-4",
+            data:  { controller: "address-country",
+                     address_country_prefix_value: prefix }) do
           div do
             label(for: "#{prefix}_country",
                   class: "block text-[13px] font-medium text-gray-700 mb-1.5") { plain "Country" }
-            select(name: "#{prefix}_country", id: "#{prefix}_country", class: SELECT_FIELD) do
+            select(name: "#{prefix}_country", id: "#{prefix}_country", class: SELECT_FIELD,
+                   data: { action: "change->address-country#countryChanged" }) do
               option(value: "") { plain "Select…" }
               COUNTRIES.each do |name, code|
                 option(value: code, selected: addr["country"] == code || nil) { plain name }
               end
             end
           end
-          text_field("#{prefix}_region",        "Region",         addr["region"])
+          div(data: { address_country_target: "regionWrapper" }) do
+            label(for: "#{prefix}_region",
+                  class: "block text-[13px] font-medium text-gray-700 mb-1.5",
+                  data:  { address_country_target: "regionLabel" }) { plain region_label }
+            input(type:  "text", name: "#{prefix}_region", id: "#{prefix}_region",
+                  value: addr["region"], class: INPUT_FIELD)
+          end
           text_field("#{prefix}_city",           "City",           addr["city"])
           text_field("#{prefix}_street_address", "Street Address", addr["street_address"])
-          div(class: "sm:col-span-2") do
+          div(class: "sm:col-span-2",
+              data:  { address_country_target: "gpsWrapper" },
+              hidden: show_gps ? nil : true) do
             text_field("#{prefix}_gps_address", "GPS Address", addr["gps_address"],
                        hint: "e.g. GH-123-4567")
           end
