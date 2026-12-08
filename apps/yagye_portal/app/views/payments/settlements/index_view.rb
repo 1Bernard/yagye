@@ -42,9 +42,19 @@ module Payments
       # ── Ops KPI cards (internal only) ─────────────────────────────────────────
 
       def ops_strip
-        float_balances    = Array(@ops_dashboard["float_balances"])
-        merchant_payables = Array(@ops_dashboard["merchant_payables"])
-        failed_count      = Array(@ops_dashboard["failed_disbursements"]).size
+        mode_key = (@mode_filter == "all" || @mode_filter.blank?) ? nil : @mode_filter
+
+        float_balances       = Array(@ops_dashboard["float_balances"])
+        merchant_payables    = Array(@ops_dashboard["merchant_payables"])
+        failed_disbursements = Array(@ops_dashboard["failed_disbursements"])
+
+        if mode_key
+          float_balances       = float_balances.select { |f| f["mode"] == mode_key }
+          merchant_payables    = merchant_payables.select { |p| p["mode"] == mode_key }
+          failed_disbursements = failed_disbursements.select { |d| d["mode"] == mode_key }
+        end
+
+        failed_count = failed_disbursements.size
 
         payable_by_ccy = merchant_payables
           .group_by { |p| p["currency"] }
