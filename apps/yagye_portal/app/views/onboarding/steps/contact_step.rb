@@ -13,9 +13,7 @@ module Onboarding
         [ "Kenya",   "KE" ]
       ].freeze
 
-      # Maps country code → subdivision label used in that country
       REGION_LABEL = { "GH" => "Region", "NG" => "State", "KE" => "County" }.freeze
-      REGION_LABEL.default = "Region"
 
       def initialize(progress:)
         @progress   = progress
@@ -190,7 +188,7 @@ module Onboarding
 
       def address_fields(prefix, addr)
         country       = addr["country"].to_s
-        region_label  = REGION_LABEL[country]
+        region_label  = REGION_LABEL.fetch(country, "Region")
         show_gps      = country.blank? || country == "GH"
 
         div(class: "grid grid-cols-1 sm:grid-cols-2 gap-4",
