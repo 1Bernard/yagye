@@ -40,6 +40,35 @@ defmodule YagyeCoreWeb.Controllers.Internal.ApplicationsController do
     end
   end
 
+  def start_review(conn, %{"application_id" => application_id} = params) do
+    reviewed_by = Map.get(params, "reviewed_by", "portal")
+
+    case Merchants.start_application_review(application_id, reviewed_by) do
+      {:ok, _result} ->
+        json(conn, %{ok: true})
+
+      {:error, :not_found} ->
+        conn
+        |> put_status(404)
+        |> json(%{error: %{code: "not_found", message: "Application not found"}})
+
+      {:error, :invalid_state} ->
+        conn
+        |> put_status(422)
+        |> json(%{
+          error: %{
+            code: "invalid_state",
+            message: "Application cannot be started for review in its current state"
+          }
+        })
+
+      {:error, reason} ->
+        conn
+        |> put_status(422)
+        |> json(%{error: %{code: "unprocessable", message: inspect(reason)}})
+    end
+  end
+
   def reject(conn, %{"application_id" => application_id} = params) do
     rejected_by = Map.get(params, "rejected_by", "portal")
     reason = Map.get(params, "reason", "")

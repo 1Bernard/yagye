@@ -442,7 +442,8 @@ defmodule YagyeCore.Merchants do
       end
     end)
     |> Multi.insert(:merchant, fn %{application: application} ->
-      Merchant.changeset(%Merchant{}, %{
+      %Merchant{}
+      |> Merchant.changeset(%{
         public_id: "mch_#{Uniq.UUID.uuid7()}",
         legal_name: application.legal_name,
         trading_name: application.trading_name,
@@ -454,6 +455,10 @@ defmodule YagyeCore.Merchants do
         website_url: application.website_url,
         api_version: "2026-01-01",
         metadata: %{}
+      })
+      |> Ecto.Changeset.change(%{
+        onboarding_state: "under_review",
+        reviewed_by: application.reviewed_by
       })
     end)
     |> Multi.run(:mode, fn _repo, %{merchant: merchant} ->
