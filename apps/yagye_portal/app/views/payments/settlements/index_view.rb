@@ -141,73 +141,153 @@ module Payments
       end
 
       def settlements_table
-        offset = @pagy ? @pagy.offset : 0
+        grouped = @settlements.group_by { |s| [s.merchant_code, s.period_start, s.period_end] }
 
-        render UI::Datatable.new(records: @settlements, pagy: @pagy,
-                                 empty_message: empty_message) do |t|
-          t.header { toolbar_content }
-
-          t.column("#", class: "text-gray-400 tabular-nums text-right w-8") do |_, i|
-            plain((offset + i + 1).to_s)
+        div(class: TABLE_CARD) do
+          div(class: "flex items-center justify-between px-5 py-3.5 border-b border-gray-100") do
+            toolbar_content
           end
-          t.column("Merchant") do |s|
-            code     = s.merchant_code.to_s
-            raw_name = s.respond_to?(:merchant_name) ? s.merchant_name.to_s : ""
-            name     = (raw_name.present? && raw_name != code) ? raw_name : PortalMerchant.display_name_for(code)
-            short    = PortalMerchant.short_code(code)
-            div do
-              if name.present?
-                span(class: "text-[13px] font-medium text-gray-800") { plain name }
-                span(class: "block text-[11px] text-gray-400 font-mono mt-px", title: code) { plain short }
-              else
-                span(class: "text-[13px] font-medium text-gray-500 italic") { plain "Unknown merchant" }
-                span(class: "block text-[11px] text-gray-400 font-mono mt-px", title: code) { plain short }
+
+          if grouped.empty?
+            div(class: "py-16 flex flex-col items-center gap-2") do
+              span(class: "w-7 h-7 text-gray-300") { render UI::Icon.new(:layers, class: "w-full h-full") }
+              p(class: "text-[13px] font-medium text-gray-500 mt-1") { plain empty_message }
+            end
+          else
+            table(class: "w-full border-collapse") do
+              thead { settlement_group_thead }
+              tbody do
+                grouped.each_with_index do |((mc, _ps, _pe), batches), idx|
+                  settlement_group_rows("sg#{idx}", batches)
+                end
               end
             end
+
+            render UI::Pagination.new(pagy: @pagy, class: PAGINATION_TFOOT) if @pagy
           end
-          t.column("Ref") do |s|
-            code = s.settlement_code.to_s
-            ref  = code.match?(/\A[0-9a-f]{8}-[0-9a-f]{4}-/i) ? "#{code.first(8)}…" : code
-            span(class: "#{TYPE_MONO} text-[12px]") { plain ref }
+
+          script { raw settlement_toggle_js }
+        end
+      end
+
+      def settlement_group_thead
+        tr(class: TABLE_HEADER) do
+          th(class: "#{TABLE_TH} w-8")                             {}
+          th(class: TABLE_TH)                                      { plain "Merchant" }
+          th(class: TABLE_TH)                                      { plain "Period" }
+          th(class: TABLE_TH)                                      { plain "Providers" }
+          th(class: "#{TABLE_TH} text-right")                     { plain "Total Net" }
+          th(class: TABLE_TH)                                      { plain "Status" }
+          th(class: "#{TABLE_TH} w-20")                           {}
+        end
+      end
+
+      def settlement_group_rows(group_id, batches)
+        first      = batches.first
+        code       = first.merchant_code.to_s
+        raw_name   = first.respond_to?(:merchant_name) ? first.merchant_name.to_s : ""
+        name       = (raw_name.present? && raw_name != code) ? raw_name : PortalMerchant.display_name_for(code)
+        short      = PortalMerchant.short_code(code)
+        total_net  = batches.sum(&:expected_net)
+        currency   = first.currency
+        states     = batches.map(&:state).uniq
+        badge_state = states.one? ? states.first : "mixed"
+
+        # ── Merchant summary row (always visible, click to expand) ───────────
+        tr(
+          class: "#{TABLE_ROW} cursor-pointer select-none",
+          onclick: "toggleSG('#{group_id}')"
+        ) do
+          td(class: "#{TABLE_CELL} w-8 pl-5 pr-1") do
+            span(id: "ic#{group_id}", class: "inline-block transition-transform duration-150 text-gray-400") do
+              render UI::Icon.new(:chev, class: "w-3.5 h-3.5 -rotate-90")
+            end
           end
-          t.column("Amount", class: "text-right") do |s|
-            div(class: "text-right") do
-              span(class: "block text-[13px] font-semibold tabular-nums text-gray-900") do
-                plain s.formatted_expected_net
+          td(class: TABLE_CELL) do
+            if name.present?
+              span(class: "text-[13px] font-medium text-gray-800") { plain name }
+              span(class: "block text-[11px] text-gray-400 font-mono mt-px", title: code) { plain short }
+            else
+              span(class: "text-[13px] text-gray-500 italic") { plain "Unknown merchant" }
+              span(class: "block text-[11px] text-gray-400 font-mono mt-px") { plain short }
+            end
+          end
+          td(class: TABLE_CELL) { plain first.period_label }
+          td(class: TABLE_CELL) do
+            span(class: "text-[12px] text-gray-500") do
+              plain "#{batches.size} #{batches.size == 1 ? 'provider' : 'providers'}"
+            end
+          end
+          td(class: "#{TABLE_CELL} text-right") do
+            span(class: "text-[13px] font-semibold tabular-nums text-gray-900") do
+              plain format_money(total_net, currency: currency)
+            end
+          end
+          td(class: TABLE_CELL) { render UI::StatusBadge.new(status: badge_state) }
+          td(class: TABLE_CELL) {}
+        end
+
+        # ── Provider sub-rows (hidden by default) ────────────────────────────
+        batches.each do |s|
+          ref = s.settlement_code.to_s.then do |c|
+            c.match?(/\A[0-9a-f]{8}-[0-9a-f]{4}-/i) ? "#{c.first(8)}…" : c
+          end
+
+          tr(
+            class: "hidden border-b border-gray-50 bg-gray-50/50 hover:bg-gray-100/40 transition-colors",
+            data: { sg: group_id }
+          ) do
+            td(class: "pl-6 py-2.5") do
+              span(class: "block w-3 h-4 border-l-2 border-b-2 border-gray-200 rounded-bl ml-3")
+            end
+            td(class: "px-4 py-2.5") do
+              span(class: "text-[12.5px] font-medium text-gray-700") { plain s.provider_name }
+              span(class: "block font-mono text-[11px] text-gray-400 mt-px") { plain ref }
+            end
+            td(class: "px-4 py-2.5") do
+              mode_cls = case s.mode
+              when "live"    then "text-green-700 bg-green-50"
+              when "sandbox" then "text-amber-700 bg-amber-50"
+              else                "text-gray-500 bg-gray-100"
               end
+              span(class: "inline-flex items-center px-[5px] py-px rounded text-[10px] font-semibold capitalize #{mode_cls}") do
+                plain s.mode
+              end
+            end
+            td(class: "px-4 py-2.5 text-right") do
+              span(class: "text-[12.5px] font-semibold tabular-nums text-gray-800") { plain s.formatted_expected_net }
               if s.reported_net
-                v = s.variance.to_i
+                v   = s.variance.to_i
                 cls = v < 0 ? "text-red-600" : (v > 0 ? "text-green-600" : "text-gray-400")
                 span(class: "block text-[11px] tabular-nums #{cls} mt-px") do
                   plain(v == 0 ? "matched" : "#{v > 0 ? '+' : ''}#{format_money(v.abs, currency: s.currency)} var.")
                 end
               end
             end
-          end
-          t.column("Period") { |s| plain s.period_label }
-          t.column("Provider") do |s|
-            span(class: "text-[12px] text-gray-600") { plain s.provider_name }
-          end
-          t.column("Mode") do |s|
-            mode_cls = case s.mode
-            when "live"    then "text-green-700 bg-green-50"
-            when "sandbox" then "text-amber-700 bg-amber-50"
-            else                "text-gray-500 bg-gray-100"
-            end
-            span(class: "inline-flex items-center px-[5px] py-px rounded text-[10px] font-semibold capitalize #{mode_cls}") do
-              plain s.mode
-            end
-          end
-          t.column("Status")     { |s| render UI::StatusBadge.new(status: s.state) }
-          t.column("Value date") { |s| plain fmt_date(s.value_date) }
-
-          t.actions do |s|
-            a(href: settlement_path(s), class: DROPDOWN_ITEM) do
-              render UI::Icon.new(:eye, class: ICON_SM)
-              plain "View"
+            td(class: "px-4 py-2.5") { render UI::StatusBadge.new(status: s.state) }
+            td(class: "px-4 py-2.5 text-[12px] text-gray-400") { plain fmt_date(s.value_date) }
+            td(class: "px-4 py-2.5 text-right pr-5") do
+              a(href: settlement_path(s),
+                class: "text-[11.5px] font-medium text-blue-600 hover:text-blue-800 no-underline") do
+                plain "View →"
+              end
             end
           end
         end
+      end
+
+      def settlement_toggle_js
+        <<~JS
+          function toggleSG(id) {
+            document.querySelectorAll('[data-sg="' + id + '"]').forEach(function(r) {
+              r.classList.toggle('hidden');
+            });
+            var ic = document.getElementById('ic' + id);
+            if (ic) {
+              ic.style.transform = ic.style.transform === 'rotate(90deg)' ? '' : 'rotate(90deg)';
+            }
+          }
+        JS
       end
 
       # ── Toolbar ───────────────────────────────────────────────────────────────
