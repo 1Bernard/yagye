@@ -6,7 +6,7 @@ module Ai
   # the API key is missing so the app boots without it configured.
   #
   # Provider is selected via LLM_PROVIDER env var:
-  #   LLM_PROVIDER=groq     → Groq (free, Llama 3.1 8B Instant)   [default]
+  #   LLM_PROVIDER=groq     → Groq (free, openai/gpt-oss-20b)   [default]
   #   LLM_PROVIDER=gemini   → Google Gemini Flash (free tier)
   #   LLM_PROVIDER=anthropic → Anthropic Claude Sonnet
   #
@@ -16,7 +16,7 @@ module Ai
     PROVIDERS = {
       "groq" => {
         url:        "https://api.groq.com/openai/v1/",
-        model:      "llama-3.1-8b-instant",
+        model:      "openai/gpt-oss-20b",
         key_env:    "GROQ_API_KEY",
         max_tokens: 900
       },
