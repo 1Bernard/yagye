@@ -134,6 +134,7 @@ defmodule YagyeCore.Disputes do
           merchant_code: merchant_code(p.merchant_id),
           amount: p.amount,
           refund_amount: refund.amount,
+          refund_fee_credit: refundable_fee_for_payment(payment, refund.amount),
           refunded_amount: p.refunded_amount + refund.amount,
           currency: p.currency,
           method: p.method,
@@ -592,6 +593,7 @@ defmodule YagyeCore.Disputes do
               merchant_code: merchant_code(p.merchant_id),
               amount: p.amount,
               refund_amount: amount,
+              refund_fee_credit: refundable_fee_for_payment(payment, amount),
               refunded_amount: p.refunded_amount + amount,
               currency: p.currency,
               method: p.method,
@@ -709,6 +711,9 @@ defmodule YagyeCore.Disputes do
       {:error, :amount_exceeds_original}
     end
   end
+
+  # Non-live payments (test/simulation) carry no real money — skip the balance gate.
+  defp validate_merchant_balance(%Payment{mode: mode}, _amount) when mode != "live", do: :ok
 
   defp validate_merchant_balance(payment, amount) do
     {:ok, balance} =
