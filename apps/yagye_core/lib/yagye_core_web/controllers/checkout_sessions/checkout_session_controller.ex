@@ -4,7 +4,7 @@ defmodule YagyeCoreWeb.Controllers.CheckoutSessions.CheckoutSessionController do
   use YagyeCoreWeb, :controller
 
   alias OpenApiSpex.Plug.CastAndValidate
-  alias YagyeCore.CheckoutSessions
+  alias YagyeCore.{CheckoutSessions, Idempotency}
   alias YagyeCoreWeb.ApiSpecs.CheckoutSessionSpec
   alias YagyeCoreWeb.Controllers.CheckoutSessions.CheckoutSessionJSON
   alias YagyeCoreWeb.Plugs.{Authorize, ValidationErrorRenderer}
@@ -29,7 +29,16 @@ defmodule YagyeCoreWeb.Controllers.CheckoutSessions.CheckoutSessionController do
       |> atomise_line_items()
 
     with {:ok, {session, url_token}} <- CheckoutSessions.create_session(merchant_id, attrs) do
-      Response.created(conn, CheckoutSessionJSON.data(session, url_token))
+      object = CheckoutSessionJSON.data(session, url_token)
+      maybe_complete_idempotency(conn, 201, object, "checkout_session", session.id)
+      Response.created(conn, object)
+    end
+  end
+
+  defp maybe_complete_idempotency(conn, status, body, type, id) do
+    case conn.assigns[:idempotency_key] do
+      nil -> :ok
+      idem_key -> Idempotency.complete(idem_key.id, status, body, type, id)
     end
   end
 
