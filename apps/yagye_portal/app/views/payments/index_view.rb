@@ -144,7 +144,7 @@ module Payments
           div do
             div(class: "flex items-center gap-1.5") do
               if (logo = p.method_logo)
-                div(class: "w-9 h-5 rounded border border-gray-200 dark:border-white/10 bg-white flex items-center justify-center flex-shrink-0 px-1 overflow-hidden") do
+                div(class: "w-9 h-5 rounded bg-white flex items-center justify-center flex-shrink-0 px-1 overflow-hidden") do
                   img(src: asset_path(logo), alt: "", class: "max-h-full max-w-full object-contain")
                 end
               else

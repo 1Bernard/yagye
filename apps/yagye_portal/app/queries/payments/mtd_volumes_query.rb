@@ -11,7 +11,7 @@ module Payments
       return {} if codes.empty?
 
       @relation
-        .where(merchant_code: codes, status: "paid")
+        .where(merchant_code: codes, status: "paid", mode: "live")
         .where("created_at >= ?", Time.current.beginning_of_month)
         .group(:merchant_code)
         .sum(:amount)

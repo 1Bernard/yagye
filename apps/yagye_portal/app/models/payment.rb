@@ -41,6 +41,11 @@ class Payment < ApplicationRecord
     "airtel_tigo"        => "at.png"
   }.freeze
 
+  CARD_BRAND_LOGOS = {
+    "visa"       => "visa.png",
+    "mastercard" => "mastercard.png"
+  }.freeze
+
   METHOD_LOGOS = {}.freeze
 
   scope :for_merchant,    ->(code) { where(portal_payments: { merchant_code: code }) }
@@ -103,8 +108,12 @@ class Payment < ApplicationRecord
   end
 
   def method_logo
-    if payment_method == "mobile_money"
+    case payment_method
+    when "mobile_money"
       PROVIDER_LOGOS[provider.to_s] || METHOD_LOGOS[payment_method.to_s]
+    when "card"
+      brand = metadata&.dig("card_brand").to_s.downcase
+      CARD_BRAND_LOGOS[brand] || "visa.png"
     else
       METHOD_LOGOS[payment_method.to_s]
     end

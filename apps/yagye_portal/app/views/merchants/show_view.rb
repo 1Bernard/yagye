@@ -442,10 +442,32 @@ module Merchants
             render UI::StatusBadge.new(status: @app.status)
             p(class: TYPE_CAPTION) { plain "Last updated #{fmt_datetime(@app.last_applied_at)}" }
           end
-          if @app.reviewed_by.present? || @app.approved_by.present?
-            div(class: "divide-y divide-gray-50 mt-3 pt-3 border-t border-gray-100") do
-              reserve_detail_row("Reviewed by", @app.reviewed_by) if @app.reviewed_by.present?
-              reserve_detail_row("Approved by", @app.approved_by) if @app.approved_by.present?
+
+          div(class: "border-t border-gray-100 pt-3 mt-1") do
+            div(class: "flex items-center justify-between py-1.5") do
+              div do
+                p(class: TYPE_MICRO) { plain "Reviewer" }
+                p(class: "#{TYPE_BODY_MD} mt-0.5") do
+                  plain @app.reviewed_by.presence || "Unassigned"
+                end
+              end
+              if can?(:update?, :merchants)
+                a(href:  assign_reviewer_merchant_path(@app),
+                  class: "text-[11.5px] font-semibold no-underline transition-colors " \
+                         "#{@app.reviewed_by.present? ? 'text-gray-400 hover:text-gray-600' : 'text-brand hover:opacity-80'}",
+                  data:  { turbo_method: "post" }) do
+                  plain @app.reviewed_by.present? ? "Reassign to me" : "Assign to me"
+                end
+              end
+            end
+
+            if @app.approved_by.present?
+              div(class: "flex items-center justify-between py-1.5 border-t border-gray-50 mt-1") do
+                div do
+                  p(class: TYPE_MICRO) { plain "Approved by" }
+                  p(class: "#{TYPE_BODY_MD} mt-0.5") { plain @app.approved_by }
+                end
+              end
             end
           end
         end

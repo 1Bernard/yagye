@@ -11,40 +11,40 @@ module Merchants
 
     def view_template
       turbo_frame_tag "modal-frame" do
-        div(class: "fixed inset-0 z-50 flex items-center justify-center p-4",
-            data: { controller: "modal" }) do
-          div(class: "absolute inset-0 bg-black/40 backdrop-blur-[2px]",
-              data: { action: "click->modal#close" }) { }
-
-          div(class: "relative #{SURFACE_CARD} w-full max-w-md p-0 overflow-hidden") do
-            div(class: "px-6 pt-6 pb-5 border-b border-gray-100") do
-              p(class: TYPE_TITLE) { plain "Assign pricing plan" }
-              p(class: "#{TYPE_CAPTION} mt-1") do
+        div(data: { modal_size: "sm" }) do
+          div(class: MODAL_HEAD) do
+            div do
+              h2(class: TEXT_H2) { plain "Assign pricing plan" }
+              p(class: "#{TYPE_CAPTION} mt-0.5") do
                 plain "Select a plan for #{@app.legal_name || @app.merchant_code}. Takes effect immediately."
               end
             end
+            button(type: "button", class: XBTN,
+                   data: { action: "click->modal#close" }) do
+              render UI::Icon.new(:x, class: ICON_SM)
+            end
+          end
 
-            form(action: assign_merchant_pricing_plan_path(@app),
-                 method: "post",
-                 data: { turbo: false }) do
-              input(type: "hidden", name: "_method",            value: "patch")
-              input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
+          form(action: assign_merchant_pricing_plan_path(@app),
+               method: "post",
+               data: { turbo: false }) do
+            input(type: "hidden", name: "_method",            value: "patch")
+            input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
 
-              div(class: "px-6 py-4 flex flex-col gap-2 max-h-[340px] overflow-y-auto") do
-                if @plans.empty?
-                  p(class: TYPE_CAPTION) { plain "No pricing plans available." }
-                else
-                  @plans.each { |plan| plan_option(plan) }
-                end
+            div(class: "px-7 py-5 flex flex-col gap-2 max-h-[340px] overflow-y-auto") do
+              if @plans.empty?
+                p(class: TYPE_CAPTION) { plain "No pricing plans available." }
+              else
+                @plans.each { |plan| plan_option(plan) }
               end
+            end
 
-              div(class: "px-6 py-4 border-t border-gray-100 flex items-center justify-end gap-3") do
-                a(href: merchant_path(@app),
-                  class: BTN_SECONDARY,
-                  data: { turbo_frame: "_top" }) { plain "Cancel" }
-                render UI::Button.new(variant: :primary, type: "submit",
-                                      disabled: @plans.empty?) { plain "Assign plan" }
-              end
+            div(class: "px-7 py-4 border-t border-gray-100 flex items-center justify-end gap-3") do
+              a(href: merchant_path(@app),
+                class: BTN_SECONDARY,
+                data: { action: "click->modal#close", turbo_frame: "_top" }) { plain "Cancel" }
+              render UI::Button.new(variant: :primary, type: "submit",
+                                    disabled: @plans.empty?) { plain "Assign plan" }
             end
           end
         end
