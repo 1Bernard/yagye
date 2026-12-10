@@ -83,6 +83,7 @@ module Compliance
     def right_column
       div(class: "flex flex-col gap-4") do
         review_actions_card
+        recommendation_card if @app.pending?
         sandbox_access_card if @app.merchant_code.present?
         live_mode_card if @app.approved? && @app.merchant_code.present?
         review_history_card
@@ -121,29 +122,32 @@ module Compliance
           meta_cell("Reviewer",      @app.reviewed_by.presence || "Unassigned")
         end
 
-        # Compliance progress strip
-        div(class: "grid grid-cols-3 gap-[1px] bg-gray-100 border-t border-gray-100") do
-          compliance_pill(
-            icon: docs_complete? ? :check_circle : :alert_circle,
-            color: docs_complete? ? GREEN : AMBER,
-            tint: docs_complete? ? TINT_GREEN : TINT_AMBER,
-            label: "#{docs_uploaded}/#{@documents.size} documents",
-            sub: docs_complete? ? "All uploaded" : "Upload pending"
-          )
-          compliance_pill(
-            icon: ubos_threshold_clear? ? :check_circle : :alert_circle,
-            color: ubos_threshold_clear? ? GREEN : AMBER,
-            tint: ubos_threshold_clear? ? TINT_GREEN : TINT_AMBER,
-            label: "#{@beneficial_owners.size} beneficial #{"owner".pluralize(@beneficial_owners.size)}",
-            sub: ubos_threshold_clear? ? "Threshold met" : "Screening pending"
-          )
-          compliance_pill(
-            icon: screening_clear? ? :check_circle : (open_hits.any? ? :alert_circle : :clock),
-            color: screening_clear? ? GREEN : (open_hits.any? ? RED : AMBER),
-            tint: screening_clear? ? TINT_GREEN : (open_hits.any? ? TINT_RED : TINT_AMBER),
-            label: screening_clear? ? "Screening clear" : "#{open_hits.size} open #{"hit".pluralize(open_hits.size)}",
-            sub: screening_label
-          )
+        # Compliance progress strip — only when merchant exists (documents/UBOs are merchant-scoped)
+        if @app.merchant_code.present?
+          div(class: "grid grid-cols-3 gap-[1px] bg-gray-100 border-t border-gray-100") do
+            docs_approved_count = @documents.count { |d| d["status"] == "approved" }
+            compliance_pill(
+              icon: docs_all_approved? ? :check_circle : (docs_complete? ? :clock : :alert_circle),
+              color: docs_all_approved? ? GREEN : AMBER,
+              tint: docs_all_approved? ? TINT_GREEN : TINT_AMBER,
+              label: "#{docs_approved_count}/#{@documents.size} documents approved",
+              sub: docs_all_approved? ? "All approved" : (docs_complete? ? "Review pending" : "Upload pending")
+            )
+            compliance_pill(
+              icon: ubos_threshold_clear? ? :check_circle : :alert_circle,
+              color: ubos_threshold_clear? ? GREEN : AMBER,
+              tint: ubos_threshold_clear? ? TINT_GREEN : TINT_AMBER,
+              label: "#{@beneficial_owners.size} beneficial #{"owner".pluralize(@beneficial_owners.size)}",
+              sub: ubos_threshold_clear? ? "Threshold met" : "Screening pending"
+            )
+            compliance_pill(
+              icon: screening_clear? ? :check_circle : (open_hits.any? ? :alert_circle : :clock),
+              color: screening_clear? ? GREEN : (open_hits.any? ? RED : AMBER),
+              tint: screening_clear? ? TINT_GREEN : (open_hits.any? ? TINT_RED : TINT_AMBER),
+              label: screening_clear? ? "Screening clear" : "#{open_hits.size} open #{"hit".pluralize(open_hits.size)}",
+              sub: screening_label
+            )
+          end
         end
       end
     end
@@ -247,14 +251,14 @@ module Compliance
           div(class: "flex items-center gap-2") do
             span(class: "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] " \
                          "font-medium bg-amber-50 text-amber-700") do
-              plain "25%+ threshold"
+              plain "25%+ stake"
             end
             if @app.merchant_code.present?
               a(href: add_ubo_modal_kyb_review_path(@app),
                 class: BTN_SECONDARY + " !py-1 !px-2.5 !text-[11.5px]",
                 data: { turbo_frame: "modal-frame" }) do
                 render UI::Icon.new(:plus, class: "w-3 h-3")
-                plain "Add"
+                plain "Register from docs"
               end
             end
           end
@@ -412,17 +416,24 @@ module Compliance
         end
 
         # Scan badge
+        scan_status = doc["scan_status"]
         div(class: "w-20 flex justify-center") do
           if scanned
             span(class: "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] " \
                          "font-medium bg-green-50 text-green-700") do
               render UI::Icon.new(:check_circle, class: "w-3 h-3")
-              plain "Scanned"
+              plain "Clean"
+            end
+          elsif scan_status == "infected" || status == "scan_failed"
+            span(class: "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] " \
+                         "font-medium bg-red-50 text-red-700") do
+              render UI::Icon.new(:alert_circle, class: "w-3 h-3")
+              plain "Infected"
             end
           else
             span(class: "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] " \
                          "font-medium bg-gray-50 text-gray-400") do
-              plain "Pending"
+              plain "Scanning…"
             end
           end
         end
@@ -528,11 +539,52 @@ module Compliance
 
               # Primary actions (compliance_manager only)
               if can?(:approve?, :kyb_reviews)
-                a(href: approve_modal_kyb_review_path(@app),
-                  class: "#{BTN_SUCCESS} w-full justify-center",
-                  data: { turbo_frame: "modal-frame" }) do
-                  render UI::Icon.new(:check_circle, class: ICON_SM)
-                  plain "Approve application"
+                # Recommendation from a different staff member is always required (maker-checker).
+                # When merchant exists, all compliance checks must also pass.
+                # For pure application flow (no merchant yet), only reviewer + recommendation needed.
+                has_valid_recommendation = @app.recommended_by.present? &&
+                                           @app.recommended_by != current_user.user_code
+
+                ready = if @app.merchant_code.present?
+                  has_valid_recommendation && docs_all_approved? && ubos_threshold_clear? && screening_clear?
+                else
+                  has_valid_recommendation && @app.reviewed_by.present?
+                end
+
+                if ready
+                  a(href: approve_modal_kyb_review_path(@app),
+                    class: "#{BTN_SUCCESS} w-full justify-center",
+                    data: { turbo_frame: "modal-frame" }) do
+                    render UI::Icon.new(:check_circle, class: ICON_SM)
+                    plain "Approve application"
+                  end
+                else
+                  div(class: "flex flex-col gap-2") do
+                    span(class: "#{BTN_SUCCESS} w-full justify-center opacity-40 cursor-not-allowed pointer-events-none") do
+                      render UI::Icon.new(:check_circle, class: ICON_SM)
+                      plain "Approve application"
+                    end
+                    div(class: "px-3 py-2 bg-amber-50 border border-amber-100 rounded-xl") do
+                      p(class: "text-[11.5px] text-amber-800 leading-snug") do
+                        blockers = []
+                        unless has_valid_recommendation
+                          if @app.recommended_by == current_user.user_code
+                            blockers << "recommendation from a different staff member (you cannot approve your own recommendation)"
+                          else
+                            blockers << "analyst recommendation"
+                          end
+                        end
+                        if @app.merchant_code.present?
+                          blockers << "all documents approved" unless docs_all_approved?
+                          blockers << "beneficial owners registered & screened" unless ubos_threshold_clear?
+                          blockers << "AML screening clear" unless screening_clear?
+                        else
+                          blockers << "reviewer assigned" unless @app.reviewed_by.present?
+                        end
+                        plain "Pending: #{blockers.to_sentence}."
+                      end
+                    end
+                  end
                 end
 
                 a(href: reject_modal_kyb_review_path(@app),
@@ -545,6 +597,51 @@ module Compliance
             end
           else
             decided_state
+          end
+        end
+      end
+    end
+
+    def recommendation_card
+      render UI::Card.new do |c|
+        c.header("Analyst recommendation", icon: :file)
+        c.body do
+          if @app.recommended_by.present?
+            div(class: "flex flex-col gap-2") do
+              div(class: "flex items-start gap-2") do
+                div(class: "w-6 h-6 rounded-full bg-green-50 flex items-center justify-center flex-shrink-0 mt-0.5") do
+                  span(class: "flex w-3 h-3 text-green-500") do
+                    render UI::Icon.new(:check, class: "w-full h-full")
+                  end
+                end
+                div do
+                  p(class: TYPE_BODY_MD) { plain @app.recommended_by }
+                  p(class: TYPE_CAPTION) do
+                    plain "Recommended #{@app.recommended_at&.strftime("%d %b %Y at %H:%M") || "—"}"
+                  end
+                end
+              end
+              if @app.recommendation_note.present?
+                div(class: "mt-2 px-3 py-2.5 bg-gray-50 rounded-xl border border-gray-100") do
+                  p(class: "text-[12px] text-gray-700 leading-relaxed") { plain @app.recommendation_note }
+                end
+              end
+            end
+          elsif can?(:recommend?, :kyb_reviews)
+            div(class: "flex flex-col gap-2") do
+              p(class: TYPE_CAPTION) do
+                plain "After reviewing all documents, UBOs, and screening results, " \
+                      "submit your recommendation for the compliance manager to approve."
+              end
+              a(href: recommend_modal_kyb_review_path(@app),
+                class: "#{BTN_PRIMARY} w-full justify-center",
+                data: { turbo_frame: "modal-frame" }) do
+                render UI::Icon.new(:check_circle, class: ICON_SM)
+                plain "Submit recommendation"
+              end
+            end
+          else
+            p(class: TYPE_CAPTION) { plain "No recommendation submitted yet." }
           end
         end
       end
@@ -742,6 +839,10 @@ module Compliance
 
     def docs_complete?
       @documents.any? && docs_uploaded == @documents.size
+    end
+
+    def docs_all_approved?
+      @documents.any? && @documents.all? { |d| d["status"] == "approved" }
     end
 
     def ubos_threshold_clear?

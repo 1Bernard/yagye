@@ -153,6 +153,30 @@ module Compliance
       render Compliance::KybReviews::AddUboModalView.new(application: application)
     end
 
+    def recommend_modal
+      authorize :kyb_reviews, :recommend?
+      application = find_owned!(PortalMerchantApplication)
+      render Compliance::KybReviews::RecommendModalView.new(application: application)
+    end
+
+    def recommend
+      authorize :kyb_reviews, :recommend?
+      application = find_owned!(PortalMerchantApplication)
+
+      note = params[:recommendation_note].to_s.strip
+      if note.blank?
+        return redirect_to kyb_review_path(application), alert: "A recommendation note is required."
+      end
+
+      application.update!(
+        recommended_by:        current_user.user_code,
+        recommended_at:        Time.current,
+        recommendation_note:   note
+      )
+
+      redirect_to kyb_review_path(application), notice: "Recommendation submitted."
+    end
+
     def grant_sandbox_modal
       authorize :kyb_reviews, :grant_sandbox?
       application = find_owned!(PortalMerchantApplication)

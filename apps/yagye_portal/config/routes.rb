@@ -98,6 +98,7 @@ Rails.application.routes.draw do
     get   "merchants/filter",                       to: "merchants#filter",             as: :filter_merchants
     get   "merchants/:id",                         to: "merchants#show",               as: :merchant
     patch "merchants/:id",                         to: "merchants#update"
+    post  "merchants/:id/assign-reviewer",          to: "merchants#assign_reviewer",    as: :assign_reviewer_merchant
     post  "merchants/:id/kyb-approve",             to: "merchants#kyb_approve",        as: :kyb_approve_merchant
     get   "merchants/:id/kyb-approve-modal",       to: "merchants#kyb_approve_modal",  as: :kyb_approve_modal_merchant
     get   "merchants/:id/approve-modal",           to: "merchants#approve_modal",      as: :approve_modal_merchant
@@ -137,6 +138,8 @@ Rails.application.routes.draw do
     get   "kyb-reviews/:id/approve-modal",                         to: "kyb_reviews#approve_modal",     as: :approve_modal_kyb_review
     get   "kyb-reviews/:id/reject-modal",                          to: "kyb_reviews#reject_modal",      as: :reject_modal_kyb_review
     get   "kyb-reviews/:id/add-ubo-modal",                         to: "kyb_reviews#add_ubo_modal",     as: :add_ubo_modal_kyb_review
+    post  "kyb-reviews/:id/recommend",                             to: "kyb_reviews#recommend",         as: :recommend_kyb_review
+    get   "kyb-reviews/:id/recommend-modal",                       to: "kyb_reviews#recommend_modal",   as: :recommend_modal_kyb_review
     get   "kyb-reviews/:id/documents/:document_id/download",       to: "kyb_reviews#download_document", as: :kyb_review_document_download
     patch "kyb-reviews/:id/documents/:document_id/review",         to: "kyb_reviews#review_document",   as: :kyb_review_document_review
     get   "kyb-reviews/:id/documents/:document_id/reject-modal",  to: "kyb_reviews#reject_document_modal", as: :reject_document_modal_kyb_review

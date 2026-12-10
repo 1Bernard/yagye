@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -295,6 +295,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000001) do
     t.text "status", null: false
     t.text "submitted_by_email"
     t.text "trading_name"
+    t.string "recommended_by"
+    t.timestamptz "recommended_at"
+    t.text "recommendation_note"
     t.index ["last_event_id"], name: "index_portal_merchant_applications_on_last_event_id"
     t.index ["merchant_code"], name: "index_portal_merchant_applications_on_merchant_code"
     t.index ["status"], name: "index_portal_merchant_applications_on_status"

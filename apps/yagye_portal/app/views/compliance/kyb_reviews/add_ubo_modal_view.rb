@@ -12,7 +12,7 @@ module Compliance
     def view_template
       turbo_frame(id: "modal-frame") do
         div(class: MODAL_HEAD) do
-          h2(class: TEXT_H2) { plain "Add beneficial owner" }
+          h2(class: TEXT_H2) { plain "Register beneficial owner" }
           button(type: "button", class: XBTN, data: { action: "click->modal#close" }) do
             render UI::Icon.new(:x, class: ICON_SM)
           end
@@ -20,6 +20,12 @@ module Compliance
         form(action: add_ubo_kyb_review_path(@app), method: "post") do
           div(class: MODAL_BODY) do
             div(class: "flex flex-col gap-4") do
+              div(class: "rounded-lg bg-amber-50 border border-amber-100 px-3 py-2.5") do
+                p(class: "text-[12px] text-amber-800 leading-snug") do
+                  plain "Register beneficial owners (25%+ stake) identified in the uploaded documents "
+                  plain "(e.g. Form A, shareholder register). This triggers AML screening before KYB approval."
+                end
+              end
               div do
                 label(class: "#{TYPE_LABEL} block mb-1.5", for: "ubo_subject_name") { plain "Full name" }
                 input(type: "text", id: "ubo_subject_name", name: "subject_name",
