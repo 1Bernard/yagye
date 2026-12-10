@@ -1596,11 +1596,11 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
   # ── Card SVGs ──────────────────────────────────────────────────────────────
 
   defp card_brand_svg("visa") do
-    ~s(<svg width="34" height="22" viewBox="0 0 40 26" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="26" rx="4" fill="#1A1F71"/><text x="20" y="18" font-family="Inter,sans-serif" font-size="11" font-weight="900" fill="#FFF" text-anchor="middle" letter-spacing="1">VISA</text></svg>)
+    ~s(<img src="/images/visa.png" alt="Visa" width="34" height="22" style="object-fit:contain;display:block;">)
   end
 
   defp card_brand_svg("mastercard") do
-    ~s(<svg width="34" height="22" viewBox="0 0 40 26" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="26" rx="4" fill="#1D1D1B"/><circle cx="15" cy="13" r="7.5" fill="#EB001B"/><circle cx="25" cy="13" r="7.5" fill="#F79E1B"/><path d="M20 7.8a7.5 7.5 0 010 10.4A7.5 7.5 0 0120 7.8z" fill="#FF5F00"/></svg>)
+    ~s(<img src="/images/mastercard.png" alt="Mastercard" width="34" height="22" style="object-fit:contain;display:block;">)
   end
 
   defp card_brand_svg("verve") do
