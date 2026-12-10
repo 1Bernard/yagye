@@ -139,7 +139,7 @@ defmodule YagyeCore.MerchantWebhooks.RabbitMQ.DeliveryPipeline do
     update_endpoint_failures(endpoint_id, state)
 
     if state == "failed" do
-      schedule_retry(task, attempt, endpoint_public_id)
+      schedule_retry(task, attempt, endpoint_public_id, response_status)
     end
 
     :ok
@@ -311,9 +311,16 @@ defmodule YagyeCore.MerchantWebhooks.RabbitMQ.DeliveryPipeline do
   end
 
   # No retry after the last attempt — delivery is permanently failed.
-  defp schedule_retry(_task, attempt, _endpoint_public_id) when attempt >= @max_attempts, do: :ok
+  defp schedule_retry(_task, attempt, _endpoint_public_id, _status) when attempt >= @max_attempts,
+    do: :ok
 
-  defp schedule_retry(task, attempt, endpoint_public_id) do
+  # No retry for 4xx — the merchant's server received and explicitly rejected the payload.
+  # Retrying the same payload will produce the same rejection.
+  defp schedule_retry(_task, _attempt, _endpoint_public_id, status)
+       when is_integer(status) and status in 400..499,
+       do: :ok
+
+  defp schedule_retry(task, attempt, endpoint_public_id, _status) do
     delay = Enum.at(@retry_delays, attempt - 1, 3_600)
 
     WebhookDeliveryRetryWorker.new(
