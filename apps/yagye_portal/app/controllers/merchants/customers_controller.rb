@@ -10,10 +10,13 @@ module Merchants
 
       result    = core.list_customers(merchant_code: @merchant_code)
       customers = result.success? ? (result.body["data"] || []) : []
+
+      live_refs = live_payment_refs
+      customers = customers.select { |c| live_refs.include?(c["merchant_customer_ref"].to_s) }
       customers = filter_customers(customers)
 
       refs     = customers.filter_map { |c| c["merchant_customer_ref"] }.uniq
-      scope    = Payment.for_merchant(@merchant_code)
+      scope    = Payment.for_merchant(@merchant_code).for_portal_mode("live")
       query    = Payments::CustomerStatsQuery.new(scope)
       stats    = query.call(refs: refs)
       networks = query.primary_networks(refs: refs)
@@ -36,7 +39,7 @@ module Merchants
 
       customer = result.body
       ref      = customer["merchant_customer_ref"]
-      scope    = Payment.for_merchant(@merchant_code)
+      scope    = Payment.for_merchant(@merchant_code).for_portal_mode("live")
       query    = Payments::CustomerStatsQuery.new(scope)
       stat     = ref.present? ? query.call(refs: [ ref ])[ref] : nil
       network  = ref.present? ? query.primary_networks(refs: [ ref ])[ref] : nil
@@ -59,6 +62,14 @@ module Merchants
 
     def require_internal_staff!
       redirect_to root_path, alert: "Not authorized." unless current_user.internal_staff?
+    end
+
+    def live_payment_refs
+      Payment.for_merchant(@merchant_code)
+             .for_portal_mode("live")
+             .pluck(:customer_email, :customer_msisdn)
+             .flat_map { |email, msisdn| [ email.presence, msisdn.presence ] }
+             .compact.to_set
     end
 
     def filter_customers(customers)

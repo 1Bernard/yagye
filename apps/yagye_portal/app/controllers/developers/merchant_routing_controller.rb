@@ -8,12 +8,9 @@ module Developers
 
     def index
       authorize :developers, :manage_merchant_routing?
-      if kyb_locked?
+      if Current.mode == "live" && kyb_locked?
         return render Developers::MerchantRoutingIndexView.new(configurations: [], kyb_locked: true,
                                                                kyb_submitted: kyb_submitted?)
-      end
-      if live_locked?
-        return render Developers::MerchantRoutingIndexView.new(configurations: [], live_locked: true)
       end
       result = core.list_routing_configurations(
         scope: "merchant",

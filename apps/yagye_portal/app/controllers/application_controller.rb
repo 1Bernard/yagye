@@ -65,7 +65,8 @@ class ApplicationController < ActionController::Base
     if current_user.internal_staff?
       Current.mode = nil
     else
-      Current.mode = session[:portal_mode].presence_in(%w[test live]) || "test"
+      default_mode = (current_user.merchant_tier.to_i >= 3) ? "live" : "test"
+      Current.mode = session[:portal_mode].presence_in(%w[test live]) || default_mode
       session[:portal_mode] = Current.mode
     end
   end

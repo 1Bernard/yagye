@@ -235,9 +235,10 @@ module UI
     # ── Modal ──────────────────────────────────────────────────────────────
     MODAL_OVERLAY  = "fixed inset-0 z-[70] grid place-items-center p-5 bg-gray-900/30 " \
                      "opacity-0 pointer-events-none transition-opacity duration-200"
-    MODAL_PANEL    = "w-full max-w-2xl bg-white border border-gray-100 rounded-2xl " \
-                     "shadow-2xl translate-y-3 scale-[0.98] transition-[transform,opacity] " \
-                     "duration-200 max-h-[90vh] overflow-y-auto"
+    MODAL_PANEL_BASE = "w-full bg-white border border-gray-100 rounded-2xl " \
+                       "shadow-2xl translate-y-3 scale-[0.98] transition-[transform,opacity] " \
+                       "duration-200 max-h-[90vh] overflow-y-auto"
+    MODAL_PANEL    = "#{MODAL_PANEL_BASE} max-w-2xl"
     MODAL_HEAD     = "flex items-center justify-between px-7 py-5 border-b border-gray-100"
     MODAL_BODY     = "px-7 py-6"
     MODAL_FOOT     = "flex items-center justify-end gap-3 px-7 py-5 border-t border-gray-100"

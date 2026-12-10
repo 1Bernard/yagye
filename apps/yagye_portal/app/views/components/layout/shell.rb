@@ -122,16 +122,8 @@ module Layout
       end
     end
 
-    # Permanent empty Turbo Frame for modal dialogs, triggered via
-    # `data: { turbo_frame: "modal-frame" }` links or buttons.
     def modal_shell
-      div(class: MODAL_OVERLAY,
-          data: { controller: "modal",
-                  action: "click->modal#closeOnBackdrop keydown.esc@window->modal#closeOnEscape" }) do
-        div(class: "#{MODAL_PANEL}", data: { modal_target: "panel" }) do
-          turbo_frame_tag("modal-frame", src: @modal_src, data: { action: "turbo:frame-load->modal#open" })
-        end
-      end
+      render UI::Modal.new(frame_id: "modal-frame", frame_src: @modal_src)
     end
   end
 end

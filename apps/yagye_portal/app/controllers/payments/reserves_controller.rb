@@ -17,7 +17,7 @@ module Payments
 
     def index
       authorize :reserve, :index?, policy_class: ReservePolicy
-      if kyb_locked?
+      if Current.mode == "live" && kyb_locked?
         return render Payments::Reserves::IndexView.new(kyb_locked: true, kyb_submitted: kyb_submitted?)
       end
       if Current.mode != "live"

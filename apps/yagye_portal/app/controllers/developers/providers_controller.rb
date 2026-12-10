@@ -14,7 +14,7 @@ module Developers
 
     def index
       authorize :developers, :manage_psp_connections?
-      if kyb_locked?
+      if Current.mode == "live" && kyb_locked?
         return render Developers::ProvidersIndexView.new(connections: [], psps: SUPPORTED_PSPS,
                                                          kyb_locked: true, kyb_submitted: kyb_submitted?)
       end

@@ -43,21 +43,20 @@ module Shared
     end
 
     def view_template
-      div(style: "position: relative; min-height: 480px; overflow: hidden; border-radius: 16px") do
+      div(style: "position: relative; min-height: 480px; border-radius: 16px") do
         blurred_backdrop
-        gate_modal
+        gate_card
       end
     end
 
     private
 
-    def style_tag
-      style { plain ".kyb-gate-cta:hover { opacity: 0.88; }" }
-    end
-
     def blurred_backdrop
-      div(style: "filter: blur(6px); opacity: 0.35; pointer-events: none; user-select: none") do
-        div(style: "display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px") do
+      # Normal flow so it defines the outer container's height.
+      # min-height + flex-column so the table stretches to fill the full 480px.
+      div(style: "filter: blur(3px); opacity: 1.0; pointer-events: none; user-select: none; " \
+                 "min-height: 480px; display: flex; flex-direction: column; gap: 12px; padding: 20px") do
+        div(style: "display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px") do
           4.times do
             div(style: "background: white; border: 1px solid #F3F4F6; border-radius: 16px; padding: 20px") do
               div(style: "width: 48px; height: 10px; background: #E5E7EB; border-radius: 4px; margin-bottom: 8px")
@@ -67,13 +66,13 @@ module Shared
           end
         end
 
-        div(style: "background: white; border: 1px solid #F3F4F6; border-radius: 16px; overflow: hidden") do
+        div(style: "background: white; border: 1px solid #F3F4F6; border-radius: 16px; overflow: hidden; flex: 1") do
           div(style: "padding: 14px 20px; border-bottom: 1px solid #F3F4F6; background: #FAFAFA") do
             div(style: "display: grid; grid-template-columns: 60px 1fr 80px 100px 80px 40px; gap: 16px") do
               6.times { div(style: "height: 8px; background: #E5E7EB; border-radius: 4px") }
             end
           end
-          3.times do
+          6.times do
             div(style: "padding: 18px 20px; border-bottom: 1px solid #F9FAFB") do
               div(style: "display: grid; grid-template-columns: 60px 1fr 80px 100px 80px 40px; gap: 16px; align-items: center") do
                 div(style: "height: 10px; background: #F3F4F6; border-radius: 4px")
@@ -95,71 +94,63 @@ module Shared
       end
     end
 
-    def gate_modal
-      style_tag
+    # Renders the centered lock card using UI::Modal's panel styling.
+    # Locals capture ivars before the block so instance_exec on UI::Modal stays clean.
+    def gate_card
+      cfg           = @cfg
+      kyb_submitted = @kyb_submitted
+      brand         = BRAND
+      tint          = TINT_BRAND
 
-      div(style: "position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; " \
-                 "padding: 24px; z-index: 10; background: rgba(249,250,251,0.55)") do
-        div(style: "background: white; border: 1px solid #E5E7EB; border-radius: 20px; padding: 32px; " \
-                   "max-width: 400px; width: 100%; text-align: center; " \
-                   "box-shadow: 0 20px 60px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.04)") do
-          div(style: "width: 52px; height: 52px; border-radius: 14px; " \
-                     "background: rgba(61,71,245,0.08); border: 1px solid rgba(61,71,245,0.15); " \
-                     "display: flex; align-items: center; justify-content: center; margin: 0 auto 20px") do
-            span(style: "display: flex; width: 22px; height: 22px; color: #{BRAND}") do
-              render UI::Icon.new(@cfg[:icon], class: "w-full h-full")
+      div(class: "absolute inset-0 flex items-center justify-center p-6 z-10",
+          style: "background: rgba(249,250,251,0.05)") do
+        render UI::Modal.new(size: :xs, panel_only: true) do
+          div(class: "p-8 text-center") do
+            # Icon badge
+            div(class: "w-[52px] h-[52px] rounded-[14px] flex items-center justify-center mx-auto mb-5",
+                style: "background: #{tint}; border: 1px solid rgba(61,71,245,0.15)") do
+              span(class: "flex w-[22px] h-[22px]", style: "color: #{brand}") do
+                render UI::Icon.new(cfg[:icon], class: "w-full h-full")
+              end
             end
-          end
 
-          h2(style: "font-size: 17px; font-weight: 700; color: #111827; " \
-                    "letter-spacing: -0.01em; margin-bottom: 8px") do
-            plain @cfg[:title]
-          end
+            h2(class: "text-[17px] font-bold text-gray-900 tracking-tight mb-2") { plain cfg[:title] }
+            p(class: "text-[13.5px] text-gray-500 leading-relaxed mb-6") { plain cfg[:subtitle] }
 
-          p(style: "font-size: 13.5px; color: #6B7280; line-height: 1.6; margin-bottom: 24px") do
-            plain @cfg[:subtitle]
-          end
-
-          div(style: "text-align: left; margin-bottom: 28px; display: flex; flex-direction: column; gap: 10px") do
-            @cfg[:benefits].each do |benefit|
-              div(style: "display: flex; align-items: flex-start; gap: 10px") do
-                div(style: "width: 18px; height: 18px; border-radius: 50%; " \
-                           "background: rgba(61,71,245,0.10); " \
-                           "display: flex; align-items: center; justify-content: center; " \
-                           "flex-shrink: 0; margin-top: 1px") do
-                  span(style: "display: flex; width: 10px; height: 10px; color: #{BRAND}") do
-                    render UI::Icon.new(:check, class: "w-full h-full")
+            # Benefits list
+            div(class: "text-left mb-7 flex flex-col gap-2.5") do
+              cfg[:benefits].each do |benefit|
+                div(class: "flex items-start gap-2.5") do
+                  div(class: "w-[18px] h-[18px] rounded-full flex items-center justify-center flex-shrink-0 mt-[1px]",
+                      style: "background: #{tint}") do
+                    span(class: "flex w-[10px] h-[10px]", style: "color: #{brand}") do
+                      render UI::Icon.new(:check, class: "w-full h-full")
+                    end
                   end
+                  span(class: "text-[13px] text-gray-700 leading-relaxed") { plain benefit }
                 end
-                span(style: "font-size: 13px; color: #374151; line-height: 1.5") { plain benefit }
               end
             end
-          end
 
-          if @kyb_submitted
-            div(style: "display: flex; align-items: center; justify-content: center; gap: 8px; " \
-                       "background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; " \
-                       "padding: 12px 20px; margin-bottom: 10px") do
-              span(style: "display: flex; width: 16px; height: 16px; color: #D97706; flex-shrink: 0") do
-                render UI::Icon.new(:clock, class: "w-full h-full")
+            if kyb_submitted
+              div(class: "flex items-center justify-center gap-2 bg-amber-50 border border-amber-200 " \
+                         "rounded-xl px-5 py-3 mb-2.5") do
+                span(class: "flex w-4 h-4 text-amber-600 flex-shrink-0") do
+                  render UI::Icon.new(:clock, class: "w-full h-full")
+                end
+                span(class: "text-[13.5px] font-semibold text-amber-800") do
+                  plain "Application submitted — under review"
+                end
               end
-              span(style: "font-size: 13.5px; font-weight: 600; color: #92400E") do
-                plain "Application submitted — under review"
+              p(class: "text-[12px] text-gray-400") { plain "Expect a response within 1–2 business days" }
+            else
+              a(href: verify_path,
+                class: "block font-semibold text-[13.5px] text-white rounded-xl px-5 py-3 " \
+                       "no-underline mb-2.5 transition-opacity hover:opacity-90",
+                style: "background: #{brand}") do
+                plain "Complete KYB Application  →"
               end
-            end
-            p(style: "font-size: 12px; color: #9CA3AF") do
-              plain "Expect a response within 1–2 business days"
-            end
-          else
-            a(href: verify_path,
-              class: "kyb-gate-cta",
-              style: "display: block; background: #{BRAND}; color: white; font-weight: 600; " \
-                     "font-size: 13.5px; border-radius: 10px; padding: 12px 20px; " \
-                     "text-decoration: none; margin-bottom: 10px") do
-              plain "Complete KYB Application  →"
-            end
-            p(style: "font-size: 12px; color: #9CA3AF") do
-              plain "Usually reviewed within 1–2 business days"
+              p(class: "text-[12px] text-gray-400") { plain "Usually reviewed within 1–2 business days" }
             end
           end
         end

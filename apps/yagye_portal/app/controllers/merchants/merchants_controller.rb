@@ -142,6 +142,19 @@ module Merchants
       end
     end
 
+    def assign_reviewer
+      authorize :merchants, :update?
+      application = find_owned!(PortalMerchantApplication)
+      application.update_column(:reviewed_by, current_user.user_code)
+      client = CoreApiClient.new
+      if application.merchant_code.present?
+        client.create_kyb_review(application.merchant_code, reviewed_by: current_user.user_code)
+      elsif application.application_code.present?
+        client.start_application_review(application.application_code, reviewed_by: current_user.user_code)
+      end
+      redirect_to merchant_path(application), notice: "Assigned to you."
+    end
+
     def kyb_approve
       authorize :merchants, :kyb_approve?
       application = find_owned!(PortalMerchantApplication)
