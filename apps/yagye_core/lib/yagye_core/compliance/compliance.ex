@@ -20,7 +20,7 @@ defmodule YagyeCore.Compliance do
     ServiceAgreement
   }
 
-  alias YagyeCore.Compliance.Workers.ScreeningWorker
+  alias YagyeCore.Compliance.Workers.{ScanDocumentWorker, ScreeningWorker}
   alias YagyeCore.Merchants.Schemas.Merchant
   alias YagyeCore.Outbox
   alias YagyeCore.Repo
@@ -141,16 +141,66 @@ defmodule YagyeCore.Compliance do
 
   @doc "Step 3 of 3: Confirm a document upload by recording its checksum and marking it uploaded."
   def confirm_document_upload(document_id, checksum) do
-    case Repo.get(KybDocument, document_id) do
+    doc =
+      try do
+        Repo.get(KybDocument, document_id)
+      rescue
+        Ecto.Query.CastError -> nil
+      end
+
+    case doc do
       nil ->
         {:error, :not_found}
 
       doc ->
+        result =
+          doc
+          |> KybDocument.upload_changeset(%{
+            s3_key: doc.s3_key,
+            checksum: checksum,
+            status: "scan_pending",
+            scan_status: "scan_pending"
+          })
+          |> Repo.update()
+
+        case result do
+          {:ok, updated_doc} ->
+            %{document_id: updated_doc.id}
+            |> ScanDocumentWorker.new()
+            |> Oban.insert()
+
+            {:ok, updated_doc}
+
+          error ->
+            error
+        end
+    end
+  end
+
+  def complete_document_scan(document_id, result) when result in [:clean, :infected] do
+    doc =
+      try do
+        Repo.get(KybDocument, document_id)
+      rescue
+        Ecto.Query.CastError -> nil
+      end
+
+    case doc do
+      nil ->
+        {:error, :not_found}
+
+      doc ->
+        {status, scan_status} =
+          case result do
+            :clean -> {"uploaded", "clean"}
+            :infected -> {"scan_failed", "infected"}
+          end
+
         doc
-        |> KybDocument.upload_changeset(%{
-          s3_key: doc.s3_key,
-          checksum: checksum,
-          status: "uploaded"
+        |> KybDocument.scan_complete_changeset(%{
+          scan_status: scan_status,
+          scanned_at: DateTime.utc_now(),
+          status: status
         })
         |> Repo.update()
     end

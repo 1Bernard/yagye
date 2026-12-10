@@ -450,4 +450,70 @@ defmodule YagyeCore.Compliance.ComplianceTest do
       assert Compliance.ubo_threshold_cleared?(merchant.id)
     end
   end
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # confirm_document_upload/2 — scan_pending side-effect
+  # ──────────────────────────────────────────────────────────────────────────
+  describe "confirm_document_upload/2 scan_pending side-effect" do
+    setup do
+      merchant = Fixtures.merchant_fixture()
+
+      {:ok, doc} =
+        Compliance.upload_document(merchant.public_id, %{
+          kind: "certificate_of_incorporation",
+          checksum: "original_checksum",
+          uploaded_by: "user:usr_ops"
+        })
+
+      %{merchant: merchant, doc: doc}
+    end
+
+    test "sets status to scan_pending after confirmation", %{doc: doc} do
+      assert {:ok, updated} = Compliance.confirm_document_upload(doc.id, "confirmed_checksum")
+      assert updated.status == "scan_pending"
+      assert updated.scan_status == "scan_pending"
+    end
+
+    test "returns not_found for unknown document id" do
+      assert {:error, :not_found} = Compliance.confirm_document_upload("doc_nonexistent", "cs")
+    end
+  end
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # complete_document_scan/2
+  # ──────────────────────────────────────────────────────────────────────────
+  describe "complete_document_scan/2" do
+    setup do
+      merchant = Fixtures.merchant_fixture()
+
+      {:ok, doc} =
+        Compliance.upload_document(merchant.public_id, %{
+          kind: "id",
+          checksum: "cs1",
+          uploaded_by: "user:usr_ops"
+        })
+
+      {:ok, confirmed} = Compliance.confirm_document_upload(doc.id, "cs1")
+
+      %{doc: confirmed}
+    end
+
+    test "marks document clean: status=uploaded, scan_status=clean, scanned_at set", %{doc: doc} do
+      assert {:ok, updated} = Compliance.complete_document_scan(doc.id, :clean)
+      assert updated.status == "uploaded"
+      assert updated.scan_status == "clean"
+      assert updated.scanned_at != nil
+    end
+
+    test "marks document infected: status=scan_failed, scan_status=infected", %{doc: doc} do
+      assert {:ok, updated} = Compliance.complete_document_scan(doc.id, :infected)
+      assert updated.status == "scan_failed"
+      assert updated.scan_status == "infected"
+      assert updated.scanned_at != nil
+    end
+
+    test "returns not_found for unknown document id" do
+      assert {:error, :not_found} = Compliance.complete_document_scan("doc_nonexistent", :clean)
+    end
+  end
 end

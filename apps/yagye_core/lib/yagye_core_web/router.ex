@@ -230,6 +230,7 @@ defmodule YagyeCoreWeb.Router do
     post("/merchants/:merchant_code/documents", KybController, :upload_document)
     post("/merchants/:merchant_code/documents/upload-intent", KybController, :upload_intent)
     patch("/documents/:id/confirm-upload", KybController, :confirm_upload)
+    post("/documents/:id/scan-complete", KybController, :scan_complete)
     get("/documents/:id/download-url", KybController, :download_url)
     delete("/merchants/:merchant_code/documents/:document_id", KybController, :delete_document)
     post("/merchants/:merchant_code/service-agreements", KybController, :accept_agreement)

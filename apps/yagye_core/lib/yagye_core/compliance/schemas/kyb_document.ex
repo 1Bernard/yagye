@@ -13,6 +13,7 @@ defmodule YagyeCore.Compliance.Schemas.KybDocument do
     field :s3_key, :string
     field :checksum, :string
     field :scanned_at, :utc_datetime_usec
+    field :scan_status, :string
     field :uploaded_by, :string
     field :reviewer_notes, :string
     field :reviewed_by, :string
@@ -24,7 +25,8 @@ defmodule YagyeCore.Compliance.Schemas.KybDocument do
   @valid_kinds ~w[id form_a certificate_of_incorporation business_registration
                   tax_clearance bank_statement proof_of_address]
 
-  @valid_statuses ~w[pending_upload uploaded under_review approved rejected]
+  @valid_statuses ~w[pending_upload scan_pending uploaded under_review approved rejected scan_failed]
+  @valid_scan_statuses ~w[scan_pending clean infected]
 
   def changeset(doc, attrs) do
     doc
@@ -48,9 +50,28 @@ defmodule YagyeCore.Compliance.Schemas.KybDocument do
 
   def upload_changeset(doc, attrs) do
     doc
-    |> cast(attrs, [:s3_key, :checksum, :scanned_at, :status])
+    |> cast(attrs, [:s3_key, :checksum, :scanned_at, :scan_status, :status])
     |> validate_required([:s3_key, :checksum])
     |> validate_inclusion(:status, @valid_statuses)
+    |> validate_inclusion_if_present(:scan_status, @valid_scan_statuses)
+  end
+
+  def scan_complete_changeset(doc, attrs) do
+    doc
+    |> cast(attrs, [:scan_status, :scanned_at, :status])
+    |> validate_required([:scan_status, :scanned_at, :status])
+    |> validate_inclusion(:scan_status, @valid_scan_statuses)
+    |> validate_inclusion(:status, @valid_statuses)
+  end
+
+  defp validate_inclusion_if_present(changeset, field, valid_values) do
+    case get_change(changeset, field) do
+      nil ->
+        changeset
+
+      value ->
+        validate_inclusion(changeset, field, valid_values, message: "#{value} is not valid")
+    end
   end
 
   def review_changeset(doc, attrs) do

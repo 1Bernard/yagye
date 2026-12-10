@@ -177,6 +177,27 @@ defmodule YagyeCoreWeb.Controllers.Internal.KybController do
     end
   end
 
+  # POST /internal/documents/:id/scan-complete
+  # Called by GuardDuty Lambda callback (AWS) or ClamAV worker result.
+  def scan_complete(conn, %{"id" => document_id, "result" => result_str}) do
+    scan_result =
+      case result_str do
+        "clean" -> :clean
+        "infected" -> :infected
+        _ -> nil
+      end
+
+    if is_nil(scan_result) do
+      Response.unprocessable(conn, "invalid_result", "result must be 'clean' or 'infected'")
+    else
+      case Compliance.complete_document_scan(document_id, scan_result) do
+        {:ok, _doc} -> Response.ok(conn, %{ok: true})
+        {:error, :not_found} -> Response.not_found(conn)
+        {:error, cs} -> Response.validation_error(conn, cs)
+      end
+    end
+  end
+
   # GET /internal/documents/:id/download-url
   def download_url(conn, %{"id" => document_id}) do
     case Compliance.document_download_url(document_id) do
@@ -306,6 +327,8 @@ defmodule YagyeCoreWeb.Controllers.Internal.KybController do
       required_for_business_types: d.required_for_business_types,
       s3_key: d.s3_key,
       uploaded_by: d.uploaded_by,
+      scan_status: d.scan_status,
+      scanned_at: d.scanned_at && DateTime.to_iso8601(d.scanned_at),
       reviewer_notes: d.reviewer_notes,
       reviewed_by: d.reviewed_by,
       reviewed_at: d.reviewed_at && DateTime.to_iso8601(d.reviewed_at),
