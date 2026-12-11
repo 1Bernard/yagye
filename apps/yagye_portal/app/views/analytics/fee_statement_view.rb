@@ -26,9 +26,11 @@ module Analytics
 
     CURRENCY_PREFIXES = { "GHS" => "GH₵", "USD" => "$", "EUR" => "€", "GBP" => "£" }.freeze
 
-    def initialize(rows:, total_fees:, from:, to:, currency:, query: nil, has_custom_range: false, internal_staff: false, momo_breakdown: nil, card_breakdown: nil)
+    def initialize(rows:, total_fees:, from:, to:, currency:, query: nil, has_custom_range: false, internal_staff: false, momo_breakdown: nil, card_breakdown: nil, orch_rows: [], orch_total_fees: 0)
       @rows             = rows
       @total_fees       = total_fees
+      @orch_rows        = orch_rows
+      @orch_total_fees  = orch_total_fees
       @from             = from
       @to               = to
       @currency         = currency
@@ -54,10 +56,13 @@ module Analytics
         summary_band
         chart_section
         fees_table
+        orchestration_section
       end
     end
 
     private
+
+    CURRENCIES = %w[GHS USD EUR GBP].freeze
 
     def analytics_tabs
       q_params = {
@@ -66,9 +71,26 @@ module Analytics
         currency: (@currency unless @currency == "GHS")
       }.compact
 
-      render UI::Tabs.new do |t|
-        t.tab "Fee Statement",       href: analytics_fee_statement_path(q_params),        active: true
-        t.tab "Channel Performance", href: analytics_provider_performance_path(q_params), active: false
+      div(class: "flex items-center justify-between gap-4 mb-1") do
+        render UI::Tabs.new do |t|
+          t.tab "Fee Statement",       href: analytics_fee_statement_path(q_params),        active: true
+          t.tab "Channel Performance", href: analytics_provider_performance_path(q_params), active: false
+        end
+        currency_switcher(base_path: :analytics_fee_statement_path, q_params: q_params)
+      end
+    end
+
+    def currency_switcher(base_path:, q_params:)
+      div(class: "flex items-center gap-1 bg-gray-100 rounded-lg p-0.5 flex-shrink-0") do
+        CURRENCIES.each do |cur|
+          active = cur == @currency
+          href   = send(base_path, q_params.merge(currency: cur == "GHS" ? nil : cur).compact)
+          a(href: href,
+            class: "px-3 py-1 rounded-md text-[12px] font-medium transition-all " \
+                   "#{ active ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700' }") do
+            plain cur
+          end
+        end
       end
     end
 
@@ -179,6 +201,81 @@ module Analytics
     # integrated table (payment methods as parent rows with PSP/network sub-rows).
     def fees_table
       @internal_staff ? fees_table_ops : fees_table_merchant
+    end
+
+    # Shown below the main table when Model B payments (merchant-owned PSP credentials)
+    # are present in the period. The PSP settled directly to the merchant — Yagye
+    # collected an orchestration routing fee only and never held these funds.
+    def orchestration_section
+      return if @orch_rows.empty?
+
+      div(class: "mt-6") do
+        div(class: "flex items-center gap-2.5 mb-1") do
+          p(class: TYPE_TITLE) { plain "Orchestration fees" }
+          span(class: "#{BADGE_XS} #{STATUS_INFO}") { plain "Model B" }
+        end
+        p(class: "#{TYPE_CAPTION} mb-4 max-w-2xl") do
+          plain "These payments were routed through merchant-owned PSP credentials. " \
+                "The PSP settled directly to the merchant's bank account — Yagye collected " \
+                "an orchestration routing fee only and has no settlement responsibility for these funds."
+        end
+
+        render UI::Grid.new(columns: 3) do
+          stat_cell(
+            @internal_staff ? "Orchestration fees collected" : "Orchestration fees paid",
+            format_money(@orch_total_fees, currency: @currency),
+            sub: "#{@orch_rows.sum(&:tx_count)} transactions routed via merchant PSP"
+          )
+          stat_cell(
+            "Gross volume (PSP-settled)",
+            format_money(@orch_rows.sum(&:gross_volume), currency: @currency),
+            sub: "Settled directly by merchant's PSP — not held by Yagye"
+          )
+          stat_cell(
+            "Providers",
+            @orch_rows.size.to_s,
+            sub: "Merchant-owned PSP credentials"
+          )
+        end
+
+        div(class: "mt-4") do
+          render UI::Datatable.new(
+            records:       @orch_rows,
+            empty_title:   "No orchestration fee data",
+            empty_message: "",
+            empty_icon:    :tag
+          ) do |t|
+            row_label_fn = method(:row_label)
+            row_color_fn = method(:row_color)
+
+            t.column("Provider") do |r, i|
+              label = row_label_fn.call(r)
+              color = row_color_fn.call(r, i)
+              div(class: "flex items-center gap-2.5") do
+                span(class: "w-2 h-2 rounded-full flex-shrink-0", style: "background:#{color}")
+                span(class: TYPE_BODY_MD) { plain label }
+              end
+            end
+
+            t.column("Transactions", class: "text-right tabular-nums") do |r|
+              plain number_with_delimiter(r.tx_count)
+            end
+
+            t.column("Gross volume (PSP-settled)", class: "text-right tabular-nums") do |r|
+              plain format_money(r.gross_volume, currency: r.currency)
+            end
+
+            t.column("Orchestration fee", class: "text-right font-semibold text-gray-900 tabular-nums") do |r|
+              plain format_money(r.total_fees, currency: r.currency)
+            end
+
+            t.column("Fee %", class: "text-right tabular-nums") do |r|
+              pct = r.gross_volume > 0 ? (r.total_fees.to_f / r.gross_volume * 100).round(2) : 0.0
+              span(class: "#{BADGE_XS} #{STATUS_NEUTRAL}") { plain "#{pct}%" }
+            end
+          end
+        end
+      end
     end
 
     def fees_table_ops

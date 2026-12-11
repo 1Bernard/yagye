@@ -596,7 +596,9 @@ defmodule YagyeCore.Payments do
       paid_at: DateTime.utc_now() |> DateTime.to_iso8601(),
       risk_score: p.risk_score,
       risk_decision: p.risk_decision,
-      risk_assessed_at: p.risk_assessed_at && DateTime.to_iso8601(p.risk_assessed_at)
+      risk_assessed_at: p.risk_assessed_at && DateTime.to_iso8601(p.risk_assessed_at),
+      fee_kind: (fr && fr.fee_kind) || "psp_margin",
+      credential_source: attempt.credential_source
     }
   end
 

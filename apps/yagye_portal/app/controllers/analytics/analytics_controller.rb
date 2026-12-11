@@ -11,25 +11,32 @@ module Analytics
       currency   = resolve_currency
       query      = params[:q].to_s.strip
       merchant   = !current_user.internal_staff?
-      rows       = Payments::FeeStatementQuery.new(payment_scope).call(from: from, to: to, currency: currency, group_by_method: merchant)
-      rows       = filter_rows_by_query(rows, query, group_by_method: merchant) if query.present?
-      total_fees = rows.sum(&:total_fees)
+      all_rows   = Payments::FeeStatementQuery.new(payment_scope).call(from: from, to: to, currency: currency, group_by_method: merchant)
+      all_rows   = filter_rows_by_query(all_rows, query, group_by_method: merchant) if query.present?
+      psp_rows   = all_rows.select { |r| r.fee_kind == "psp_margin" }
+      orch_rows  = all_rows.select { |r| r.fee_kind == "orchestration_fee" }
+      rows       = psp_rows
+      total_fees = psp_rows.sum(&:total_fees)
 
       momo_breakdown = if merchant
         Payments::FeeStatementQuery.new(
-          payment_scope.where(payment_method: "mobile_money").where.not(provider: "simulator")
+          payment_scope.where(payment_method: "mobile_money", fee_kind: "psp_margin").where.not(provider: "simulator")
         ).call(from: from, to: to, currency: currency, group_by_method: false)
+                         .select { |r| r.fee_kind == "psp_margin" }
       end
 
       card_breakdown = if merchant
         Payments::FeeStatementQuery.new(
-          payment_scope.where(payment_method: "card")
+          payment_scope.where(payment_method: "card", fee_kind: "psp_margin")
         ).call(from: from, to: to, currency: currency, group_by_method: false)
+                         .select { |r| r.fee_kind == "psp_margin" }
       end
 
       render Analytics::FeeStatementView.new(
         rows:             rows,
         total_fees:       total_fees,
+        orch_rows:        orch_rows,
+        orch_total_fees:  orch_rows.sum(&:total_fees),
         from:             from,
         to:               to,
         currency:         currency,

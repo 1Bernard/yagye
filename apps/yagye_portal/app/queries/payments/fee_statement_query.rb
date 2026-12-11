@@ -5,7 +5,7 @@ module Payments
   # Only considers paid payments that have a non-zero fee_amount.
   # Source: portal_payments (fee_amount synced from Core on payment.succeeded event).
   class FeeStatementQuery
-    Result = Data.define(:provider, :tx_count, :gross_volume, :net_volume, :total_fees, :currency)
+    Result = Data.define(:provider, :tx_count, :gross_volume, :net_volume, :total_fees, :currency, :fee_kind)
 
     def initialize(relation = Payment.all)
       @relation = relation
@@ -21,9 +21,10 @@ module Payments
         .where("#{group_col} IS NOT NULL")
 
       rows = base
-        .group(group_col)
+        .group(group_col, Arel.sql("COALESCE(fee_kind, 'psp_margin')"))
         .select(
           "#{group_col} AS provider",
+          "COALESCE(fee_kind, 'psp_margin') AS fee_kind",
           "COUNT(*) AS tx_count",
           "SUM(amount) AS gross_volume",
           "SUM(COALESCE(net_amount, amount - fee_amount)) AS net_volume",
@@ -34,12 +35,13 @@ module Payments
 
       rows.map do |r|
         Result.new(
-          provider:    r.provider,
-          tx_count:    r.tx_count.to_i,
+          provider:     r.provider,
+          tx_count:     r.tx_count.to_i,
           gross_volume: r.gross_volume.to_i,
-          net_volume:  r.net_volume.to_i,
-          total_fees:  r.total_fees.to_i,
-          currency:    r.currency
+          net_volume:   r.net_volume.to_i,
+          total_fees:   r.total_fees.to_i,
+          currency:     r.currency,
+          fee_kind:     r.fee_kind
         )
       end
     end

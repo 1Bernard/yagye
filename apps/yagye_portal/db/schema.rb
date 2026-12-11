@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -418,6 +418,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000001) do
     t.text "shipping_country"
     t.text "status", null: false
     t.datetime "updated_at", null: false
+    t.text "fee_kind", default: "psp_margin"
     t.index ["core_payment_id"], name: "index_portal_payments_on_core_payment_id", unique: true
     t.index ["merchant_code", "created_at"], name: "index_portal_payments_on_merchant_code_and_created_at"
     t.index ["merchant_code", "mode"], name: "index_portal_payments_on_merchant_code_and_mode"
@@ -462,6 +463,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000001) do
     t.text "mode", null: false
     t.date "scheduled_for", null: false
     t.text "state", null: false
+    t.text "recipient_name"
+    t.boolean "is_disbursement", default: false, null: false
     t.index ["last_event_id"], name: "index_portal_payouts_on_last_event_id"
     t.index ["merchant_code", "scheduled_for"], name: "index_portal_payouts_on_merchant_code_and_scheduled_for"
     t.index ["merchant_code"], name: "index_portal_payouts_on_merchant_code"

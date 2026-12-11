@@ -70,8 +70,12 @@ module Acl
 
     # ── Fee & Refund breakdown ────────────────────────────────────────────────
     # net_amount = amount - platform_fee. When nil the event predates fee recording.
+    # fee_kind: "psp_margin" (Yagye is the PSP, platform credentials) or
+    #           "orchestration_fee" (merchant's own PSP credentials, Yagye routes only).
     def net_amount        = @p.key?("net_amount") ? @p["net_amount"].to_i : nil
     def fee_amount        = net_amount.nil? ? nil : (amount - net_amount)
+    def fee_kind          = @p["fee_kind"].presence || "psp_margin"
+    def credential_source = @p["credential_source"].presence || "platform"
     def refund_amount     = @p.key?("refund_amount") ? @p["refund_amount"].to_i : nil
     def refund_fee_credit = @p.key?("refund_fee_credit") ? @p["refund_fee_credit"].to_i : 0
     def refunded_amount   = @p.key?("refunded_amount") ? @p["refunded_amount"].to_i : nil

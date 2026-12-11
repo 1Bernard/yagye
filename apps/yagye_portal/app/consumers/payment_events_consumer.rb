@@ -45,6 +45,7 @@ class PaymentEventsConsumer < ApplicationConsumer
       mode:                   event.mode,
       fee_amount:             event.fee_amount,
       net_amount:             event.net_amount,
+      fee_kind:               event.fee_kind,
       fulfilment_type:        event.fulfilment_type,
       shipping_country:       event.shipping_country,
       billing_shipping_match: event.billing_shipping_match,
@@ -64,7 +65,9 @@ class PaymentEventsConsumer < ApplicationConsumer
       broadcast_to_feed(p)
       broadcast_status_update(p)
       notify_payment(p, event)
-      update_balance(event) if event.status == "paid"
+      # For orchestration_fee (Model B), the merchant's PSP settles directly to their bank.
+      # Yagye never holds those funds so the Yagye balance must not be credited.
+      update_balance(event) if event.status == "paid" && event.fee_kind != "orchestration_fee"
       deduct_refund_balance(p, event) if event.status.in?(%w[refunded partially_refunded])
       broadcast_risk_badge if event.event_type == "payment.risk_flagged"
     end
