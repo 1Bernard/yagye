@@ -236,7 +236,7 @@ module Merchants
     def mode_label
       case @mode
       when "live"    then "Live Mode"
-      when "sandbox" then "PSP Sandbox"
+      when "sandbox" then "Yagye Sandbox"
       else                "Test Mode"
       end
     end
@@ -252,7 +252,7 @@ module Merchants
     def mode_noun
       case @mode
       when "live"    then "live workspace"
-      when "sandbox" then "PSP sandbox"
+      when "sandbox" then "Yagye sandbox"
       else                "sandbox"
       end
     end

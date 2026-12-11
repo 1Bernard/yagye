@@ -97,113 +97,180 @@ module Developers
     # scan all active credentials in one calm view without stacked tables or
     # duplicate code blocks.
 
+    KEY_SECTION_STYLES = {
+      "test"    => { dot: "#f59e0b", label_color: "#b45309", bg: "rgba(245,158,11,0.04)",  border: "#fef3c7" },
+      "sandbox" => { dot: "#6366f1", label_color: "#4338ca", bg: "rgba(99,102,241,0.04)",  border: "#e0e7ff" },
+      "live"    => { dot: "#16a34a", label_color: "#15803d", bg: "rgba(22,163,74,0.04)",   border: "#d1fae5" }
+    }.freeze
+
     def api_keys_panel
       live    = Current.mode == "live"
       sandbox = sandbox_enabled?
-      ordered = @api_keys.sort_by do |k|
-        [ k.kind == "publishable" ? 0 : 1, -(k.created_at&.to_i || 0) ]
-      end
+      by_mode = @api_keys.group_by(&:mode)
+      sort_fn = ->(keys) { (keys || []).sort_by { |k| [ k.kind == "publishable" ? 0 : 1, -(k.created_at&.to_i || 0) ] } }
+
+      show_sandbox = sandbox
+      show_live    = live || @api_keys.any? { |k| k.mode == "live" }
 
       div do
         reveal_key_banner if @reveal_key
 
-        render UI::Datatable.new(
-          records:       ordered,
-          empty_title:   "No API keys generated yet",
-          empty_message: "Generate a publishable and secret key pair to start authenticating API requests.",
-          empty_icon:    :key,
-          empty_cta:     { label: "Generate key", href: new_developers_key_path, icon: :plus, turbo_frame: "drawer-frame" }
-        ) do |t|
-          t.header do
-            div(class: "flex items-center justify-between w-full gap-4") do
-              div do
-                div(class: "flex items-center gap-2") do
-                  p(class: TYPE_TITLE) { plain "Standard keys" }
-                  if live
-                    span(class: "#{BADGE_XS} #{STATUS_SUCCESS}") { plain "Live" }
-                  elsif sandbox
-                    span(class: "#{BADGE_XS} #{STATUS_INFO}") { plain "PSP Sandbox" }
-                  else
-                    span(class: "#{BADGE_XS} #{STATUS_NEUTRAL}") { plain "Simulation" }
-                  end
-                end
-                p(class: "#{TYPE_CAPTION} mt-0.5") do
-                  plain "Publishable keys identify your account in client code. Secret keys authorise server-side API calls and are revealed once."
+        div(class: TABLE_CARD) do
+          # Header — single generate button
+          div(class: "flex items-center justify-between px-5 py-3.5 border-b border-gray-100") do
+            div do
+              div(class: "flex items-center gap-2") do
+                p(class: TYPE_TITLE) { plain "API Keys" }
+                if live
+                  span(class: "#{BADGE_XS} #{STATUS_SUCCESS}") { plain "Live" }
+                elsif sandbox
+                  span(class: "#{BADGE_XS} #{STATUS_INFO}") { plain "Yagye Sandbox" }
+                else
+                  span(class: "#{BADGE_XS} #{STATUS_WARNING}") { plain "Simulation" }
                 end
               end
+              p(class: "#{TYPE_CAPTION} mt-0.5") do
+                plain "Keys are scoped to a rail — generate a separate key for each environment your integration targets."
+              end
+            end
+            render UI::Button.new(variant: :primary, href: new_developers_key_path,
+                                  data: { turbo_frame: "drawer-frame" }) do
+              render UI::Icon.new(:plus, class: ICON_SM)
+              plain "Generate key"
+            end
+          end
 
-              render UI::Button.new(variant: :primary, href: new_developers_key_path,
+          if @api_keys.empty? && !show_sandbox && !show_live
+            # True empty state — no keys and no additional sections to show
+            div(class: "py-16 flex flex-col items-center gap-2") do
+              span(class: "w-7 h-7 text-gray-300") { render UI::Icon.new(:key, class: "w-full h-full") }
+              p(class: "text-[13px] font-medium text-gray-500 mt-1") { plain "No API keys generated yet" }
+              p(class: "#{TYPE_CAPTION} text-center") do
+                plain "Generate a publishable and secret key pair to start authenticating API requests."
+              end
+              render UI::Button.new(variant: :primary, href: new_developers_key_path, class: "mt-4",
                                     data: { turbo_frame: "drawer-frame" }) do
                 render UI::Icon.new(:plus, class: ICON_SM)
                 plain "Generate key"
               end
             end
-          end
-
-          t.column("Name") do |k|
-            is_pub = k.kind == "publishable"
-            default_label = is_pub ? "Publishable key" : "Secret key"
-            role_caption  = is_pub ? "Publishable · Client-side" : "Secret · Server-side only"
-
-            div do
-              p(class: TYPE_BODY_MD) { plain(k.label.presence || default_label) }
-              p(class: "text-[11px] text-gray-400 mt-0.5") { plain role_caption }
-            end
-          end
-
-          t.column("Token") do |k|
-            is_pub  = k.kind == "publishable"
-            prefix  = k.key_prefix.to_s
-            display = is_pub ? prefix : "#{prefix}••••••••"
-
-            div(class: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-50 border border-gray-200/80") do
-              code(class: "#{TYPE_MONO} text-[12px]") { plain display }
-              button(type: "button",
-                     title: is_pub ? "Copy publishable key" : "Copy key prefix",
-                     class: "flex items-center gap-[3px] px-1 h-5 rounded text-gray-400 " \
-                            "hover:text-gray-700 hover:bg-gray-200/60 transition-colors border-0 bg-transparent cursor-pointer",
-                     data: { controller: "clipboard", clipboard_text_value: prefix,
-                             action: "click->clipboard#copy" }) do
-                span(class: "flex w-[11px] h-[11px] flex-shrink-0") { render UI::Icon.new(:copy, class: "w-full h-full") }
-                span(class: "text-[10px] font-medium text-green-600", data: { clipboard_target: "label" }) { }
+          else
+            table(class: "w-full border-collapse") do
+              thead(class: "sticky top-0 z-10") do
+                tr(class: TABLE_HEADER) do
+                  th(class: TABLE_TH) { plain "Name" }
+                  th(class: TABLE_TH) { plain "Token" }
+                  th(class: TABLE_TH) { plain "Last used" }
+                  th(class: TABLE_TH) { plain "Created" }
+                  th(class: TABLE_TH) { plain "Status" }
+                  th(class: "#{TABLE_TH} w-10") { }
+                end
+              end
+              tbody do
+                api_key_section("test",    "Simulation",  sort_fn.call(by_mode["test"]))
+                api_key_section("sandbox", "Sandbox",     sort_fn.call(by_mode["sandbox"])) if show_sandbox
+                api_key_section("live",    "Live",        sort_fn.call(by_mode["live"]))    if show_live
+              end
+              tfoot do
+                tr(class: "bg-gray-50/60 border-t border-gray-100") do
+                  td(colspan: 6, class: "px-5 py-3") do
+                    div(class: "flex items-center justify-between gap-4 flex-wrap") do
+                      p(class: "text-[11.5px] text-gray-500") do
+                        plain "Lost a secret key? Revoke it via the row menu and generate a replacement."
+                      end
+                      a(href: developers_path(tab: "quickstart"),
+                        class: "text-[11.5px] font-semibold text-[#3D47F5] hover:underline no-underline") do
+                        plain "View Quickstart guide →"
+                      end
+                    end
+                  end
+                end
               end
             end
           end
+        end
+      end
+    end
 
-          t.column("Last used") do |k|
-            span(class: TYPE_CAPTION) { plain(k.last_used_at ? fmt_date(k.last_used_at) : "Never") }
-          end
-
-          t.column("Created") do |k|
-            span(class: TYPE_CAPTION) { plain fmt_date(k.created_at) }
-          end
-
-          t.column("Status") do |k|
-            render UI::StatusBadge.new(status: k.active ? "active" : "revoked")
-          end
-
-          t.actions do |k|
-            if k.active?
-              a(href: revoke_modal_developers_key_path(k.key_id),
-                class: DROPDOWN_ITEM_DANGER,
-                data: { turbo_frame: "modal-frame" }) do
-                render UI::Icon.new(:x, class: ICON_SM)
-                plain "Revoke key"
-              end
+    def api_key_section(mode, label, keys)
+      style = KEY_SECTION_STYLES[mode]
+      tr(style: "background:#{style[:bg]};border-top:1px solid #{style[:border]}") do
+        td(colspan: 6, class: "px-5 py-2") do
+          div(class: "flex items-center gap-1.5") do
+            span(style: "width:5px;height:5px;border-radius:50%;background:#{style[:dot]};flex-shrink:0")
+            span(style: "font-size:9.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#{style[:label_color]}") do
+              plain label
             end
           end
+        end
+      end
 
-          t.footer do
-            tr(class: "bg-gray-50/60 border-t border-gray-100") do
-              td(colspan: 6, class: "px-5 py-3") do
-                div(class: "flex items-center justify-between gap-4 flex-wrap") do
-                  p(class: "text-[11.5px] text-gray-500") do
-                    plain "Lost a secret key? Revoke it via the row menu and generate a replacement."
-                  end
-                  a(href: developers_path(tab: "quickstart"),
-                    class: "text-[11.5px] font-semibold text-[#3D47F5] hover:underline no-underline") do
-                    plain "View Quickstart guide →"
-                  end
+      if keys.empty?
+        tr(class: "bg-white border-b border-gray-100/60") do
+          td(colspan: 6, class: "px-5 py-3") do
+            div(class: "flex items-center gap-1") do
+              span(class: "text-[12px] text-gray-400") { plain "No #{label} keys yet —" }
+              a(href: new_developers_key_path(suggested_mode: mode),
+                class: "text-[12px] font-medium text-[#3D47F5] hover:underline no-underline",
+                data: { turbo_frame: "drawer-frame" }) { plain "Generate one →" }
+            end
+          end
+        end
+      else
+        keys.each { |k| api_key_row(k) }
+      end
+    end
+
+    def api_key_row(k)
+      is_pub        = k.kind == "publishable"
+      prefix        = k.key_prefix.to_s
+      default_label = is_pub ? "Publishable key" : "Secret key"
+      role_caption  = is_pub ? "Publishable · Client-side" : "Secret · Server-side only"
+      display       = is_pub ? prefix : "#{prefix}••••••••"
+
+      tr(class: TABLE_ROW) do
+        td(class: TABLE_CELL) do
+          div do
+            p(class: TYPE_BODY_MD) { plain(k.label.presence || default_label) }
+            p(class: "text-[11px] text-gray-400 mt-0.5") { plain role_caption }
+          end
+        end
+        td(class: TABLE_CELL) do
+          div(class: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-50 border border-gray-200/80") do
+            code(class: "#{TYPE_MONO} text-[12px]") { plain display }
+            button(type: "button",
+                   title: is_pub ? "Copy publishable key" : "Copy key prefix",
+                   class: "flex items-center gap-[3px] px-1 h-5 rounded text-gray-400 " \
+                          "hover:text-gray-700 hover:bg-gray-200/60 transition-colors border-0 bg-transparent cursor-pointer",
+                   data: { controller: "clipboard", clipboard_text_value: prefix,
+                           action: "click->clipboard#copy" }) do
+              span(class: "flex w-[11px] h-[11px] flex-shrink-0") { render UI::Icon.new(:copy, class: "w-full h-full") }
+              span(class: "text-[10px] font-medium text-green-600", data: { clipboard_target: "label" }) { }
+            end
+          end
+        end
+        td(class: TABLE_CELL) do
+          span(class: TYPE_CAPTION) { plain(k.last_used_at ? fmt_date(k.last_used_at) : "Never") }
+        end
+        td(class: TABLE_CELL) do
+          span(class: TYPE_CAPTION) { plain fmt_date(k.created_at) }
+        end
+        td(class: TABLE_CELL) do
+          render UI::StatusBadge.new(status: k.active ? "active" : "revoked")
+        end
+        td(class: "#{TABLE_CELL} text-right pr-5") do
+          if k.active?
+            key_id = k.key_id
+            div(class: "relative inline-block", data: { controller: "dropdown" }) do
+              button(type: "button", class: ROWBTN, data: { action: "click->dropdown#toggle" }) do
+                render UI::Icon.new(:dots_vertical, class: ICON_SM)
+              end
+              div(class: "#{DROPDOWN_MENU} top-full mt-1 right-0", data: { dropdown_target: "menu" }) do
+                a(href: revoke_modal_developers_key_path(key_id),
+                  class: DROPDOWN_ITEM_DANGER,
+                  data: { turbo_frame: "modal-frame" }) do
+                  render UI::Icon.new(:x, class: ICON_SM)
+                  plain "Revoke key"
                 end
               end
             end
@@ -1133,7 +1200,7 @@ module Developers
             p(class: "text-[12.5px] font-bold text-gray-800") { plain "Test environment" }
           end
           if sandbox
-            span(class: "#{BADGE} #{STATUS_INFO}") { plain "PSP Sandbox active" }
+            span(class: "#{BADGE} #{STATUS_INFO}") { plain "Yagye Sandbox active" }
           else
             span(class: "#{BADGE} #{STATUS_NEUTRAL}") { plain "Yagye Simulation" }
           end
@@ -1217,7 +1284,7 @@ module Developers
             render UI::Icon.new(:globe, class: "w-full h-full")
           end
           div do
-            p(class: "text-[12.5px] font-semibold text-gray-800 leading-snug") { plain "PSP Sandbox" }
+            p(class: "text-[12.5px] font-semibold text-gray-800 leading-snug") { plain "Yagye Sandbox" }
             p(class: "text-[11.5px] text-gray-500 mt-[2px] leading-[1.5]") do
               plain "Transactions marked "
               code(class: "text-[11px] font-mono bg-gray-100 px-[4px] py-[1px] rounded") { plain "mode: test" }
@@ -1233,7 +1300,12 @@ module Developers
           end
           if @sandbox_connections.empty?
             div(class: "px-4 py-3") do
-              p(class: "text-[12px] text-gray-400 italic") { plain "No sandbox providers configured. Add one under PSP Connections." }
+              p(class: "text-[12px] text-gray-400") do
+                plain "No sandbox providers configured. "
+                a(href: developers_providers_path, class: "underline hover:text-gray-600") do
+                  plain "Add one under PSP Providers."
+                end
+              end
             end
           else
             @sandbox_connections.each_with_index do |conn, i|

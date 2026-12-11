@@ -674,7 +674,7 @@ module Compliance
               span(class: "flex w-4 h-4 text-indigo-500 flex-shrink-0") do
                 render UI::Icon.new(:check_circle, class: "w-full h-full")
               end
-              p(class: "text-[12.5px] font-semibold text-indigo-800") { plain "PSP sandbox active" }
+              p(class: "text-[12.5px] font-semibold text-indigo-800") { plain "Yagye sandbox active" }
             end
             p(class: TYPE_CAPTION) do
               plain "Test transactions now route to real provider sandboxes (MTN MoMo, Stripe, etc.) " \
@@ -722,7 +722,7 @@ module Compliance
           div(class: "flex items-center justify-between mb-1") do
             div(class: "flex items-center gap-1.5") do
               span(class: "w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0")
-              p(class: "text-[12px] font-semibold text-amber-700") { plain "PSP sandbox" }
+              p(class: "text-[12px] font-semibold text-amber-700") { plain "Yagye sandbox" }
             end
             span(class: "text-[10.5px] font-semibold text-amber-500") { plain "Locked" }
           end
@@ -798,6 +798,18 @@ module Compliance
                     actor: "Yagye Staff",
                     at:    fmt_date(@app.last_applied_at),
                     color: RED }
+      end
+      if @portal_merchant&.sandbox_enabled?
+        events << { label: "Sandbox access enabled",
+                    actor: "Yagye Staff",
+                    at:    "—",
+                    color: PURPLE }
+      end
+      if @portal_merchant&.live_mode_enabled?
+        events << { label: "Live mode activated",
+                    actor: "Yagye Staff",
+                    at:    "—",
+                    color: GREEN }
       end
       events
     end

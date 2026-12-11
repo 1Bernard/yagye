@@ -38,7 +38,7 @@ module Onboarding
 
         chip_mode = case mode.to_s
         when "live"    then "Live Mode"
-        when "sandbox" then "PSP Sandbox"
+        when "sandbox" then "Yagye Sandbox"
         else                "Test Mode"
         end
 

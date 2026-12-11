@@ -182,7 +182,7 @@ module Compliance
       application = find_owned!(PortalMerchantApplication)
       render UI::ConfirmModal.new(
         title:        "Enable sandbox access",
-        body:         "#{application.legal_name} will be able to route test transactions to real PSP sandbox environments (e.g. MTN MoMo sandbox, Stripe test mode).",
+        body:         "#{application.legal_name} will be able to route test transactions to real provider sandbox environments (e.g. MTN MoMo sandbox, Stripe test mode).",
         warning_note: "Requires KYB tier 1+ (business profile submitted). Sandbox access does not activate live payments.",
         confirm_path: grant_sandbox_kyb_review_path(application),
         confirm_label: "Enable sandbox",
@@ -309,7 +309,15 @@ module Compliance
       result = CoreApiClient.new.approve_merchant_kyb(application.merchant_code,
                                                        approved_by: current_user.user_code)
       if result.success?
-        PortalMerchant.find_for(application.merchant_code)&.update(live_mode_enabled: true, status: "approved")
+        PortalMerchant.find_for(application.merchant_code)&.update!(live_mode_enabled: true, status: "approved")
+        AuditLog.record(
+          actor:         current_user,
+          action:        "merchant.live_mode_enabled",
+          resource_type: "merchant",
+          resource_code: application.merchant_code,
+          outcome:       "succeeded"
+        )
+        KybMailer.live_mode_enabled(application).deliver_later if application.submitted_by_email.present?
         redirect_to kyb_review_path(application),
                     notice: "Live mode activated for #{application.legal_name}."
       else
