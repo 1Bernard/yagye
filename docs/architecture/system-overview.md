@@ -1,6 +1,6 @@
 # System Overview
 
-**Last updated:** 2026-11-22
+**Last updated:** 2026-12-11
 
 This document describes the Yagye platform at the component level: what each
 service is, what it owns, and how the pieces connect. Read this before any
@@ -11,10 +11,24 @@ other architecture document.
 ## What Yagye is
 
 Yagye is a **Payment Service Provider (PSP)** built for the West African market.
-In Model A (current), Yagye is the PSP — it holds float accounts, KYBs merchants,
-and routes payments through its own provider network. In Model B (P22+), Yagye
-additionally acts as an orchestration layer for large enterprise merchants who
-want to route across their own provider contracts.
+
+**Model A (current):** Yagye is the PSP — it holds float accounts, KYBs merchants,
+and routes payments through its own provider network. This includes:
+- Native rails: MTN MoMo, AirtelTigo, Telecel (direct network agreements).
+- External PSPs: Paystack (GHS cards), Stripe (USD cards), Flutterwave — where
+  Yagye holds the platform-level PSP account. Funds flow to Yagye's settlement
+  account; Yagye is responsible for disbursing to merchants. `credential_source =
+  'platform'` on the `payment_attempts` table identifies this path.
+
+**Model B (P22+):** Yagye additionally acts as an orchestration layer for large
+enterprise merchants who connect their own PSP accounts. The PSP settles directly
+to the merchant's bank; Yagye charges an orchestration fee only and has no
+settlement responsibility. `credential_source = 'merchant'` identifies this path.
+
+The `credential_source` field on `payment_attempts` is set at dispatch time based
+on `provider_credentials.merchant_id`: `nil` → `'platform'`; set → `'merchant'`.
+See [payment-flow.md](payment-flow.md) §"Platform vs merchant PSP credentials"
+for the full model comparison and ledger entry differences.
 
 ---
 
@@ -331,9 +345,9 @@ Outcome control via fixed MSISDN prefixes and `X-Simulator-Outcome` headers:
 | AWS S3 | Data lake + KYB documents (production) | P22 |
 | AWS KMS | KYB document encryption (production) | P22 |
 | MTN MoMo API | Mobile money provider | Live (P1) |
-| Stripe | Card provider | Live (P13) |
-| Flutterwave | Alternative provider | Live (P13) |
-| Paystack | Alternative provider | Live (P13) |
+| Stripe | Card provider (USD); platform-level account = Model A, merchant-level = Model B | Live (P13) |
+| Flutterwave | Alternative card + MoMo provider; platform or merchant-level credentials | Live (P13) |
+| Paystack | GHS card + bank transfer; platform-level account = Model A, merchant-level = Model B | Live (P13) |
 | Twilio / SMS | SMS notifications for OTP, payment receipts | P18 |
 
 ### Observability infrastructure
