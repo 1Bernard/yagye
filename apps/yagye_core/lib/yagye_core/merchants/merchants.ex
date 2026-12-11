@@ -154,8 +154,21 @@ defmodule YagyeCore.Merchants do
       )
       |> Repo.transaction()
       |> case do
-        {:ok, _} -> {:ok, :enabled}
-        {:error, _step, reason, _} -> {:error, reason}
+        {:ok, _} ->
+          # Auto-issue a default publishable sandbox key, mirroring the simulation key
+          # issued at merchant registration. Non-fatal — sandbox mode is already enabled.
+          issue_api_key(merchant.public_id, %{
+            mode: "sandbox",
+            kind: "publishable",
+            label: "Default sandbox publishable key",
+            scopes: [],
+            created_by: granted_by || "system"
+          })
+
+          {:ok, :enabled}
+
+        {:error, _step, reason, _} ->
+          {:error, reason}
       end
     end
   end

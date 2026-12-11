@@ -603,8 +603,31 @@ affected by the routing change on date X?" without time-traveling through config
 Settlement is the process of moving accumulated merchant payables from Yagye's ledger into
 the merchant's bank account. It has a chain of responsibilities: compute the net amount,
 get it approved, dispatch the bank wire, and verify that what arrived matches what was sent.
-Any break in this chain either delays merchant payouts or creates a financial discrepancy
-that must be explained to the central bank.
+Any break in this chain either delays the merchant receiving their funds or creates a
+financial discrepancy that must be explained to the central bank.
+
+**Terminology note.** There are two distinct flows, and the portal labels them differently
+from the internal domain names:
+
+- **Settlement** (Core domain name: `settlement_batch`) — Yagye pays the merchant.
+  Yagye's ops team aggregates all `succeeded` payments into a batch, obtains maker-checker
+  approval, and dispatches a bank wire to the merchant's registered bank account. In the
+  **portal UI**, this is surfaced to merchants under the label **"Payouts"** — money the
+  merchant receives from Yagye for collected transactions. The portal model is
+  `PortalSettlement` (table `portal_settlements`), and what merchants see as "Settlement
+  ref" on the detail page is the internal `settlement_code`. Merchants also read these via
+  `GET /v1/settlements` with the `settlements:read` scope. This section describes this flow.
+
+- **Payout Request** (Core domain name: `payout`) — A merchant requesting an early or
+  ad-hoc release of their own unsettled balance before the normal settlement cycle runs.
+  The merchant's finance user submits a request via the portal ("Payout Requests" section);
+  an ops user from Yagye reviews and approves it (SoD enforced — the approver cannot be
+  the same person who submitted); on approval, `CoreApiClient.create_internal_payout` is
+  called and `PayoutSagaWorker` sends the funds to the merchant's verified payout
+  destination (their own bank account or mobile money, registered in Settings → Payouts).
+  This is **not** a marketplace disbursement feature — the merchant is requesting their own
+  money, not sending money to third parties. A marketplace payout API (`POST /v1/payouts`)
+  exists in Core but has no merchant self-service portal UI yet.
 
 ### Locking the net amount
 

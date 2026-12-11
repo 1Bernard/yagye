@@ -44,8 +44,9 @@ module Shared
       }
     }.freeze
 
-    def initialize(feature:)
-      @cfg = FEATURES.fetch(feature)
+    def initialize(feature:, live_enabled: false)
+      @cfg         = FEATURES.fetch(feature)
+      @live_enabled = live_enabled
     end
 
     def view_template
@@ -101,12 +102,13 @@ module Shared
     # Renders the centered lock card using UI::Modal's panel styling.
     # Locals capture ivars/constants before the block so instance_exec on UI::Modal stays clean.
     def gate_card
-      cfg    = @cfg
-      green  = LIVE_GREEN
-      tint   = LIVE_GREEN_TINT
-      ring   = LIVE_GREEN_RING
-      mode_path  = portal_mode_path
-      csrf_token = form_authenticity_token
+      cfg          = @cfg
+      live_enabled = @live_enabled
+      green        = LIVE_GREEN
+      tint         = LIVE_GREEN_TINT
+      ring         = LIVE_GREEN_RING
+      mode_path    = portal_mode_path
+      csrf_token   = form_authenticity_token
 
       div(class: "absolute inset-0 flex items-center justify-center p-6 z-10",
           style: "background: rgba(249,250,251,0.05)") do
@@ -147,20 +149,35 @@ module Shared
               end
             end
 
-            # Switch CTA
-            form(action: mode_path, method: :post, class: "mb-2.5") do
-              input(type: :hidden, name: "_method", value: "patch")
-              input(type: :hidden, name: "authenticity_token", value: csrf_token)
-              input(type: :hidden, name: "mode", value: "live")
-              button(type: :submit,
-                     class: "block w-full font-semibold text-[13.5px] text-white rounded-xl px-5 py-3 " \
-                            "border-0 cursor-pointer transition-opacity hover:opacity-90",
-                     style: "background: #{green}") do
-                plain "Switch to Live Mode  →"
+            if live_enabled
+              # Switch CTA — only shown when ops has actually granted live mode
+              form(action: mode_path, method: :post, class: "mb-2.5") do
+                input(type: :hidden, name: "_method", value: "patch")
+                input(type: :hidden, name: "authenticity_token", value: csrf_token)
+                input(type: :hidden, name: "mode", value: "live")
+                button(type: :submit,
+                       class: "block w-full font-semibold text-[13.5px] text-white rounded-xl px-5 py-3 " \
+                              "border-0 cursor-pointer transition-opacity hover:opacity-90",
+                       style: "background: #{green}") do
+                  plain "Switch to Live Mode  →"
+                end
+              end
+              p(class: "text-[12px] text-gray-400") { plain cfg[:note] }
+            else
+              # Pending state — live mode not yet granted by ops
+              div(class: "flex items-center justify-center gap-2 bg-amber-50 border border-amber-200 " \
+                         "rounded-xl px-5 py-3 mb-2.5") do
+                span(class: "flex w-4 h-4 text-amber-600 flex-shrink-0") do
+                  render UI::Icon.new(:clock, class: "w-full h-full")
+                end
+                span(class: "text-[13.5px] font-semibold text-amber-800") do
+                  plain "Live activation pending"
+                end
+              end
+              p(class: "text-[12px] text-gray-400 leading-relaxed") do
+                plain "The Yagye compliance team will notify you by email once your account is activated for live payments."
               end
             end
-
-            p(class: "text-[12px] text-gray-400") { plain cfg[:note] }
           end
         end
       end

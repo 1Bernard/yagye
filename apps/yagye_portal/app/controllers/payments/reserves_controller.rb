@@ -21,7 +21,8 @@ module Payments
         return render Payments::Reserves::IndexView.new(kyb_locked: true, kyb_submitted: kyb_submitted?)
       end
       if Current.mode != "live"
-        return render Payments::Reserves::IndexView.new(live_locked: true)
+        return render Payments::Reserves::IndexView.new(live_locked: true,
+                                                        live_enabled: merchant_live_mode_enabled?)
       end
 
       client       = CoreApiClient.new
@@ -84,6 +85,11 @@ module Payments
 
     def kyb_submitted?
       !current_user.internal_staff? && (current_user.merchant_tier || 0) >= 2
+    end
+
+    def merchant_live_mode_enabled?
+      return false unless current_user.merchant_user?
+      PortalMerchant.find_for(current_user.merchant_code)&.live_mode_enabled? || false
     end
 
     def stream_reserve_csv(holds)

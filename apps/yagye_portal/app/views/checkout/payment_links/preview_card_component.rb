@@ -75,7 +75,7 @@ module Checkout
           div(class: "flex-1 mx-4 bg-white border border-gray-200/80 rounded-lg px-3 py-[5px] " \
                      "flex items-center gap-1.5") do
             span(class: "text-[9px] text-gray-400") { plain "🔒" }
-            span(class: "text-[11px] text-gray-500 font-medium") { plain "checkout.yagye.io" }
+            span(class: "text-[11px] text-gray-500 font-medium") { plain "checkout.yagye.com" }
           end
           div(class: "w-[52px] flex-shrink-0")
         end

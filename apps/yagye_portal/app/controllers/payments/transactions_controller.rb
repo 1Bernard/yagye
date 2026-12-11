@@ -68,6 +68,7 @@ module Payments
         provider:      params[:provider],
         from:          params[:from],
         to:            params[:to],
+        currency:      params[:currency],
         saved_filters: saved,
         conditions:    vqb,
         merchant:      !current_user.internal_staff?
@@ -236,7 +237,7 @@ module Payments
     end
 
     def filters
-      base = params.permit(:status, :q, :from, :to, :provider, :method, :mode).to_h.symbolize_keys
+      base = params.permit(:status, :q, :from, :to, :provider, :method, :mode, :currency).to_h.symbolize_keys
       vqb  = params[:filters].present? ? params[:filters].map { |f| f.permit(:field, :op, :value).to_h } : []
       base.merge(vqb_conditions: vqb)
     end
@@ -276,7 +277,9 @@ module Payments
     end
 
     def payment_stats(scope)
-      Payments::TransactionStatsQuery.new(scope).call
+      currency = params[:currency].to_s.upcase
+      currency = "GHS" unless %w[GHS USD EUR GBP].include?(currency)
+      Payments::TransactionStatsQuery.new(scope, currency: currency).call
     end
   end
 end

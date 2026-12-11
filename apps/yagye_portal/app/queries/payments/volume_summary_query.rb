@@ -30,44 +30,54 @@ module Payments
       "bank_transfer" => "#0EA5E9"    # sky     — distinct from success green (#16a34a)
     }.freeze
 
-    def initialize(relation = Payment.all, from: nil, to: nil)
+    def initialize(relation = Payment.all, from: nil, to: nil, currency: nil)
       @relation = relation
       @to       = to   || Time.current
       @from     = from || @to.beginning_of_month
+      @currency = currency.presence
     end
 
     def call
       @relation = @relation.where(mode: Current.mode) if Current.mode.present?
+
+      # vol_scope filters by currency for all amount aggregations.
+      # @relation (unscoped) is used for counts so they remain currency-neutral —
+      # a pending or failed payment in USD still counts toward the merchant's totals.
+      vol_scope = @currency.present? ? @relation.where(currency: @currency) : @relation
 
       duration     = @to - @from
       prev_start   = @from - duration
       window_start = @from.to_date
       window_days  = (@to.to_date - window_start).to_i + 1
 
-      # "ever_paid" = payments that reached paid state, whether later refunded or not.
-      # Gross volume is always computed over this set; net = gross − refunded.
-      ever_paid       = @relation.where(status: %w[paid partially_refunded refunded])
-      window_paid     = ever_paid.where(paid_at: @from..@to)
+      # Currency-neutral scopes (for counts only)
+      ever_paid_all   = @relation.where(status: %w[paid partially_refunded refunded])
+      window_paid_all = ever_paid_all.where(paid_at: @from..@to)
       window_all      = @relation.where(created_at: @from..@to)
-      prev_paid       = ever_paid.where(paid_at: prev_start...@from)
       prev_all        = @relation.where(created_at: prev_start...@from)
-      window_refunded = @relation.where(status: "refunded", updated_at: @from..@to)
 
-      daily_sums = ever_paid
+      # Currency-scoped scopes (for all amount sums and breakdowns)
+      ever_paid_vol    = vol_scope.where(status: %w[paid partially_refunded refunded])
+      window_paid_vol  = ever_paid_vol.where(paid_at: @from..@to)
+      prev_paid_vol    = ever_paid_vol.where(paid_at: prev_start...@from)
+      window_refunded  = vol_scope.where(status: "refunded", updated_at: @from..@to)
+
+      daily_sums = ever_paid_vol
                      .where(paid_at: @from.beginning_of_day..@to)
                      .group("DATE(paid_at)")
                      .order("DATE(paid_at)")
                      .sum(:amount)
 
-      provider_totals      = window_paid.group(:provider).sum(:amount)
-      method_totals        = window_paid.group(:payment_method).sum(:amount)
-      momo_provider_totals = window_paid.where(payment_method: "mobile_money").group(:provider).sum(:amount)
+      provider_totals      = window_paid_vol.group(:provider).sum(:amount)
+      method_totals        = window_paid_vol.group(:payment_method).sum(:amount)
+      momo_provider_totals = window_paid_vol.where(payment_method: "mobile_money").group(:provider).sum(:amount)
       total_vol            = provider_totals.values.sum.to_f
       momo_vol             = momo_provider_totals.values.sum.to_f
 
-      success_count   = window_paid.count
+      # Counts are currency-neutral; volumes are currency-scoped.
+      success_count   = window_paid_all.count
       tx_count        = window_all.count
-      gross_volume    = window_paid.sum(:amount)
+      gross_volume    = window_paid_vol.sum(:amount)
       refunded_volume = window_refunded.sum(:amount)
       refunded_count  = window_refunded.count
 
@@ -76,7 +86,7 @@ module Payments
         net_volume:      gross_volume - refunded_volume,
         refunded_volume: refunded_volume,
         refunded_count:  refunded_count,
-        prev_volume:     prev_paid.sum(:amount),
+        prev_volume:     prev_paid_vol.sum(:amount),
         tx_count:        tx_count,
         prev_tx_count:   prev_all.count,
         success_count:   success_count,

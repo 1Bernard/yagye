@@ -33,5 +33,7 @@ module Acl
     def failure_code     = @p["failure_code"]
     def event_id         = @p["event_id"].to_s
     def last_applied_at  = @p["timestamp"] || Time.current
+    def recipient_name   = @p["recipient_name"]
+    def is_disbursement  = @p["is_disbursement"] || false
   end
 end

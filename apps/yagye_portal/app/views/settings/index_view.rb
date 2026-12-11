@@ -135,6 +135,12 @@ module Settings
             { key: "receipt",          label: "Receipts",         icon: :file }
           ]
         }
+        groups << {
+          label: "Marketplace",
+          items: [
+            { key: "payout_recipients", label: "Payout Recipients", icon: :arrow_up, href: payout_recipients_path }
+          ]
+        }
       end
 
       show_sso = @current_user.internal_staff? ||
@@ -169,9 +175,11 @@ module Settings
     end
 
     def sidebar_link(item)
-      active = @tab == item[:key]
+      href   = item[:href] || settings_path(tab: item[:key])
+      active = item[:href] ? request.path == item[:href] : @tab == item[:key]
+
       if active
-        a(href:  settings_path(tab: item[:key]),
+        a(href:  href,
           class: "flex items-center gap-[10px] px-3 py-[8px] rounded-[10px] text-[13px] font-semibold no-underline transition-colors",
           style: "background:rgba(61,71,245,0.09);color:#{BRAND}") do
           span(class: "flex w-[14px] h-[14px] flex-shrink-0", style: "color:#{BRAND}") do
@@ -180,7 +188,7 @@ module Settings
           plain item[:label]
         end
       else
-        a(href:  settings_path(tab: item[:key]),
+        a(href:  href,
           class: "flex items-center gap-[10px] px-3 py-[8px] rounded-[10px] text-[13px] font-medium " \
                  "text-gray-500 hover:bg-gray-50 hover:text-gray-700 no-underline transition-colors") do
           span(class: "flex w-[14px] h-[14px] flex-shrink-0 text-gray-400") do

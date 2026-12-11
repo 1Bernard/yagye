@@ -107,6 +107,38 @@ class CoreApiClient
     get("/internal/payouts/ledger-gaps", { mode: mode, limit: limit }.compact)
   end
 
+  # ── Payout recipients (merchant third-party payees) ─────────────────────────
+
+  # GET /internal/merchants/:merchant_code/payout-recipients
+  def list_payout_recipients(merchant_code)
+    get("/internal/merchants/#{merchant_code}/payout-recipients")
+  end
+
+  # POST /internal/merchants/:merchant_code/payout-recipients
+  def create_payout_recipient(merchant_code, attrs)
+    post("/internal/merchants/#{merchant_code}/payout-recipients", attrs)
+  end
+
+  # DELETE /internal/merchants/:merchant_code/payout-recipients/:id
+  def deactivate_payout_recipient(merchant_code, id)
+    delete("/internal/merchants/#{merchant_code}/payout-recipients/#{id}", {})
+  end
+
+  # PATCH /internal/merchants/:merchant_code/payout-recipients/:id
+  def update_payout_recipient(merchant_code, id, attrs)
+    patch("/internal/merchants/#{merchant_code}/payout-recipients/#{id}", attrs)
+  end
+
+  # POST /internal/merchants/:merchant_code/payout-recipients/:id/enable
+  def enable_payout_recipient(merchant_code, id)
+    post("/internal/merchants/#{merchant_code}/payout-recipients/#{id}/enable", {})
+  end
+
+  # POST /internal/merchants/:merchant_code/payout-recipients/:id/disable
+  def disable_payout_recipient(merchant_code, id)
+    post("/internal/merchants/#{merchant_code}/payout-recipients/#{id}/disable", {})
+  end
+
   # ── API keys ───────────────────────────────────────────────────────────────
 
   # POST /internal/merchant-registrations

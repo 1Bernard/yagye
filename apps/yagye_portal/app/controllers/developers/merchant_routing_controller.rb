@@ -12,6 +12,10 @@ module Developers
         return render Developers::MerchantRoutingIndexView.new(configurations: [], kyb_locked: true,
                                                                kyb_submitted: kyb_submitted?)
       end
+      if live_locked?
+        return render Developers::MerchantRoutingIndexView.new(configurations: [], live_locked: true,
+                                                               live_enabled: merchant_live_mode_enabled?)
+      end
       result = core.list_routing_configurations(
         scope: "merchant",
         merchant_code: current_user.merchant_code
@@ -170,6 +174,11 @@ module Developers
 
     def live_locked?
       current_user.merchant_user? && Current.mode != "live"
+    end
+
+    def merchant_live_mode_enabled?
+      return false unless current_user.merchant_user?
+      PortalMerchant.find_for(current_user.merchant_code)&.live_mode_enabled? || false
     end
 
     def require_live_mode!

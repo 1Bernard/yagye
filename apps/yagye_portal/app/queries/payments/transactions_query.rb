@@ -43,6 +43,7 @@ module Payments
       end
       scoped = scoped.by_status(filters[:status])         if filters[:status].present?
       scoped = scoped.search_ref(filters[:q])             if filters[:q].present?
+      scoped = scoped.where(portal_payments: { currency: filters[:currency] })       if filters[:currency].present?
       scoped = scoped.where(portal_payments: { provider: filters[:provider] })       if filters[:provider].present?
       scoped = scoped.where(portal_payments: { payment_method: filters[:method] })   if filters[:method].present?
       scoped = apply_date_window(scoped, filters)

@@ -27,14 +27,22 @@ module Payments
       [ "AirtelTigo Money", "airteltigo" ]
     ].freeze
 
+    CURRENCIES = [
+      [ "GHS — Ghanaian Cedi", "GHS" ],
+      [ "USD — US Dollar",     "USD" ],
+      [ "EUR — Euro",          "EUR" ],
+      [ "GBP — British Pound", "GBP" ]
+    ].freeze
+
     def initialize(query: nil, status: nil, method: nil, provider: nil, from: nil, to: nil,
-                   saved_filters: [], conditions: nil, merchant: false)
+                   currency: "GHS", saved_filters: [], conditions: nil, merchant: false)
       @query         = query
       @status        = status
       @method        = method
       @provider      = provider
       @from          = from
       @to            = to
+      @currency      = currency.presence || "GHS"
       @saved_filters = saved_filters
       @conditions    = Array(conditions).map(&:to_h)
       @merchant      = merchant
@@ -59,6 +67,15 @@ module Payments
              id: "payments-filter-form",
              class: "flex-1 overflow-y-auto") do
           input(type: "hidden", name: "q", value: @query) if @query.present?
+
+          # Currency
+          render UI::Drawer::Section.new(title: "Currency", icon: :globe, palette: "brand", border: true) do
+            render UI::Filter::ChipGroup.new(
+              name:     "currency",
+              options:  CURRENCIES,
+              selected: @currency
+            )
+          end
 
           # Status (Chips with semantic colored dots)
           render UI::Drawer::Section.new(title: "Status", icon: :check_circle, palette: "brand", border: true) do
@@ -129,6 +146,7 @@ module Payments
     def active_count
       vqb_count = @merchant ? 0 : @conditions.count { |c| c["field"].present? }
       [
+        (@currency.presence && @currency != "GHS" ? true : nil),
         @status.presence,
         @method.presence,
         @provider.presence,

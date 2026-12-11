@@ -1,7 +1,7 @@
 defmodule YagyeCoreWeb.Controllers.Payouts.PayoutJSON do
   @moduledoc false
 
-  alias YagyeCore.Payouts.Schemas.{Payout, PayoutDestination}
+  alias YagyeCore.Payouts.Schemas.{Payout, PayoutDestination, PayoutRecipient}
 
   def list(%{data: payouts, has_more: has_more}) do
     %{object: "list", data: Enum.map(payouts, &data/1), has_more: has_more}
@@ -15,6 +15,8 @@ defmodule YagyeCoreWeb.Controllers.Payouts.PayoutJSON do
       amount: p.amount,
       currency: p.currency,
       destination_type: p.destination_type,
+      recipient_name: p.recipient_name,
+      is_disbursement: p.is_disbursement,
       state: p.state,
       provider_reference: p.provider_reference,
       scheduled_for: p.scheduled_for,
@@ -22,6 +24,24 @@ defmodule YagyeCoreWeb.Controllers.Payouts.PayoutJSON do
       completed_at: p.completed_at,
       failure_code: p.failure_code,
       inserted_at: p.inserted_at
+    }
+  end
+
+  def recipient_list(recipients) do
+    %{object: "list", data: Enum.map(recipients, &recipient_data/1)}
+  end
+
+  def recipient_data(%PayoutRecipient{} = r) do
+    %{
+      id: r.public_id,
+      object: "payout_recipient",
+      mode: r.mode,
+      kind: r.kind,
+      currency: r.currency,
+      recipient_name: r.recipient_name,
+      label: r.label,
+      active: r.active,
+      inserted_at: r.inserted_at
     }
   end
 

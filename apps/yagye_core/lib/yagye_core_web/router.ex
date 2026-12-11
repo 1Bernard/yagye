@@ -36,6 +36,10 @@ defmodule YagyeCoreWeb.Router do
 
   alias YagyeCoreWeb.Controllers.Internal.LeadsController, as: InternalLeadsController
   alias YagyeCoreWeb.Controllers.Internal.PayoutDestinationsController
+
+  alias YagyeCoreWeb.Controllers.Internal.PayoutRecipientsController,
+    as: InternalPayoutRecipientsController
+
   alias YagyeCoreWeb.Controllers.Internal.PayoutsController, as: InternalPayoutsController
   alias YagyeCoreWeb.Controllers.Internal.RefundApprovalsController
   alias YagyeCoreWeb.Controllers.Internal.SettlementBatchApprovalsController
@@ -308,6 +312,39 @@ defmodule YagyeCoreWeb.Router do
     post("/refunds/:id/approve", RefundApprovalsController, :approve)
     post("/refunds/:id/reject", RefundApprovalsController, :reject)
 
+    # Payout recipients (portal → core, service-token authenticated)
+    get("/merchants/:merchant_code/payout-recipients", InternalPayoutRecipientsController, :index)
+
+    post(
+      "/merchants/:merchant_code/payout-recipients",
+      InternalPayoutRecipientsController,
+      :create
+    )
+
+    delete(
+      "/merchants/:merchant_code/payout-recipients/:id",
+      InternalPayoutRecipientsController,
+      :destroy
+    )
+
+    patch(
+      "/merchants/:merchant_code/payout-recipients/:id",
+      InternalPayoutRecipientsController,
+      :update
+    )
+
+    post(
+      "/merchants/:merchant_code/payout-recipients/:id/enable",
+      InternalPayoutRecipientsController,
+      :enable
+    )
+
+    post(
+      "/merchants/:merchant_code/payout-recipients/:id/disable",
+      InternalPayoutRecipientsController,
+      :disable
+    )
+
     # Payout destinations (portal → core, service-token authenticated)
     get("/merchants/:merchant_code/payout-destinations", PayoutDestinationsController, :index)
     post("/merchants/:merchant_code/payout-destinations", PayoutDestinationsController, :create)
@@ -576,6 +613,13 @@ defmodule YagyeCoreWeb.Router do
     post("/payout-destinations", PayoutController, :create_destination)
     get("/payout-destinations", PayoutController, :destinations_index)
     get("/payout-destinations/:id", PayoutController, :destinations_show)
+
+    post("/payout-recipients", PayoutController, :create_recipient)
+    get("/payout-recipients", PayoutController, :recipients_index)
+    get("/payout-recipients/:id", PayoutController, :recipients_show)
+    patch("/payout-recipients/:id", PayoutController, :update_recipient)
+    post("/payout-recipients/:id/enable", PayoutController, :enable_recipient)
+    post("/payout-recipients/:id/disable", PayoutController, :disable_recipient)
 
     post("/payouts", PayoutController, :create)
     get("/payouts", PayoutController, :index)

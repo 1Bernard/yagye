@@ -374,7 +374,7 @@ module Dashboard
         div(class: "flex items-center justify-between px-6 pt-5 pb-0") do
           div do
             p(class: TYPE_TITLE) { plain "Transaction Volume" }
-            p(class: "#{TYPE_CAPTION} mt-1") { plain "Daily volume (gross) · GHS · #{period_display_label}" }
+            p(class: "#{TYPE_CAPTION} mt-1") { plain "Daily volume (gross) · #{@fx_currency} · #{period_display_label}" }
           end
         end
 
@@ -678,7 +678,7 @@ module Dashboard
               labels:          @provider_data.map { |p| p[:name] },
               data:            @provider_data.map { |p| p[:amount] / 100.0 },
               colors:          @provider_data.map { |p| p[:color] },
-              center_label:    format_money(total),
+              center_label:    format_money(total, currency: @fx_currency),
               center_sublabel: "total volume",
               height:          170
             )
@@ -709,7 +709,7 @@ module Dashboard
               labels:          momo_data.map { |p| p[:name] },
               data:            momo_data.map { |p| p[:amount] / 100.0 },
               colors:          momo_data.map { |p| p[:color] },
-              center_label:    format_money(momo_total.to_i),
+              center_label:    format_money(momo_total.to_i, currency: @fx_currency),
               center_sublabel: "MoMo volume",
               height:          170
             )
@@ -750,7 +750,7 @@ module Dashboard
           end
           div(class: "flex items-center gap-3") do
             span(class: "#{TYPE_CAPTION} font-semibold tabular-nums") { plain "#{item[:pct]}%" }
-            span(class: "#{TYPE_MONO} text-[12px] tabular-nums")      { plain format_money(item[:amount]) }
+            span(class: "#{TYPE_MONO} text-[12px] tabular-nums")      { plain format_money(item[:amount], currency: @fx_currency) }
           end
         end
         # Progress bar
@@ -888,7 +888,7 @@ module Dashboard
       end
       div(class: "flex items-center gap-3 flex-shrink-0") do
         span(class: "text-[11.5px] font-semibold text-gray-400 tabular-nums") { plain "#{item[:pct]}%" }
-        span(class: "#{TYPE_MONO} text-[12px] tabular-nums")                  { plain format_money(item[:amount]) }
+        span(class: "#{TYPE_MONO} text-[12px] tabular-nums")                  { plain format_money(item[:amount], currency: @fx_currency) }
         if show_chevron
           span(class: "w-3 h-3 text-gray-300 group-hover:text-gray-500 transition-colors ml-0.5 flex-shrink-0") do
             render UI::Icon.new(:chev, class: "w-full h-full")
@@ -945,8 +945,8 @@ module Dashboard
       "#{@period_from.strftime(fmt)} – #{@period_to.strftime(fmt)}"
     end
 
-    def format_volume     = format_money(@volume)
-    def format_net_volume = format_money(@net_volume)
+    def format_volume     = format_money(@volume, currency: @fx_currency)
+    def format_net_volume = format_money(@net_volume, currency: @fx_currency)
     def rate_label        = @success_rate ? "#{@success_rate}%" : "—"
 
     def refund_sub_label

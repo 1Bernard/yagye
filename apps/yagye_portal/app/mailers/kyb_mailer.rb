@@ -28,4 +28,13 @@ class KybMailer < ApplicationMailer
       subject: "[Yagye] Sandbox access enabled for #{application.legal_name}"
     )
   end
+
+  def live_mode_enabled(application)
+    @application = application
+    @legal_name  = application.legal_name
+    mail(
+      to:      application.submitted_by_email,
+      subject: "[Yagye] Live mode activated for #{application.legal_name}"
+    )
+  end
 end

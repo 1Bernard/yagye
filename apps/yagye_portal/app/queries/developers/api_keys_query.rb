@@ -8,7 +8,11 @@ module Developers
 
     def call(filters = {})
       scoped = @relation
-      scoped = scoped.where(mode: Current.mode) if Current.mode.present?
+      scoped = if Current.mode == "live"
+        scoped.where(mode: "live")
+      else
+        scoped.where(mode: %w[test sandbox])
+      end
       scoped = scoped.where(kind: filters[:kind]) if filters[:kind].present?
       scoped = case filters[:status]
       when "active"  then scoped.active

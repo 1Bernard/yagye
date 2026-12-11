@@ -7,7 +7,7 @@ defmodule YagyeCore.Payouts do
   alias YagyeCore.Ledger
   alias YagyeCore.Merchants.Schemas.Merchant
   alias YagyeCore.Outbox
-  alias YagyeCore.Payouts.Schemas.{Payout, PayoutDestination}
+  alias YagyeCore.Payouts.Schemas.{Payout, PayoutDestination, PayoutRecipient}
   alias YagyeCore.Payouts.Workers.PayoutSagaWorker
   alias YagyeCore.Repo
   alias YagyeCore.Shared.Pagination
@@ -15,10 +15,8 @@ defmodule YagyeCore.Payouts do
   # ── Public API ───────────────────────────────────────────────────────────────
 
   def create_payout(merchant_id, attrs) do
-    destination_ref = attrs["destination_id"] || attrs[:destination_id]
-
     with :ok <- ensure_merchant_active(merchant_id),
-         {:ok, attrs} <- maybe_resolve_destination(attrs, destination_ref, merchant_id) do
+         {:ok, attrs} <- resolve_payout_target(attrs, merchant_id) do
       Multi.new()
       |> Multi.insert(:payout, Payout.create_changeset(%Payout{}, attrs))
       |> Multi.run(:job, fn _repo, %{payout: payout} ->
@@ -36,6 +34,8 @@ defmodule YagyeCore.Payouts do
             currency: payout.currency,
             destination_type: payout.destination_type,
             destination_fingerprint: payout.destination_fingerprint,
+            recipient_name: payout.recipient_name,
+            is_disbursement: payout.is_disbursement,
             scheduled_for: payout.scheduled_for && Date.to_iso8601(payout.scheduled_for),
             mode: payout.mode
           },
@@ -47,6 +47,45 @@ defmodule YagyeCore.Payouts do
         {:ok, %{payout: payout}} -> {:ok, payout}
         {:error, _step, reason, _changes} -> {:error, reason}
       end
+    end
+  end
+
+  defp resolve_payout_target(attrs, merchant_id) do
+    dest_ref = attrs["destination_id"] || attrs[:destination_id]
+    recip_ref = attrs["recipient_id"] || attrs[:recipient_id]
+
+    cond do
+      is_binary(recip_ref) and String.starts_with?(recip_ref, "prc_") ->
+        resolve_recipient_target(attrs, recip_ref, merchant_id)
+
+      is_binary(dest_ref) and binary_part(dest_ref, 0, 4) == "pdt_" ->
+        maybe_resolve_destination(attrs, dest_ref, merchant_id)
+
+      true ->
+        {:ok, Map.put(attrs, :merchant_id, merchant_id)}
+    end
+  end
+
+  defp resolve_recipient_target(attrs, public_id, merchant_id) do
+    case Repo.get_by(PayoutRecipient,
+           public_id: public_id,
+           merchant_id: merchant_id,
+           active: true
+         ) do
+      nil ->
+        {:error, :recipient_not_found}
+
+      r ->
+        clean = attrs |> Map.delete("recipient_id") |> Map.delete(:recipient_id)
+
+        {:ok,
+         clean
+         |> Map.put(:merchant_id, merchant_id)
+         |> Map.put(:recipient_id, r.id)
+         |> Map.put(:destination_type, r.kind)
+         |> Map.put(:destination_fingerprint, r.fingerprint)
+         |> Map.put(:recipient_name, r.recipient_name)
+         |> Map.put(:is_disbursement, true)}
     end
   end
 
@@ -213,11 +252,62 @@ defmodule YagyeCore.Payouts do
         currency: payout.currency,
         destination_type: payout.destination_type,
         destination_fingerprint: payout.destination_fingerprint,
+        recipient_name: payout.recipient_name,
+        is_disbursement: payout.is_disbursement,
         failure_code: payout.failure_code,
         mode: payout.mode
       },
       correlation_id: payout.public_id
     )
+  end
+
+  # ── Recipients ───────────────────────────────────────────────────────────────
+
+  def create_recipient(merchant_id, attrs) do
+    %PayoutRecipient{}
+    |> PayoutRecipient.create_changeset(Map.put(attrs, :merchant_id, merchant_id))
+    |> Repo.insert()
+  end
+
+  def list_recipients(merchant_id) do
+    from(r in PayoutRecipient,
+      where: r.merchant_id == ^merchant_id,
+      order_by: [asc: :inserted_at]
+    )
+    |> Repo.all()
+  end
+
+  def get_recipient(id) do
+    case Repo.get(PayoutRecipient, id) do
+      nil -> {:error, :not_found}
+      r -> {:ok, r}
+    end
+  end
+
+  def get_recipient_by_public_id(public_id) do
+    case Repo.get_by(PayoutRecipient, public_id: public_id, active: true) do
+      nil -> {:error, :not_found}
+      r -> {:ok, r}
+    end
+  end
+
+  def update_recipient(%PayoutRecipient{} = r, attrs) do
+    r |> PayoutRecipient.update_changeset(attrs) |> Repo.update()
+  end
+
+  def deactivate_recipient(%PayoutRecipient{} = r) do
+    r |> PayoutRecipient.deactivate_changeset() |> Repo.update()
+  end
+
+  def reactivate_recipient(%PayoutRecipient{} = r) do
+    r |> PayoutRecipient.reactivate_changeset() |> Repo.update()
+  end
+
+  def get_recipient_by_public_id_for_merchant(public_id, merchant_id) do
+    case Repo.get_by(PayoutRecipient, public_id: public_id, merchant_id: merchant_id) do
+      nil -> {:error, :not_found}
+      r -> {:ok, r}
+    end
   end
 
   # ── Destinations ─────────────────────────────────────────────────────────────

@@ -34,7 +34,7 @@ defmodule YagyeCore.Providers.Schemas.ProviderCredential do
       :secret_name,
       :active
     ])
-    |> validate_required([:provider_id, :mode, :base_url])
+    |> validate_required([:provider_id, :mode])
     |> validate_inclusion(:mode, @valid_modes)
     |> validate_credential_source()
     |> unique_constraint([:provider_id, :merchant_id, :mode])

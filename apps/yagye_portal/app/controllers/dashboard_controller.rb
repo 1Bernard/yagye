@@ -50,12 +50,12 @@ class DashboardController < ApplicationController
     show_modal = show_kyb_onboarding_modal?
 
     scope        = payment_scope
-    summary      = Payments::VolumeSummaryQuery.new(scope, from: period[:from], to: period[:to]).call
     fx_currency  = resolve_fx_currency
     fx_corridor  = fetch_corridor_rates
     cookies[:fx_currency] = fx_currency
 
-    chart    = merchant_chart_data(period) || { dates: summary[:chart_dates], values: summary[:chart_values] }
+    summary      = Payments::VolumeSummaryQuery.new(scope, from: period[:from], to: period[:to], currency: fx_currency).call
+    chart    = merchant_chart_data(period, currency: fx_currency) || { dates: summary[:chart_dates], values: summary[:chart_values] }
     advisory = merchant_advisory_data
 
     render Dashboard::IndexView.new(
@@ -212,14 +212,14 @@ class DashboardController < ApplicationController
 
   # Returns pre-aggregated chart data from portal_daily_metrics when available.
   # Falls back to nil so the caller uses VolumeSummaryQuery's live aggregation.
-  def merchant_chart_data(period)
+  def merchant_chart_data(period, currency: "GHS")
     return nil if current_user.internal_staff?
 
     code  = current_user.merchant_code
     modes = (Current.mode || "live") == "live" ? [ "live" ] : Payment::TEST_MODES
     from  = period[:from].to_date
     to    = period[:to].to_date
-    rows  = PortalDailyMetric.where(merchant_code: code, mode: modes)
+    rows  = PortalDailyMetric.where(merchant_code: code, mode: modes, currency: currency)
                               .where(day: from..to)
                               .order(:day)
     return nil unless rows.any?

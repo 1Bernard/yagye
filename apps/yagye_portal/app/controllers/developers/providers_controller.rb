@@ -4,7 +4,7 @@ module Developers
   class ProvidersController < ApplicationController
     before_action :require_approved_merchant!
     skip_before_action :require_approved_merchant!, only: :index
-    before_action :require_live_mode!, except: :index
+    before_action :require_psp_access!, except: :index
 
     SUPPORTED_PSPS = [
       { code: "paystack",    label: "Paystack",    color: "#00C3F7", methods: %w[card mobile_money] },
@@ -18,23 +18,30 @@ module Developers
         return render Developers::ProvidersIndexView.new(connections: [], psps: SUPPORTED_PSPS,
                                                          kyb_locked: true, kyb_submitted: kyb_submitted?)
       end
-      if live_locked?
-        return render Developers::ProvidersIndexView.new(connections: [], psps: SUPPORTED_PSPS, live_locked: true)
+      if access_locked?
+        return render Developers::ProvidersIndexView.new(connections: [], psps: SUPPORTED_PSPS,
+                                                         access_locked: true)
       end
       result = core.list_provider_connections(current_user.merchant_code)
       all = result.success? ? (result.body["data"] || []) : []
-      @connections = all.select { |c| c["provider_kind"] == "external_psp" }
-      render Developers::ProvidersIndexView.new(connections: @connections, psps: SUPPORTED_PSPS, kyb_locked: false)
+      connections = all.select { |c| c["provider_kind"] == "external_psp" }
+      connections = connections.select { |c| c["mode"] == "sandbox" } unless Current.mode == "live"
+      render Developers::ProvidersIndexView.new(connections: connections, psps: SUPPORTED_PSPS,
+                                                kyb_locked: false, sandbox_mode: Current.mode != "live")
     end
 
     def new
       authorize :developers, :manage_psp_connections?
       render Developers::ProviderFormView.new(connection: nil, psps: SUPPORTED_PSPS, mode: :new,
-                                              error: nil)
+                                              error: nil, sandbox_only: Current.mode != "live")
     end
 
     def create
       authorize :developers, :manage_psp_connections?
+      if Current.mode != "live" && params[:mode] == "live"
+        return redirect_to developers_providers_path,
+                           alert: "Live connections can only be added in Live mode."
+      end
       attrs = {
         provider_code:   params[:provider_code],
         mode:            params[:mode].presence || "sandbox",
@@ -55,7 +62,9 @@ module Developers
         audit(action: "provider_connection.created", resource_type: "merchant_provider_connection",
               outcome: "failed", metadata: { provider_code: attrs[:provider_code] })
         render Developers::ProviderFormView.new(connection: nil, psps: SUPPORTED_PSPS, mode: :new,
-                                                error: result.error_message)
+                                                error: result.error_message,
+                                                sandbox_only: Current.mode != "live"),
+               status: :unprocessable_entity
       end
     end
 
@@ -65,7 +74,7 @@ module Developers
       connections = result.success? ? (result.body["data"] || []) : []
       connection = connections.find { |c| c["id"] == params[:id] }
       render Developers::ProviderFormView.new(connection: connection, psps: SUPPORTED_PSPS, mode: :edit,
-                                              error: nil)
+                                              error: nil, sandbox_only: Current.mode != "live")
     end
 
     def update
@@ -86,6 +95,22 @@ module Developers
       else
         redirect_to developers_providers_path, alert: result.error_message
       end
+    end
+
+    def deactivate_modal
+      authorize :developers, :manage_psp_connections?
+      result = core.list_provider_connections(current_user.merchant_code)
+      connections = result.success? ? (result.body["data"] || []) : []
+      connection  = connections.find { |c| c["id"] == params[:id] }
+      label = connection ? (SUPPORTED_PSPS.find { |p| p[:code] == connection["provider_code"] }&.dig(:label) || connection["provider_code"].to_s.titleize) : "this provider"
+      render UI::ConfirmModal.new(
+        title:          "Disable #{label}?",
+        body:           "Payments will immediately stop routing through #{label}. You can re-enable it at any time.",
+        confirm_path:   deactivate_developers_provider_path(params[:id]),
+        confirm_method: "post",
+        confirm_label:  "Disable",
+        danger:         true
+      )
     end
 
     def deactivate
@@ -111,19 +136,27 @@ module Developers
       !current_user.internal_staff? && (current_user.merchant_tier || 0) >= 2
     end
 
-    def live_locked?
-      current_user.merchant_user? && Current.mode != "live"
+    def access_locked?
+      current_user.merchant_user? && Current.mode != "live" && !sandbox_enabled?
     end
 
-    def require_live_mode!
+    def sandbox_enabled?
+      return false unless current_user.merchant_user?
+      PortalMerchant.find_for(current_user.merchant_code)&.sandbox_enabled? || false
+    end
+
+    def require_psp_access!
       return if current_user.internal_staff?
-      unless Current.mode == "live"
-        redirect_to developers_providers_path, alert: "PSP management is only available in Live mode."
+      return if Current.mode == "live"
+      unless sandbox_enabled?
+        redirect_to developers_providers_path,
+                    alert: "PSP management requires sandbox access or Live mode."
       end
     end
 
     def require_approved_merchant!
       return if current_user.internal_staff?
+      return if sandbox_enabled?
       unless (current_user.merchant_tier || 0) >= 3
         redirect_to developers_path,
           alert: "PSP management requires an approved account."

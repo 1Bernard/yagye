@@ -706,9 +706,8 @@ module Merchants
         c.header("Actions")
         c.body do
           div(class: "flex flex-col gap-2") do
-            if @app.merchant_code.present?
-              ubo_block = ubo_screening_blocked?
-              kyb_approve_form(blocked: ubo_block)
+            if @app.merchant_code.present? && !@app.approved? && !@app.suspended?
+              kyb_review_link
             elsif @app.pending?
               approve_form
               reject_form
@@ -748,30 +747,12 @@ module Merchants
       end
     end
 
-    def kyb_approve_form(blocked: false)
-      if blocked
-        div(class: "rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-[10px]") do
-          div(class: "flex items-start gap-[9px]") do
-            render UI::Icon.new(:alert_circle,
-                                class: "w-[14px] h-[14px] text-amber-500 flex-shrink-0 mt-[1px]")
-            div do
-              p(class: "text-[12.5px] font-semibold text-amber-800 leading-tight") do
-                plain "KYB approval blocked"
-              end
-              p(class: "text-[11.5px] text-amber-700 mt-[3px] leading-snug") do
-                plain "One or more beneficial owners with ≥25% ownership have not been cleared by " \
-                      "AML screening. Resolve all open hits before approving."
-              end
-            end
-          end
-        end
-      else
-        a(href: kyb_approve_modal_merchant_path(@app),
-          class: "#{BTN_SUCCESS} w-full justify-center",
-          data: { turbo_frame: "modal-frame" }) do
-          render UI::Icon.new(:check_circle, class: ICON_SM)
-          plain "Complete KYB approval"
-        end
+    def kyb_review_link
+      render UI::Button.new(variant: :secondary,
+                            href:    kyb_review_path(@app),
+                            class:   "w-full justify-center") do
+        render UI::Icon.new(:shield, class: ICON_SM)
+        plain "Open KYB review"
       end
     end
 
@@ -861,15 +842,6 @@ module Merchants
       end
     end
 
-    def ubo_screening_blocked?
-      return false if @beneficial_owners.empty? || @screening.nil?
-      cleared = %w[clean cleared confirmed_pep]
-      @beneficial_owners.any? do |ubo|
-        next false unless ubo["ownership_bps"].to_i >= 2500
-        subj = screening_by_subject[ubo["subject_ref"]]
-        subj && !cleared.include?(subj["screening_status"])
-      end
-    end
 
     def empty_state(icon, title, subtitle)
       div(class: "py-8 px-6 flex flex-col items-center justify-center gap-2 text-center") do

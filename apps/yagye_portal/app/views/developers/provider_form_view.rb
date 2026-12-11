@@ -19,18 +19,25 @@ module Developers
 
     FIELD_LABEL = "text-[12px] font-semibold text-gray-700 leading-tight"
 
-    def initialize(connection:, psps:, mode:, error: nil)
-      @connection = connection
-      @psps       = psps
-      @mode       = mode
-      @error      = error
+    def initialize(connection:, psps:, mode:, error: nil, sandbox_only: false)
+      @connection   = connection
+      @psps         = psps
+      @mode         = mode
+      @error        = error
+      @sandbox_only = sandbox_only
     end
 
     def view_template
-      title   = @mode == :new ? "Connect a PSP" : "Edit provider connection"
+      title =
+        if @mode == :new
+          @sandbox_only ? "Connect a sandbox PSP" : "Connect a PSP"
+        else
+          "Edit provider connection"
+        end
       subtitle =
         if @mode == :new
-          "Connect an external PSP to enable multi-PSP routing for your account."
+          @sandbox_only ? "Add your PSP sandbox credentials to test real-provider routing in test mode." \
+                        : "Connect an external PSP to enable multi-PSP routing for your account."
         else
           "Update the priority, status, or enabled payment methods for this connection."
         end
@@ -47,14 +54,14 @@ module Developers
 
         if @error
           div(class: "px-5 pb-3") do
-            render UI::Notice.new(variant: :error, body: @error)
+            render UI::Notice.new(variant: :error, title: "Could not save provider", body: @error)
           end
         end
 
         form(
           action: form_action,
           method: "post",
-          data:   { turbo_frame: "_top" },
+          data:   { turbo_frame: "_top", controller: "psp-methods" },
           class:  "flex flex-col gap-5 px-5 pb-6"
         ) do
           input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
@@ -108,11 +115,19 @@ module Developers
     def mode_field
       div(class: "flex flex-col gap-1") do
         label(for: "mode", class: FIELD_LABEL) { plain "Mode" }
-        select(name: "mode", id: "mode", class: SELECT_FIELD) do
-          option(value: "sandbox") { plain "Sandbox (test)" }
-          option(value: "live")    { plain "Live (production)" }
+        if @sandbox_only
+          input(type: "hidden", name: "mode", value: "sandbox")
+          div(class: "#{INPUT_FIELD} bg-gray-50 text-gray-500 cursor-not-allowed select-none") do
+            plain "Sandbox (test)"
+          end
+          p(class: FORM_HINT) { plain "Switch to Live mode to add live production connections." }
+        else
+          select(name: "mode", id: "mode", class: SELECT_FIELD) do
+            option(value: "sandbox") { plain "Sandbox (test)" }
+            option(value: "live")    { plain "Live (production)" }
+          end
+          p(class: FORM_HINT) { plain "Use sandbox to test routing before going live." }
         end
-        p(class: FORM_HINT) { plain "Use sandbox to test routing before going live." }
       end
     end
 
@@ -131,15 +146,20 @@ module Developers
       caps      = @connection ? (@connection["provider_capabilities"] || {}) : nil
       new_conn  = @connection.nil?
 
-      div(class: "flex flex-col gap-2",
-          data: { controller: "psp-methods" }) do
+      # For edit forms the PSP is already known — filter against SUPPORTED_PSPS.
+      psp_methods = if !new_conn && @connection["provider_code"]
+        @psps.find { |p| p[:code] == @connection["provider_code"] }&.dig(:methods)
+      end
+
+      div(class: "flex flex-col gap-2") do
         p(class: FIELD_LABEL) { plain "Enabled payment methods" }
         div(class: "flex flex-col gap-2") do
           METHODS.each do |m|
-            # For edit: hide methods the PSP doesn't support (capability is explicitly false).
-            cap_key   = METHOD_CAPABILITY[m[:value]]
-            supported = cap_key.nil? || caps.nil? || caps.fetch(cap_key, true)
-            checked   = supported && (selected.include?(m[:value]) || new_conn)
+            cap_key       = METHOD_CAPABILITY[m[:value]]
+            cap_supported = cap_key.nil? || caps.nil? || caps.fetch(cap_key, true)
+            psp_supported = psp_methods.nil? || psp_methods.include?(m[:value])
+            supported     = cap_supported && psp_supported
+            checked       = !new_conn && supported && selected.include?(m[:value])
 
             label(class: "flex items-center gap-3 cursor-pointer #{'hidden' unless supported || new_conn}",
                   data: { psp_methods_target: "row", method: m[:value] }) do
@@ -168,16 +188,30 @@ module Developers
 
         div(class: "flex flex-col gap-1") do
           label(for: "api_key", class: FIELD_LABEL) { plain "Publishable Key" }
+          pk_placeholder = if edit
+            "pk_…  (leave blank to keep existing)"
+          elsif @sandbox_only
+            "pk_test_…"
+          else
+            "pk_live_…"
+          end
           input(type: "text", name: "api_key", id: "api_key",
-                placeholder: edit ? "pk_…  (leave blank to keep existing)" : "pk_live_…",
+                placeholder: pk_placeholder,
                 class: INPUT_FIELD, autocomplete: "off")
-          p(class: FORM_HINT) { plain "Used client-side (e.g. Stripe.js). Safe to expose." }
+          p(class: FORM_HINT) { plain "Used to initialise the client-side payment UI. Safe to expose." }
         end
 
         div(class: "flex flex-col gap-1") do
           label(for: "secret_key", class: FIELD_LABEL) { plain "Secret Key" }
+          sk_placeholder = if edit
+            "sk_…  (leave blank to keep existing)"
+          elsif @sandbox_only
+            "sk_test_…"
+          else
+            "sk_live_…"
+          end
           input(type: "password", name: "secret_key", id: "secret_key",
-                placeholder: edit ? "sk_…  (leave blank to keep existing)" : "sk_live_…",
+                placeholder: sk_placeholder,
                 class: INPUT_FIELD, autocomplete: "new-password")
           p(class: FORM_HINT) { plain "Encrypted and stored securely — never exposed after save." }
         end

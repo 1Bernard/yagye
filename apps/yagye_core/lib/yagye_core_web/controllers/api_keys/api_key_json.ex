@@ -3,8 +3,10 @@ defmodule YagyeCoreWeb.Controllers.ApiKeys.ApiKeyJSON do
 
   alias YagyeCore.Merchants.Schemas.ApiKey
 
-  # Portal uses "test"/"live"; Core stores "sandbox"/"live". Translate on the way out.
-  defp core_mode_to_portal(:sandbox), do: "test"
+  # Core stores :simulation/:sandbox/:live; portal uses "test"/"sandbox"/"live".
+  # :simulation → "test" keeps backward compat for external merchants.
+  # :sandbox passes through so the portal can distinguish it from simulation.
+  defp core_mode_to_portal(:simulation), do: "test"
   defp core_mode_to_portal(mode), do: to_string(mode)
 
   # raw_key is present ONLY on creation — shown once and never stored.

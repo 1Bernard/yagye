@@ -94,6 +94,96 @@ defmodule YagyeCoreWeb.ApiSpecs.PayoutSpec do
     }
   end
 
+  def operation(:create_recipient) do
+    %Operation{
+      tags: ["Payouts"],
+      summary: "Create a payout recipient",
+      operationId: "PayoutController.create_recipient",
+      security: [%{"bearer_auth" => []}],
+      requestBody: %RequestBody{
+        description: "Recipient attributes",
+        required: true,
+        content: json(%Schema{type: :object})
+      },
+      responses: %{
+        201 => %Response{description: "Recipient created", content: json(object_schema())},
+        422 => %Response{description: "Validation error", content: json(ErrorResponse)}
+      }
+    }
+  end
+
+  def operation(:recipients_index) do
+    %Operation{
+      tags: ["Payouts"],
+      summary: "List payout recipients",
+      operationId: "PayoutController.recipients_index",
+      security: [%{"bearer_auth" => []}],
+      responses: %{200 => %Response{description: "Recipient list", content: json(list_schema())}}
+    }
+  end
+
+  def operation(:recipients_show) do
+    %Operation{
+      tags: ["Payouts"],
+      summary: "Retrieve a payout recipient",
+      operationId: "PayoutController.recipients_show",
+      security: [%{"bearer_auth" => []}],
+      parameters: [id_param()],
+      responses: %{
+        200 => %Response{description: "Payout recipient", content: json(object_schema())},
+        404 => %Response{description: "Not found", content: json(ErrorResponse)}
+      }
+    }
+  end
+
+  def operation(:update_recipient) do
+    %Operation{
+      tags: ["Payouts"],
+      summary: "Update a payout recipient",
+      operationId: "PayoutController.update_recipient",
+      security: [%{"bearer_auth" => []}],
+      parameters: [id_param()],
+      requestBody: %RequestBody{
+        description: "Fields to update (recipient_name, label)",
+        required: true,
+        content: json(%Schema{type: :object})
+      },
+      responses: %{
+        200 => %Response{description: "Recipient updated", content: json(object_schema())},
+        404 => %Response{description: "Not found", content: json(ErrorResponse)},
+        422 => %Response{description: "Validation error", content: json(ErrorResponse)}
+      }
+    }
+  end
+
+  def operation(:enable_recipient) do
+    %Operation{
+      tags: ["Payouts"],
+      summary: "Re-enable a disabled payout recipient",
+      operationId: "PayoutController.enable_recipient",
+      security: [%{"bearer_auth" => []}],
+      parameters: [id_param()],
+      responses: %{
+        200 => %Response{description: "Recipient enabled", content: json(object_schema())},
+        404 => %Response{description: "Not found", content: json(ErrorResponse)}
+      }
+    }
+  end
+
+  def operation(:disable_recipient) do
+    %Operation{
+      tags: ["Payouts"],
+      summary: "Disable a payout recipient",
+      operationId: "PayoutController.disable_recipient",
+      security: [%{"bearer_auth" => []}],
+      parameters: [id_param()],
+      responses: %{
+        200 => %Response{description: "Recipient disabled", content: json(object_schema())},
+        404 => %Response{description: "Not found", content: json(ErrorResponse)}
+      }
+    }
+  end
+
   defp id_param do
     %Parameter{name: :id, in: :path, required: true, schema: %Schema{type: :string}}
   end

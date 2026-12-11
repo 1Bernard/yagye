@@ -1,0 +1,86 @@
+# frozen_string_literal: true
+
+module Payments
+  module Disbursements
+    class IndexView < ApplicationComponent
+      include UI::Theme
+
+      def initialize(disbursements:, pagy:, state_filter: nil, stats: {})
+        @disbursements = disbursements
+        @pagy          = pagy
+        @state_filter  = state_filter
+        @stats         = stats
+      end
+
+      def view_template
+        render Layout::Shell.new(
+          active_nav:  :disbursements,
+          title:       "Disbursements",
+          breadcrumbs: [ { label: "Disbursements" } ]
+        ) do
+          render UI::PageHeader.new(
+            title:    "Disbursements",
+            subtitle: "Funds sent directly to third-party recipients."
+          )
+
+          stat_band
+          disbursements_table
+          render UI::Pagination.new(@pagy) if @pagy.pages > 1
+        end
+      end
+
+      private
+
+      def stat_band
+        cur        = @stats[:currency] || "GHS"
+        total_paid = @stats[:total_paid].to_i
+        in_flight  = @stats[:in_flight].to_i
+        failed_30d = @stats[:failed_30d].to_i
+
+        render UI::Grid.new(columns: 3) do
+          stat_cell("Total paid", format_money(total_paid, currency: cur), sub: "Successfully disbursed")
+          stat_cell("In-flight",  in_flight.to_s,  sub: "Pending dispatch")
+          stat_cell("Failed (30d)", failed_30d.to_s, sub: failed_30d.zero? ? "No failures" : "In last 30 days")
+        end
+      end
+
+      def disbursements_table
+        if @state_filter.present?
+          div(class: "flex items-center gap-2 mb-3") do
+            span(class: TYPE_CAPTION) { plain "Filtered: #{@state_filter}" }
+            a(href: disbursements_path, class: "text-xs text-gray-400 hover:text-gray-600 underline") do
+              plain "clear"
+            end
+          end
+        end
+
+        render UI::Datatable.new(
+          records:       @disbursements,
+          empty_message: "No disbursements found."
+        ) do |t|
+          t.column("Ref") { |d| mono_text(d.payout_code.first(16)) }
+          t.column("Recipient") { |d| plain d.recipient_name.to_s.presence || "—" }
+          t.column("Amount") { |d| plain d.formatted_amount }
+          t.column("Kind") do |d|
+            kind = d.destination_type == "bank" ? "Bank" : "Mobile Money"
+            cls  = d.destination_type == "bank" ? STATUS_NEUTRAL : STATUS_INFO
+            span(class: "#{cls} #{BADGE}") { plain kind }
+          end
+          t.column("Status") { |d| render UI::StatusBadge.new(status: d.state) }
+          t.column("Date")   { |d| plain fmt_date(d.last_applied_at) }
+
+          t.actions do |d|
+            a(href: disbursement_path(d.payout_code), class: DROPDOWN_ITEM) do
+              render UI::Icon.new(:eye, class: ICON_SM)
+              plain "View"
+            end
+          end
+        end
+      end
+
+      def mono_text(text)
+        span(class: "font-mono text-xs text-gray-700") { plain text }
+      end
+    end
+  end
+end

@@ -28,6 +28,8 @@ class PayoutEventsConsumer < ApplicationConsumer
       currency:                evt.currency,
       destination_type:        evt.destination_type,
       destination_fingerprint: evt.destination_fingerprint,
+      recipient_name:          evt.recipient_name,
+      is_disbursement:         evt.is_disbursement,
       scheduled_for:           evt.scheduled_for,
       failure_code:            evt.failure_code,
       last_event_id:           evt.event_id,

@@ -260,7 +260,7 @@ services:
       RAILS_LOG_TO_STDOUT: "true"
       RUBY_IO_BUFFERING: "0"
       PORTAL_ORIGIN: ${PORTAL_ORIGIN:-http://localhost:3000}
-      PORTAL_HOST: ${PORTAL_HOST:-localhost:3000}
+      PORTAL_HOST: ${PORTAL_HOST:-http://localhost:3000}
       PORTAL_EXTRA_HOSTS: ${PORTAL_EXTRA_HOSTS:-localhost:3000}
       PORTAL_DISABLE_SSL: "true"
       # SKIP_MFA: "true"  # Uncomment to bypass MFA in local dev

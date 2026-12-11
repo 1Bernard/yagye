@@ -13,10 +13,6 @@ class MerchantsPolicy < ApplicationPolicy
     user.permitted?("merchants.approve") || user.permitted?("merchants.suspend")
   end
 
-  def kyb_approve?
-    internal_staff? && user.permitted?("merchants.approve")
-  end
-
   def settlement_controls?
     internal_staff? && user.permitted?("merchants.approve")
   end

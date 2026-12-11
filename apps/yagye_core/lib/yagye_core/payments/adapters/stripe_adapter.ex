@@ -305,7 +305,9 @@ defmodule YagyeCore.Payments.Adapters.StripeAdapter do
      %{error_class: :retryable_error, response_code: "intent_#{status}", response_message: nil}}
   end
 
-  defp url(path, %{"base_url" => base_url}), do: base_url <> path
+  defp url(path, %{"base_url" => base_url}) when is_binary(base_url) and base_url != "",
+    do: base_url <> path
+
   defp url(path, _), do: "https://api.stripe.com/v1" <> path
 
   defp auth_headers(%{"secret_key" => key}),

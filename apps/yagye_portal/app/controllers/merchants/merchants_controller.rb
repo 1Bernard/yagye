@@ -155,37 +155,6 @@ module Merchants
       redirect_to merchant_path(application), notice: "Assigned to you."
     end
 
-    def kyb_approve
-      authorize :merchants, :kyb_approve?
-      application = find_owned!(PortalMerchantApplication)
-      unless application.merchant_code.present?
-        return redirect_to merchant_path(application),
-                           alert: "No merchant account linked — approve the application first."
-      end
-      result = CoreApiClient.new.approve_merchant_kyb(
-        application.merchant_code,
-        approved_by: current_user.user_code
-      )
-      if result.success?
-        redirect_to merchant_path(application),
-                    notice: "KYB approved. Merchant is now live and can process payments."
-      else
-        redirect_to merchant_path(application), alert: result.error_message
-      end
-    end
-
-    def kyb_approve_modal
-      authorize :merchants, :kyb_approve?
-      application = find_owned!(PortalMerchantApplication)
-      render UI::ConfirmModal.new(
-        title:         "Complete KYB approval",
-        body:          "#{application.legal_name} will go live and can process real payments immediately.",
-        warning_note:  "Ensure all KYB documents and beneficial owner checks are complete before approving.",
-        confirm_path:  kyb_approve_merchant_path(application),
-        confirm_label: "Complete KYB approval",
-        success:       true
-      )
-    end
 
     def approve_modal
       authorize :merchants, :update?

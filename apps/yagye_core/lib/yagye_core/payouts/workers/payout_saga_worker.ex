@@ -8,7 +8,7 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
   alias YagyeCore.Ledger
   alias YagyeCore.Payments.Adapters.{MTNMomoAdapter, PaystackAdapter, SimulatorAdapter}
   alias YagyeCore.Payouts
-  alias YagyeCore.Payouts.Schemas.{Payout, PayoutDestination}
+  alias YagyeCore.Payouts.Schemas.{Payout, PayoutDestination, PayoutRecipient}
   alias YagyeCore.Providers
   alias YagyeCore.Repo
 
@@ -22,21 +22,9 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
   # ── State machine ─────────────────────────────────────────────────────────────
 
   defp advance(%Payout{state: "scheduled"} = payout) do
-    destination = Repo.get!(PayoutDestination, payout.destination_id)
-
-    cond do
-      not destination.active ->
-        Payouts.mark_failed(payout, "destination_inactive")
-        :ok
-
-      destination.verification_state != "verified" ->
-        Payouts.mark_failed(payout, "destination_unverified")
-        :ok
-
-      true ->
-        with {:ok, updated} <- Payouts.transition(payout, "validating") do
-          advance(updated)
-        end
+    case load_payout_target(payout) do
+      {:destination, destination} -> advance_with_destination(payout, destination)
+      {:recipient, recipient} -> advance_with_recipient(payout, recipient)
     end
   end
 
@@ -104,6 +92,35 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
        when state in ~w[paid returned failed cancelled],
        do: :ok
 
+  # ── Target-specific advance helpers ──────────────────────────────────────────
+
+  defp advance_with_destination(payout, %{active: false}) do
+    Payouts.mark_failed(payout, "destination_inactive")
+    :ok
+  end
+
+  defp advance_with_destination(payout, %{verification_state: state}) when state != "verified" do
+    Payouts.mark_failed(payout, "destination_unverified")
+    :ok
+  end
+
+  defp advance_with_destination(payout, _destination) do
+    with {:ok, updated} <- Payouts.transition(payout, "validating") do
+      advance(updated)
+    end
+  end
+
+  defp advance_with_recipient(payout, %{active: false}) do
+    Payouts.mark_failed(payout, "destination_inactive")
+    :ok
+  end
+
+  defp advance_with_recipient(payout, _recipient) do
+    with {:ok, updated} <- Payouts.transition(payout, "validating") do
+      advance(updated)
+    end
+  end
+
   # ── Helpers ──────────────────────────────────────────────────────────────────
 
   defp load_payout(payout_id) do
@@ -153,16 +170,33 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
 
   # ── Disbursement routing ──────────────────────────────────────────────────────
 
+  defp load_payout_target(%Payout{destination_id: dest_id, recipient_id: recip_id}) do
+    cond do
+      not is_nil(dest_id) ->
+        {:destination, Repo.get!(PayoutDestination, dest_id)}
+
+      not is_nil(recip_id) ->
+        {:recipient, Repo.get!(PayoutRecipient, recip_id)}
+    end
+  end
+
+  defp target_kind({:destination, %PayoutDestination{kind: k}}), do: k
+  defp target_kind({:recipient, %PayoutRecipient{kind: k}}), do: k
+
+  defp extract_details({:destination, dest}), do: PayoutDestination.decrypt_details(dest)
+  defp extract_details({:recipient, recip}), do: PayoutRecipient.decrypt_details(recip)
+
   # Simulation: route through the real simulator so disbursements are recorded
   # in the simulator DB (visible in admin UI) with genuine DISB_... references.
   defp dispatch_payout(%Payout{mode: "simulation"} = payout) do
-    destination = Repo.get!(PayoutDestination, payout.destination_id)
+    target = load_payout_target(payout)
+    kind = target_kind(target)
 
-    case PayoutDestination.decrypt_details(destination) do
+    case extract_details(target) do
       {:ok, details} ->
         with {:ok, credential} <- Providers.fetch_credential_for_psp("simulator", "simulation") do
           SimulatorAdapter.disburse(
-            build_sim_disburse_params(payout, destination.kind, details),
+            build_sim_disburse_params(payout, kind, details),
             credential
           )
           |> normalize_disburse_result()
@@ -174,10 +208,11 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
   end
 
   defp dispatch_payout(%Payout{} = payout) do
-    destination = Repo.get!(PayoutDestination, payout.destination_id)
+    target = load_payout_target(payout)
+    kind = target_kind(target)
 
-    case PayoutDestination.decrypt_details(destination) do
-      {:ok, details} -> route_payout_dispatch(payout, destination.kind, details)
+    case extract_details(target) do
+      {:ok, details} -> route_payout_dispatch(payout, kind, details)
       {:error, reason} -> {:error, {:decrypt_failed, reason}}
     end
   end

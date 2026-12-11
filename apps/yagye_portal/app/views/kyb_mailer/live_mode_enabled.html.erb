@@ -1,0 +1,91 @@
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f5f7;padding:32px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+  <tr>
+    <td align="center">
+      <table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+
+        <tr>
+          <td style="background-color:#3D47F5;padding:28px 40px;">
+            <span style="font-size:18px;font-weight:700;color:#ffffff;letter-spacing:-0.3px;">Yagye</span>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:36px 40px 28px;">
+            <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:#0f1117;letter-spacing:-0.4px;">
+              Live mode is now active
+            </h1>
+            <p style="margin:0 0 20px;font-size:14px;color:#374151;line-height:1.6;">
+              The Yagye compliance team has activated live mode for <strong><%= @legal_name %></strong>. You can now process real payments from customers.
+            </p>
+
+            <!-- What this means -->
+            <table width="100%" cellpadding="0" cellspacing="0" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;margin-bottom:24px;">
+              <tr>
+                <td style="padding:20px 24px;">
+                  <p style="margin:0 0 14px;font-size:12px;font-weight:700;color:#15803d;text-transform:uppercase;letter-spacing:0.08em;">What this means</p>
+                  <table width="100%" cellpadding="0" cellspacing="0">
+                    <tr>
+                      <td style="padding:6px 0;vertical-align:top;width:16px;">
+                        <span style="color:#16a34a;font-size:14px;">→</span>
+                      </td>
+                      <td style="padding:6px 0 6px 10px;">
+                        <p style="margin:0;font-size:13.5px;color:#1f2937;line-height:1.5;">
+                          Switch to <strong>Live mode</strong> in your portal and generate your live API keys under Developer → API Keys.
+                        </p>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style="padding:6px 0;vertical-align:top;width:16px;">
+                        <span style="color:#16a34a;font-size:14px;">→</span>
+                      </td>
+                      <td style="padding:6px 0 6px 10px;">
+                        <p style="margin:0;font-size:13.5px;color:#1f2937;line-height:1.5;">
+                          Add your payout account under Settings → Payouts so settled funds can be disbursed to you.
+                        </p>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style="padding:6px 0;vertical-align:top;width:16px;">
+                        <span style="color:#16a34a;font-size:14px;">→</span>
+                      </td>
+                      <td style="padding:6px 0 6px 10px;">
+                        <p style="margin:0;font-size:13.5px;color:#1f2937;line-height:1.5;">
+                          Use your live secret key (<code style="background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:12px;">sk_live_...</code>) in your server-side integration. Never expose it client-side.
+                        </p>
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+
+            <table cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+              <tr>
+                <td style="border-radius:10px;background-color:#3D47F5;">
+                  <a href="<%= ENV.fetch('PORTAL_HOST', 'https://portal.yagye.com') %>"
+                     style="display:inline-block;padding:12px 24px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;letter-spacing:-0.1px;">
+                    Open your portal
+                  </a>
+                </td>
+              </tr>
+            </table>
+
+            <p style="margin:0;font-size:13px;color:#6b7280;line-height:1.6;">
+              If you have any questions about going live, reply to this email or contact us at
+              <a href="mailto:support@yagye.com" style="color:#3D47F5;text-decoration:none;">support@yagye.com</a>.
+            </p>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:18px 40px;border-top:1px solid #f3f4f6;">
+            <p style="margin:0;font-size:11.5px;color:#9ca3af;line-height:1.6;">
+              You received this because you are the account owner for <%= @legal_name %> on Yagye.
+            </p>
+          </td>
+        </tr>
+
+      </table>
+    </td>
+  </tr>
+</table>

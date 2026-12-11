@@ -15,7 +15,7 @@ module Payments
 
       def initialize(policy: nil, summary: {}, holds: [], forecast: {}, state_filter: nil,
                      q: nil, from: nil, to: nil, page: 1, total: 0,
-                     kyb_locked: false, kyb_submitted: false, live_locked: false)
+                     kyb_locked: false, kyb_submitted: false, live_locked: false, live_enabled: false)
         @policy        = policy
         @summary       = summary
         @holds         = holds
@@ -29,6 +29,7 @@ module Payments
         @kyb_locked    = kyb_locked
         @kyb_submitted = kyb_submitted
         @live_locked   = live_locked
+        @live_enabled  = live_enabled
       end
 
       def view_template
@@ -42,7 +43,7 @@ module Payments
           if @kyb_locked
             render Shared::KybFeatureGate.new(feature: :reserves, kyb_submitted: @kyb_submitted)
           elsif @live_locked
-            render Shared::LiveModeGate.new(feature: :reserves)
+            render Shared::LiveModeGate.new(feature: :reserves, live_enabled: @live_enabled)
           elsif @policy.nil? && @holds.empty?
             no_policy_state
           else

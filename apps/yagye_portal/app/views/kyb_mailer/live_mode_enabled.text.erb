@@ -1,0 +1,17 @@
+Live mode is now active — <%= @legal_name %>
+
+The Yagye compliance team has activated live mode for <%= @legal_name %>. You can now process real payments from customers.
+
+WHAT THIS MEANS
+---------------
+→ Switch to Live mode in your portal and generate your live API keys under Developer → API Keys.
+→ Add your payout account under Settings → Payouts so settled funds can be disbursed to you.
+→ Use your live secret key (sk_live_...) in your server-side integration. Never expose it client-side.
+
+Open your portal:
+<%= ENV.fetch('PORTAL_HOST', 'https://portal.yagye.com') %>
+
+If you have any questions about going live, contact us at support@yagye.com.
+
+---
+You received this because you are the account owner for <%= @legal_name %> on Yagye.

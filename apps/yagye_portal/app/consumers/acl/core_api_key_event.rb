@@ -7,7 +7,7 @@ module Acl
   # ----------    -------------   -------
   # public_id   → key_id          Portal uses key_id as the stable identifier
   # prefix      → key_prefix      Portal disambiguates from "prefix" which is a reserved word in some contexts
-  # mode        → mode (mapped)   Core uses "sandbox"/"simulation"; Portal normalises both to "test"
+  # mode        → mode (mapped)   Core "simulation" → "test"; "sandbox" and "live" pass through unchanged
   class CoreApiKeyEvent
     def initialize(payload)
       @p = payload
@@ -29,8 +29,9 @@ module Acl
 
     def mode
       case @p["mode"]
-      when "sandbox", "simulation" then "test"
-      when "live"                  then "live"
+      when "simulation" then "test"
+      when "sandbox"    then "sandbox"
+      when "live"       then "live"
       else @p["mode"].presence || "test"
       end
     end

@@ -42,6 +42,7 @@ defmodule YagyeCore do
       Payouts,
       Payouts.Schemas.Payout,
       Payouts.Schemas.PayoutDestination,
+      Payouts.Schemas.PayoutRecipient,
       Reserves,
       Reserves.Schemas.MerchantReserve,
       Reserves.Schemas.ReserveHold,

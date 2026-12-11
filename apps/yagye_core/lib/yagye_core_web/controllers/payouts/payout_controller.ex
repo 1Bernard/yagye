@@ -14,11 +14,27 @@ defmodule YagyeCoreWeb.Controllers.Payouts.PayoutController do
 
   plug CastAndValidate, render_error: ValidationErrorRenderer
 
-  plug Authorize, [scope: "payouts:write"] when action in [:create, :create_destination]
+  plug Authorize,
+       [scope: "payouts:write"]
+       when action in [
+              :create,
+              :create_destination,
+              :create_recipient,
+              :update_recipient,
+              :enable_recipient,
+              :disable_recipient
+            ]
 
   plug Authorize,
        [scope: "payouts:read"]
-       when action in [:index, :show, :destinations_index, :destinations_show]
+       when action in [
+              :index,
+              :show,
+              :destinations_index,
+              :destinations_show,
+              :recipients_index,
+              :recipients_show
+            ]
 
   def open_api_operation(action), do: PayoutSpec.operation(action)
 
@@ -27,21 +43,39 @@ defmodule YagyeCoreWeb.Controllers.Payouts.PayoutController do
     mode = to_string(conn.assigns.mode)
     raw = body_to_map(conn.body_params)
 
-    with {:ok, dest} <- resolve_destination(merchant_id, raw["destination_id"]) do
-      attrs = %{
-        mode: mode,
-        amount: raw["amount"],
-        currency: raw["currency"] || "GHS",
-        destination_id: dest.id,
-        destination_type: dest.kind,
-        destination_fingerprint: dest.fingerprint,
-        scheduled_for: raw["scheduled_for"],
-        requested_by: raw["requested_by"]
-      }
+    base_attrs = %{
+      mode: mode,
+      amount: raw["amount"],
+      currency: raw["currency"] || "GHS",
+      scheduled_for: raw["scheduled_for"],
+      requested_by: raw["requested_by"]
+    }
 
-      with {:ok, payout} <- Payouts.create_payout(merchant_id, attrs) do
-        Response.created(conn, PayoutJSON.data(payout))
+    result =
+      cond do
+        raw["recipient_id"] ->
+          {:ok, Map.put(base_attrs, :recipient_id, raw["recipient_id"])}
+
+        raw["destination_id"] ->
+          case resolve_destination(merchant_id, raw["destination_id"]) do
+            {:ok, dest} ->
+              {:ok,
+               base_attrs
+               |> Map.put(:destination_id, dest.id)
+               |> Map.put(:destination_type, dest.kind)
+               |> Map.put(:destination_fingerprint, dest.fingerprint)}
+
+            err ->
+              err
+          end
+
+        true ->
+          {:error, :destination_required}
       end
+
+    with {:ok, attrs} <- result,
+         {:ok, payout} <- Payouts.create_payout(merchant_id, attrs) do
+      Response.created(conn, PayoutJSON.data(payout))
     end
   end
 
@@ -98,6 +132,57 @@ defmodule YagyeCoreWeb.Controllers.Payouts.PayoutController do
     with {:ok, destination} <- Payouts.get_destination(id),
          :ok <- ensure_owner(conn, destination) do
       Response.ok(conn, PayoutJSON.destination_data(destination))
+    end
+  end
+
+  def create_recipient(conn, _params) do
+    merchant_id = conn.assigns.merchant_id
+    mode = to_string(conn.assigns.mode)
+    attrs = body_to_map(conn.body_params) |> Map.put("mode", mode)
+
+    with {:ok, recipient} <- Payouts.create_recipient(merchant_id, attrs) do
+      Response.created(conn, PayoutJSON.recipient_data(recipient))
+    end
+  end
+
+  def recipients_index(conn, _params) do
+    merchant_id = conn.assigns.merchant_id
+    recipients = Payouts.list_recipients(merchant_id)
+    Response.ok(conn, PayoutJSON.recipient_list(recipients))
+  end
+
+  def recipients_show(conn, %{id: id}) do
+    with {:ok, recipient} <- Payouts.get_recipient_by_public_id(id),
+         :ok <- ensure_owner(conn, recipient) do
+      Response.ok(conn, PayoutJSON.recipient_data(recipient))
+    end
+  end
+
+  def update_recipient(conn, %{id: id}) do
+    merchant_id = conn.assigns.merchant_id
+    attrs = body_to_map(conn.body_params)
+
+    with {:ok, recipient} <- Payouts.get_recipient_by_public_id_for_merchant(id, merchant_id),
+         {:ok, updated} <- Payouts.update_recipient(recipient, attrs) do
+      Response.ok(conn, PayoutJSON.recipient_data(updated))
+    end
+  end
+
+  def enable_recipient(conn, %{id: id}) do
+    merchant_id = conn.assigns.merchant_id
+
+    with {:ok, recipient} <- Payouts.get_recipient_by_public_id_for_merchant(id, merchant_id),
+         {:ok, updated} <- Payouts.reactivate_recipient(recipient) do
+      Response.ok(conn, PayoutJSON.recipient_data(updated))
+    end
+  end
+
+  def disable_recipient(conn, %{id: id}) do
+    merchant_id = conn.assigns.merchant_id
+
+    with {:ok, recipient} <- Payouts.get_recipient_by_public_id_for_merchant(id, merchant_id),
+         {:ok, updated} <- Payouts.deactivate_recipient(recipient) do
+      Response.ok(conn, PayoutJSON.recipient_data(updated))
     end
   end
 

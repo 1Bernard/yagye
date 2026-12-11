@@ -80,8 +80,14 @@ module Settings
 
         # Destination rows
         if @destinations.empty?
-          div(class: "px-6 py-8 flex flex-col items-center gap-2 text-center") do
-            p(class: TYPE_BODY_MD) { plain "No payout accounts yet" }
+          div(class: "px-6 py-10 flex flex-col items-center gap-2 text-center") do
+            div(class: "w-10 h-10 rounded-xl flex items-center justify-center mb-1",
+                style: "background:#{TINT_GREEN};border:1px solid rgba(22,163,74,0.15)") do
+              span(class: "flex w-[18px] h-[18px]", style: "color:#{GREEN}") do
+                render UI::Icon.new(:bank, class: "w-full h-full")
+              end
+            end
+            p(class: "#{TYPE_BODY_MD} mb-1") { plain "No payout accounts yet" }
             p(class: TYPE_CAPTION) do
               plain "Add a mobile money wallet or bank account to receive your settlements."
             end
@@ -160,12 +166,11 @@ module Settings
             end
           end
 
-          a(href: remove_modal_settings_payout_destination_path(dest["id"]),
-            class: "flex items-center justify-center w-7 h-7 rounded-[8px] " \
-                   "border border-gray-200 text-gray-400 hover:text-red-500 " \
-                   "hover:border-red-200 bg-white transition-colors no-underline",
-            data: { turbo_frame: "modal-frame" }) do
-            span(class: "flex w-[13px] h-[13px]") { render UI::Icon.new(:minus, class: "w-full h-full") }
+          render UI::Button.new(variant: :secondary, size: :sm,
+                 href: remove_modal_settings_payout_destination_path(dest["id"]),
+                 data: { turbo_frame: "modal-frame" }) do
+            render UI::Icon.new(:x, class: ICON_SM)
+            plain "Remove"
           end
 
           if @current_user&.internal_staff? && verify_state == "unverified"

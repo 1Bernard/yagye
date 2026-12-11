@@ -6,6 +6,7 @@ defmodule YagyeCore.Payouts.Schemas.Payout do
 
   alias YagyeCore.Merchants.Schemas.Merchant
   alias YagyeCore.Payouts.Schemas.PayoutDestination
+  alias YagyeCore.Payouts.Schemas.PayoutRecipient
 
   @valid_states ~w[scheduled validating reserving submitted paid returned failed cancelled]
   @valid_destination_types ~w[bank mobile_money]
@@ -31,17 +32,26 @@ defmodule YagyeCore.Payouts.Schemas.Payout do
     field :requested_by, :string
     field :approved_by, :string
 
+    field :recipient_name, :string
+    field :is_disbursement, :boolean, default: false
+
     belongs_to :merchant, Merchant
     belongs_to :destination, PayoutDestination
+    belongs_to :recipient, PayoutRecipient
 
     timestamps(type: :utc_datetime_usec)
   end
 
   def create_changeset(payout, attrs) do
+    attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
+
     payout
     |> cast(attrs, [
       :merchant_id,
       :destination_id,
+      :recipient_id,
+      :recipient_name,
+      :is_disbursement,
       :mode,
       :amount,
       :currency,
@@ -52,7 +62,6 @@ defmodule YagyeCore.Payouts.Schemas.Payout do
     ])
     |> validate_required([
       :merchant_id,
-      :destination_id,
       :mode,
       :amount,
       :currency,
@@ -60,14 +69,32 @@ defmodule YagyeCore.Payouts.Schemas.Payout do
       :destination_fingerprint,
       :scheduled_for
     ])
+    |> validate_xor_destination_recipient()
     |> validate_number(:amount, greater_than: 0)
     |> validate_length(:currency, is: 3)
     |> validate_inclusion(:mode, ~w[simulation live])
     |> validate_inclusion(:destination_type, @valid_destination_types)
     |> foreign_key_constraint(:merchant_id)
     |> foreign_key_constraint(:destination_id)
+    |> foreign_key_constraint(:recipient_id)
     |> unique_constraint(:public_id)
     |> put_public_id()
+  end
+
+  defp validate_xor_destination_recipient(cs) do
+    dest_id = get_field(cs, :destination_id)
+    recip_id = get_field(cs, :recipient_id)
+
+    cond do
+      is_nil(dest_id) and is_nil(recip_id) ->
+        add_error(cs, :destination_id, "either destination_id or recipient_id must be set")
+
+      not is_nil(dest_id) and not is_nil(recip_id) ->
+        add_error(cs, :destination_id, "cannot set both destination_id and recipient_id")
+
+      true ->
+        cs
+    end
   end
 
   def transition_changeset(payout, to_state, extra \\ %{})

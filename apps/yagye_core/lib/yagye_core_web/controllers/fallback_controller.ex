@@ -106,6 +106,9 @@ defmodule YagyeCoreWeb.FallbackController do
   def call(conn, {:error, :destination_required}),
     do: Response.unprocessable(conn, "missing_param", "destination_id is required")
 
+  def call(conn, {:error, :recipient_not_found}),
+    do: Response.not_found(conn)
+
   def call(conn, {:error, :insufficient_balance}),
     do:
       Response.unprocessable(

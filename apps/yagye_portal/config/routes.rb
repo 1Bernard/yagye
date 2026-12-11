@@ -99,8 +99,6 @@ Rails.application.routes.draw do
     get   "merchants/:id",                         to: "merchants#show",               as: :merchant
     patch "merchants/:id",                         to: "merchants#update"
     post  "merchants/:id/assign-reviewer",          to: "merchants#assign_reviewer",    as: :assign_reviewer_merchant
-    post  "merchants/:id/kyb-approve",             to: "merchants#kyb_approve",        as: :kyb_approve_merchant
-    get   "merchants/:id/kyb-approve-modal",       to: "merchants#kyb_approve_modal",  as: :kyb_approve_modal_merchant
     get   "merchants/:id/approve-modal",           to: "merchants#approve_modal",      as: :approve_modal_merchant
     get   "merchants/:id/reject-modal",            to: "merchants#reject_modal",       as: :reject_modal_merchant
     get   "merchants/:id/suspend-modal",           to: "merchants#suspend_modal",      as: :suspend_modal_merchant
@@ -242,6 +240,10 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
     post "settlements/:id/approve-dispatch",                    to: "settlement_dispatches#approve",              as: :approve_dispatch_settlement
     get  "settlements/:id/approve-dispatch/confirm-modal",   to: "settlement_dispatches#approve_confirm_modal", as: :approve_dispatch_confirm_modal_settlement
     post "settlements/:id/reject-dispatch",                  to: "settlement_dispatches#reject",               as: :reject_dispatch_settlement
+
+    # Disbursements — third-party payouts initiated by marketplace merchants
+    get "disbursements",        to: "disbursements#index", as: :disbursements
+    get "disbursements/:id",    to: "disbursements#show",  as: :disbursement
   end
 
   scope module: "payments" do
@@ -258,9 +260,10 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
     post  "developers/routing-rules/:id/publish",        to: "routing_rules#publish", as: :publish_developers_routing_rule
 
     # PSP provider connections write actions
-    post  "developers/providers",                        to: "providers#create",       as: :developers_providers_create
-    patch "developers/providers/:id",                    to: "providers#update",       as: :developers_provider
-    post  "developers/providers/:id/deactivate",         to: "providers#deactivate",   as: :deactivate_developers_provider
+    post  "developers/providers",                              to: "providers#create",            as: :developers_providers_create
+    patch "developers/providers/:id",                         to: "providers#update",            as: :developers_provider
+    get   "developers/providers/:id/deactivate-modal",        to: "providers#deactivate_modal",  as: :deactivate_modal_developers_provider
+    post  "developers/providers/:id/deactivate",              to: "providers#deactivate",        as: :deactivate_developers_provider
 
     # Merchant routing write actions
     post  "developers/merchant-routing",                 to: "merchant_routing#create"
@@ -399,6 +402,16 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
     post "settings/split-rules",                    to: "split_rules#create"
     get  "settings/split-rules/:id",                to: "split_rules#show",       as: :split_rule
     post "settings/split-rules/:id/deactivate",     to: "split_rules#deactivate", as: :deactivate_split_rule
+
+    # Payout recipients (merchant marketplace disbursements)
+    get    "payout-recipients",                        to: "payout_recipients#index",        as: :payout_recipients
+    get    "payout-recipients/new",                   to: "payout_recipients#new",          as: :new_payout_recipient
+    post   "payout-recipients",                        to: "payout_recipients#create"
+    patch  "payout-recipients/:id",                   to: "payout_recipients#update",       as: :payout_recipient
+    delete "payout-recipients/:id",                   to: "payout_recipients#destroy"
+    post   "payout-recipients/:id/enable",            to: "payout_recipients#enable",       as: :enable_payout_recipient
+    post   "payout-recipients/:id/disable",           to: "payout_recipients#disable",      as: :disable_payout_recipient
+    get    "payout-recipients/:id/disable-modal",     to: "payout_recipients#disable_modal", as: :disable_modal_payout_recipient
   end
 
   devise_scope :user do

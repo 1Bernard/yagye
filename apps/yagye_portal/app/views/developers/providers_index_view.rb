@@ -10,12 +10,14 @@ module Developers
       "bank_transfer" => "Bank"
     }.freeze
 
-    def initialize(connections:, psps:, kyb_locked: false, kyb_submitted: false, live_locked: false)
+    def initialize(connections:, psps:, kyb_locked: false, kyb_submitted: false,
+                   access_locked: false, sandbox_mode: false)
       @connections   = connections
       @psps          = psps
       @kyb_locked    = kyb_locked
       @kyb_submitted = kyb_submitted
-      @live_locked   = live_locked
+      @access_locked = access_locked
+      @sandbox_mode  = sandbox_mode
     end
 
     def view_template
@@ -26,22 +28,23 @@ module Developers
       ) do
         render UI::PageHeader.new(
           title:    "PSP Providers",
-          subtitle: "Connect external payment providers for intelligent routing and failover."
+          subtitle: @sandbox_mode ? "Connect your PSP sandbox credentials to test real routing." \
+                                  : "Connect external payment providers for intelligent routing and failover."
         ) do
-          unless @kyb_locked || @live_locked
+          unless @kyb_locked || @access_locked
             render UI::Button.new(variant: :primary,
                                   href: new_developers_provider_path,
                                   data: { turbo_frame: "drawer-frame" }) do
               render UI::Icon.new(:plus, class: ICON_SM)
-              plain "Add PSP"
+              plain @sandbox_mode ? "Add sandbox PSP" : "Add PSP"
             end
           end
         end
 
         if @kyb_locked
           render Shared::KybFeatureGate.new(feature: :psp_providers, kyb_submitted: @kyb_submitted)
-        elsif @live_locked
-          render Shared::LiveModeGate.new(feature: :psp_providers)
+        elsif @access_locked
+          render Shared::SandboxGate.new(feature: :psp_providers)
         else
           stat_band
           connections_table
@@ -53,16 +56,22 @@ module Developers
     private
 
     def stat_band
-      total    = @connections.size
-      active   = @connections.count { |c| c["status"] == "active" }
-      modes    = @connections.map { |c| c["mode"] }.compact.uniq.size
-      live_cnt = @connections.count { |c| c["mode"] == "live" && c["status"] == "active" }
+      total   = @connections.size
+      active  = @connections.count { |c| c["status"] == "active" }
 
       render UI::Grid.new(columns: 4) do
-        stat_cell("Connected",   total.to_s,    sub: "Configured PSP credentials")
-        stat_cell("Active",      active.to_s,   sub: "Enabled for transaction routing")
-        stat_cell("Modes",       modes.to_s,    sub: "Environments configured")
-        stat_cell("Live active", live_cnt.to_s, sub: "Production rails ready")
+        stat_cell("Connected", total.to_s,  sub: "Configured PSP credentials")
+        stat_cell("Active",    active.to_s, sub: "Enabled for transaction routing")
+        if @sandbox_mode
+          sandbox_cnt = @connections.count { |c| c["mode"] == "sandbox" && c["status"] == "active" }
+          stat_cell("Sandbox active", sandbox_cnt.to_s, sub: "Test rails ready")
+          stat_cell("Modes", "1", sub: "Sandbox environment only")
+        else
+          modes    = @connections.map { |c| c["mode"] }.compact.uniq.size
+          live_cnt = @connections.count { |c| c["mode"] == "live" && c["status"] == "active" }
+          stat_cell("Modes",       modes.to_s,    sub: "Environments configured")
+          stat_cell("Live active", live_cnt.to_s, sub: "Production rails ready")
+        end
       end
     end
 
@@ -86,21 +95,31 @@ module Developers
               end
             end
             tbody do
-              @connections.sort_by { |c| [ c["priority"].to_i, c["provider_code"].to_s ] }
-                          .each { |c| connection_row(c) }
+              sorted = @connections.sort_by { |c| [ c["priority"].to_i, c["provider_code"].to_s ] }
+              priority_counts = sorted.group_by { |c| c["priority"].to_i }.transform_values(&:count)
+              sorted.each { |c| connection_row(c, priority_counts) }
             end
           end
         end
       end
     end
 
-    def connection_row(conn)
+    def connection_row(conn, priority_counts = {})
       status   = conn["status"] || "active"
       psp_info = @psps.find { |p| p[:code] == conn["provider_code"] } || {}
       label    = psp_info[:label] || conn["provider_name"] || conn["provider_code"].to_s.titleize
       methods  = Array(conn["enabled_methods"])
       priority  = conn["priority"].to_i
       disabled  = status == "disabled"
+      shared    = (priority_counts[priority] || 1) > 1
+
+      priority_label = if shared
+        "Peer"
+      elsif priority == 1
+        "Primary"
+      else
+        "Fallback"
+      end
 
       tr(class: "#{TABLE_ROW} group #{disabled ? 'opacity-60' : ''}") do
         # Priority — routing order: 1 = highest
@@ -109,7 +128,7 @@ module Developers
             span(class: "w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[11px] font-bold text-gray-500") do
               plain priority.to_s
             end
-            span(class: TYPE_CAPTION) { plain priority == 1 ? "Primary" : "Fallback" }
+            span(class: TYPE_CAPTION) { plain priority_label }
           end
         end
 
@@ -164,11 +183,11 @@ module Developers
 
               unless disabled
                 div(class: DROPDOWN_SEP)
-                form(action: deactivate_developers_provider_path(conn["id"]), method: "post",
-                     data: { turbo_confirm: "Disable #{label}? Payments will stop routing through it." }) do
-                  input(type: "hidden", name: "_method",            value: "post")
-                  input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
-                  button(type: "submit", class: DROPDOWN_ITEM_DANGER) { plain "Disable" }
+                a(href: deactivate_modal_developers_provider_path(conn["id"]),
+                  class: DROPDOWN_ITEM_DANGER,
+                  data: { turbo_frame: "modal-frame" }) do
+                  render UI::Icon.new(:x, class: ICON_SM)
+                  plain "Disable"
                 end
               end
             end

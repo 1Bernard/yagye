@@ -31,6 +31,7 @@ module Layout
         merchant_only: true,
         items: [
           { key: :payouts,            icon: :paper_plane, label: "Payouts",            path: :payouts_path },
+          { key: :disbursements,      icon: :arrow_up,    label: "Disbursements",      path: :disbursements_path },
           { key: :settlement_batches, icon: :layers,      label: "Settlement Batches", path: :settlement_batches_path, internal_only: true },
           { key: :reserves,           icon: :lock,        label: "Reserves",           path: :reserves_path, kyb_required: true },
           { key: :analytics,          icon: :trending_up, label: "Analytics",          path: :analytics_fee_statement_path }
@@ -70,7 +71,7 @@ module Layout
         merchant_only: true,
         items: [
           { key: :developers,       icon: :hash,   label: "Developers",   path: :developers_path },
-          { key: :psp_providers,    icon: :layers, label: "PSP Providers", path: :developers_providers_path, kyb_required: true },
+          { key: :psp_providers,    icon: :layers, label: "PSP Providers", path: :developers_providers_path, sandbox_or_kyb_required: true },
           { key: :merchant_routing, icon: :swap,   label: "My Routing",    path: :developers_merchant_routing_index_path, kyb_required: true }
         ]
       },
@@ -171,7 +172,11 @@ module Layout
       return if item[:merchant_only] && internal_staff?
       return if item[:live_only] && Current.mode != "live"
 
-      locked = item[:kyb_required] && !@kyb_approved
+      locked = if item[:sandbox_or_kyb_required]
+        !@kyb_approved && !portal_sandbox_enabled?
+      else
+        item[:kyb_required] && !@kyb_approved
+      end
 
       if locked
         locked_nav_item(item)

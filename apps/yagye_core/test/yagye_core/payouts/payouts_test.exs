@@ -101,6 +101,206 @@ defmodule YagyeCore.Payouts.PayoutsTest do
     end
   end
 
+  describe "recipient management" do
+    test "create_recipient/2 inserts recipient", %{merchant: merchant} do
+      attrs = %{
+        mode: "live",
+        kind: "mobile_money",
+        currency: "GHS",
+        recipient_name: "Kofi Driver",
+        account_details: %{"msisdn" => "0551234567", "network" => "MTN"}
+      }
+
+      assert {:ok, r} = Payouts.create_recipient(merchant.id, attrs)
+      assert r.recipient_name == "Kofi Driver"
+      assert String.starts_with?(r.public_id, "prc_")
+      assert r.active
+    end
+
+    test "create_recipient/2 returns error on duplicate fingerprint for same merchant+mode",
+         %{merchant: merchant} do
+      attrs = %{
+        mode: "live",
+        kind: "mobile_money",
+        currency: "GHS",
+        recipient_name: "Kofi Driver",
+        account_details: %{"msisdn" => "0551234567", "network" => "MTN"}
+      }
+
+      {:ok, _} = Payouts.create_recipient(merchant.id, attrs)
+      assert {:error, %Ecto.Changeset{}} = Payouts.create_recipient(merchant.id, attrs)
+    end
+
+    test "create_recipient/2 allows same fingerprint for different merchants", %{merchant: m1} do
+      m2 = Fixtures.approved_merchant_fixture()
+
+      attrs = %{
+        mode: "live",
+        kind: "mobile_money",
+        currency: "GHS",
+        recipient_name: "Shared Driver",
+        account_details: %{"msisdn" => "0551234567", "network" => "MTN"}
+      }
+
+      assert {:ok, _} = Payouts.create_recipient(m1.id, attrs)
+      assert {:ok, _} = Payouts.create_recipient(m2.id, attrs)
+    end
+
+    test "list_recipients/1 returns active recipients for merchant", %{merchant: merchant} do
+      attrs = %{
+        mode: "live",
+        kind: "mobile_money",
+        currency: "GHS",
+        recipient_name: "Driver A",
+        account_details: %{"msisdn" => "0241000001", "network" => "MTN"}
+      }
+
+      {:ok, r} = Payouts.create_recipient(merchant.id, attrs)
+      assert Payouts.list_recipients(merchant.id) |> Enum.any?(&(&1.id == r.id))
+    end
+
+    test "deactivate_recipient/1 sets active false", %{merchant: merchant} do
+      attrs = %{
+        mode: "live",
+        kind: "mobile_money",
+        currency: "GHS",
+        recipient_name: "Ex Driver",
+        account_details: %{"msisdn" => "0241000002", "network" => "MTN"}
+      }
+
+      {:ok, r} = Payouts.create_recipient(merchant.id, attrs)
+      assert {:ok, updated} = Payouts.deactivate_recipient(r)
+      refute updated.active
+    end
+
+    test "update_recipient/2 updates name and label", %{merchant: merchant} do
+      {:ok, r} =
+        Payouts.create_recipient(merchant.id, %{
+          mode: "live",
+          kind: "mobile_money",
+          currency: "GHS",
+          recipient_name: "Old Name",
+          account_details: %{"msisdn" => "0241000050", "network" => "MTN"}
+        })
+
+      assert {:ok, updated} =
+               Payouts.update_recipient(r, %{recipient_name: "New Name", label: "Updated"})
+
+      assert updated.recipient_name == "New Name"
+      assert updated.label == "Updated"
+    end
+
+    test "update_recipient/2 cannot change fingerprint", %{merchant: merchant} do
+      {:ok, r} =
+        Payouts.create_recipient(merchant.id, %{
+          mode: "live",
+          kind: "mobile_money",
+          currency: "GHS",
+          recipient_name: "Driver",
+          account_details: %{"msisdn" => "0241000051", "network" => "MTN"}
+        })
+
+      original_fp = r.fingerprint
+      {:ok, updated} = Payouts.update_recipient(r, %{recipient_name: "New Name"})
+      assert updated.fingerprint == original_fp
+    end
+
+    test "reactivate_recipient/1 re-enables a deactivated recipient", %{merchant: merchant} do
+      {:ok, r} =
+        Payouts.create_recipient(merchant.id, %{
+          mode: "live",
+          kind: "mobile_money",
+          currency: "GHS",
+          recipient_name: "Driver",
+          account_details: %{"msisdn" => "0241000052", "network" => "MTN"}
+        })
+
+      {:ok, deactivated} = Payouts.deactivate_recipient(r)
+      refute deactivated.active
+      assert {:ok, reactivated} = Payouts.reactivate_recipient(deactivated)
+      assert reactivated.active
+    end
+
+    test "list_recipients/1 includes inactive recipients", %{merchant: merchant} do
+      {:ok, r} =
+        Payouts.create_recipient(merchant.id, %{
+          mode: "live",
+          kind: "mobile_money",
+          currency: "GHS",
+          recipient_name: "Driver",
+          account_details: %{"msisdn" => "0241000053", "network" => "MTN"}
+        })
+
+      {:ok, _} = Payouts.deactivate_recipient(r)
+      all = Payouts.list_recipients(merchant.id)
+      assert Enum.any?(all, &(&1.id == r.id))
+    end
+  end
+
+  describe "create_payout/2 with recipient" do
+    test "creates payout with recipient_id as public_id string", %{merchant: merchant} do
+      {:ok, r} =
+        Payouts.create_recipient(merchant.id, %{
+          mode: "live",
+          kind: "mobile_money",
+          currency: "GHS",
+          recipient_name: "Market Seller",
+          account_details: %{"msisdn" => "0241000003", "network" => "MTN"}
+        })
+
+      assert {:ok, payout} =
+               Payouts.create_payout(merchant.id, %{
+                 "recipient_id" => r.public_id,
+                 mode: "live",
+                 amount: 10_000,
+                 currency: "GHS",
+                 scheduled_for: Date.utc_today()
+               })
+
+      assert payout.recipient_id == r.id
+      assert payout.recipient_name == "Market Seller"
+      assert payout.destination_type == "mobile_money"
+      assert payout.is_disbursement == true
+      assert is_nil(payout.destination_id)
+    end
+
+    test "returns :recipient_not_found when recipient does not belong to merchant",
+         %{merchant: m1} do
+      m2 = Fixtures.approved_merchant_fixture()
+
+      {:ok, r} =
+        Payouts.create_recipient(m2.id, %{
+          mode: "live",
+          kind: "mobile_money",
+          currency: "GHS",
+          recipient_name: "Other Merchant Recipient",
+          account_details: %{"msisdn" => "0241000004", "network" => "MTN"}
+        })
+
+      assert {:error, :recipient_not_found} =
+               Payouts.create_payout(m1.id, %{
+                 "recipient_id" => r.public_id,
+                 mode: "live",
+                 amount: 5_000,
+                 currency: "GHS",
+                 scheduled_for: Date.utc_today()
+               })
+    end
+
+    test "returns error when neither destination_id nor recipient_id provided",
+         %{merchant: merchant} do
+      assert {:error, %Ecto.Changeset{} = cs} =
+               Payouts.create_payout(merchant.id, %{
+                 mode: "live",
+                 amount: 5_000,
+                 currency: "GHS",
+                 scheduled_for: Date.utc_today()
+               })
+
+      assert Keyword.has_key?(cs.errors, :destination_id)
+    end
+  end
+
   describe "PayoutSagaWorker — state machine" do
     test "fails payout when destination is inactive", %{merchant: merchant} do
       dest = destination_fixture(merchant)
@@ -132,6 +332,37 @@ defmodule YagyeCore.Payouts.PayoutsTest do
       perform_job(PayoutSagaWorker, %{"payout_id" => payout.id})
 
       assert Repo.get!(Payout, payout.id).failure_code == "insufficient_payable_balance"
+    end
+
+    test "fails payout when recipient is inactive", %{merchant: merchant} do
+      {:ok, r} =
+        Payouts.create_recipient(merchant.id, %{
+          mode: "live",
+          kind: "mobile_money",
+          currency: "GHS",
+          recipient_name: "Inactive Payee",
+          account_details: %{"msisdn" => "0241000050", "network" => "MTN"}
+        })
+
+      Payouts.deactivate_recipient(r)
+
+      {:ok, payout} =
+        Payouts.create_payout(merchant.id, %{
+          recipient_id: r.id,
+          mode: "live",
+          amount: 5_000,
+          currency: "GHS",
+          destination_type: r.kind,
+          destination_fingerprint: r.fingerprint,
+          recipient_name: r.recipient_name,
+          is_disbursement: true,
+          scheduled_for: Date.utc_today()
+        })
+
+      perform_job(PayoutSagaWorker, %{"payout_id" => payout.id})
+
+      assert Repo.get!(YagyeCore.Payouts.Schemas.Payout, payout.id).failure_code ==
+               "destination_inactive"
     end
 
     test "mark_returned/2 reverses payout_committed and restores merchant_payable", %{

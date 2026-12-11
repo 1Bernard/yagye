@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-10-18
 
-This document is for engineers who need to understand *why* Yagye is built
+This document is for engineers who need to understand _why_ Yagye is built
 the way it is. Every section covers a specific decision — the problem it
 solves, the alternative that was rejected, and how it is implemented in the
 codebase. Nothing here is cargo-cult. Every choice has a cost and a reason.
@@ -22,7 +22,7 @@ Start with `docs/architecture/system-overview.md` first.
 7. [Exactly-Once Event Processing](#7-exactly-once-event-processing)
 8. [The Routing Engine](#8-the-routing-engine)
 9. [Provider Adapter Pattern (ACL)](#9-provider-adapter-pattern-acl)
-9b. [Portal Consumer ACL (Core Events → Portal Language)](#9b-portal-consumer-acl-core-events--portal-language)
+   9b. [Portal Consumer ACL (Core Events → Portal Language)](#9b-portal-consumer-acl-core-events--portal-language)
 10. [Payment Dispatch State Machine](#10-payment-dispatch-state-machine)
 11. [Velocity Checking and Risk Tiers](#11-velocity-checking-and-risk-tiers)
 12. [Webhook Delivery Pipeline](#12-webhook-delivery-pipeline)
@@ -247,6 +247,7 @@ This is not a rounding error — it is the mathematically correct result of IEEE
 repeating fraction), so it cannot be stored exactly in a finite number of bits.
 
 In a ledger, this matters because:
+
 - Summing 1000 small amounts in different orders produces different results.
 - Comparing two computed amounts with `==` is unreliable.
 - Distributing a total amount (e.g. splitting GHS 100 across 3 parties: GHS
@@ -509,6 +510,7 @@ Event: batch_reversed (reverses_entry_id → batch_approved entry)
 
 Every 15 minutes, `YagyeCore.Ledger.Workers.LedgerIntegrityWorker` invokes
 `Ledger.verify_integrity/1`, running four database-wide SQL audits:
+
 1. **Unbalanced entries**: verifies `SUM(debits) == SUM(credits)` for every `entry_id`.
 2. **Cache drift**: verifies `ledger_balances.balance` equals `SUM(CASE WHEN direction = 'debit' THEN amount ELSE -amount END)` across `ledger_postings` for every account.
 3. **Non-negative violations**: verifies no account with `allows_negative = false` (`merchant_payable`, `merchant_reserve`, `escrow_held`, `payout_transit`, `settlement_approved`) has crossed into a net-debit balance (`balance > 0`).
@@ -937,13 +939,13 @@ dependency.
 
 **Node vocabulary (v1):**
 
-| Node | Colour | Inputs | Outputs | Purpose |
-|---|---|---|---|---|
-| `ProviderNode` | Green | 1 | 1 | Route to a specific payment provider |
-| `ConditionNode` | Amber | 1 | 2 | Branch on a field value (output_1 = match, output_2 = no match) |
-| `SplitNode` | Blue | 1 | 2 | Percentage traffic split — **cards and bank only** |
-| `FallbackNode` | Grey | 1 | 1 | Retry with same-method provider on failure — **cards and bank only** |
-| `SimulatorNode` | Grey | 1 | 1 | Dev/staging only — rejected by Core if published |
+| Node            | Colour | Inputs | Outputs | Purpose                                                              |
+| --------------- | ------ | ------ | ------- | -------------------------------------------------------------------- |
+| `ProviderNode`  | Green  | 1      | 1       | Route to a specific payment provider                                 |
+| `ConditionNode` | Amber  | 1      | 2       | Branch on a field value (output_1 = match, output_2 = no match)      |
+| `SplitNode`     | Blue   | 1      | 2       | Percentage traffic split — **cards and bank only**                   |
+| `FallbackNode`  | Grey   | 1      | 1       | Retry with same-method provider on failure — **cards and bank only** |
+| `SimulatorNode` | Grey   | 1      | 1       | Dev/staging only — rejected by Core if published                     |
 
 **Critical constraint carried into the node vocabulary:**
 `SplitNode` and `FallbackNode` explicitly note "cards/bank only — not between
@@ -957,6 +959,7 @@ graph.
 `gte`, `lt`, `lte`, `in`, `not_in`.
 
 **Built-in templates:**
+
 - **Network routing** — three ConditionNode→ProviderNode pairs, one per Ghana
   mobile network (MTN, Telecel, AirtelTigo). Each MSISDN prefix maps to exactly
   one network; each condition is a precise match, not an "else" fallback.
@@ -1085,19 +1088,20 @@ All consumers go through it — no consumer reads raw payload fields directly.
 
 ### Real translations from the codebase
 
-| Core field / value | Portal ACL output | Reason |
-|---|---|---|
-| `state: "succeeded"` | `status: "paid"` | Core records a state-machine transition; Portal shows a customer-facing label |
-| `state: "chargebacked"` | `status: "chargebacked"` | Passes through unchanged — Portal surfaces the chargeback state directly |
-| `method: "card"` | `payment_method: "card"` | Avoid collision with Ruby's built-in `Object#method` |
-| `public_id: "pay_018e..."` | `core_payment_id: "pay_018e..."` | Portal's own primary key is different; the Core ID is a reference, not the PK |
-| `merchant_code: "mch_..."` | `merchant_code: "mch_..."` | No translation — Core already emits `merchant_code`; Portal reads it verbatim |
-| `mode: "sandbox"` or `mode: "simulation"` | `mode: "test"` | Core has two non-live modes; Portal normalises to one for display |
-| `inserted_at` (Elixir) | `created_at` (Rails) | Each app uses its framework's convention — translation happens at the ACL boundary |
+| Core field / value                        | Portal ACL output                | Reason                                                                             |
+| ----------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------- |
+| `state: "succeeded"`                      | `status: "paid"`                 | Core records a state-machine transition; Portal shows a customer-facing label      |
+| `state: "chargebacked"`                   | `status: "chargebacked"`         | Passes through unchanged — Portal surfaces the chargeback state directly           |
+| `method: "card"`                          | `payment_method: "card"`         | Avoid collision with Ruby's built-in `Object#method`                               |
+| `public_id: "pay_018e..."`                | `core_payment_id: "pay_018e..."` | Portal's own primary key is different; the Core ID is a reference, not the PK      |
+| `merchant_code: "mch_..."`                | `merchant_code: "mch_..."`       | No translation — Core already emits `merchant_code`; Portal reads it verbatim      |
+| `mode: "sandbox"` or `mode: "simulation"` | `mode: "test"`                   | Core has two non-live modes; Portal normalises to one for display                  |
+| `inserted_at` (Elixir)                    | `created_at` (Rails)             | Each app uses its framework's convention — translation happens at the ACL boundary |
 
 ### Why this matters
 
 Without the consumer ACL:
+
 - A Core field rename (e.g. `public_id` → `payment_ref`) silently breaks every
   Portal query that filters on the old name — no compile-time error, no test
   failure until a consumer processes a new event
@@ -1108,6 +1112,7 @@ Without the consumer ACL:
   are looking at
 
 With the ACL:
+
 - One file changes when Core renames a field. Projection workers and query
   objects are unaware.
 - Core's state machine can evolve (new intermediate states) without Portal
@@ -1157,14 +1162,14 @@ end
 
 ### Contrast with the Provider ACL
 
-| | Provider ACL (§9) | Portal Consumer ACL (§9b) |
-|---|---|---|
-| **Protects** | Core from provider API chaos | Portal from Core's internal vocabulary |
-| **Direction** | Inbound: provider HTTP → Core domain | Inbound: Core event payload → Portal model |
-| **Implementation** | ProviderAdapter behaviour (Elixir protocol) | Plain Ruby class (no ActiveRecord) |
-| **When it runs** | At the provider webhook controller | In each Karafka consumer before projection |
-| **Failure mode** | Provider changes their API shape | Core renames an internal field |
-| **Test strategy** | Req.Test HTTP-level unit tests | Plain unit test on the ACL class |
+|                    | Provider ACL (§9)                           | Portal Consumer ACL (§9b)                  |
+| ------------------ | ------------------------------------------- | ------------------------------------------ |
+| **Protects**       | Core from provider API chaos                | Portal from Core's internal vocabulary     |
+| **Direction**      | Inbound: provider HTTP → Core domain        | Inbound: Core event payload → Portal model |
+| **Implementation** | ProviderAdapter behaviour (Elixir protocol) | Plain Ruby class (no ActiveRecord)         |
+| **When it runs**   | At the provider webhook controller          | In each Karafka consumer before projection |
+| **Failure mode**   | Provider changes their API shape            | Core renames an internal field             |
+| **Test strategy**  | Req.Test HTTP-level unit tests              | Plain unit test on the ACL class           |
 
 Both are Anti-Corruption Layers. The name describes the role — preventing one
 system's internal language from corrupting another system's model — not the
@@ -1371,6 +1376,7 @@ and Broadway receives it again within milliseconds. This can saturate the
 consumer with failing deliveries, starving successful ones.
 
 The correct pattern:
+
 1. Always ACK the RabbitMQ message (removes it from the queue).
 2. If delivery failed, schedule a retry via Oban with exponential backoff.
 3. Oban publishes a new RabbitMQ message for the retry.
@@ -1457,6 +1463,7 @@ to prevent timing attacks.
 
 Each API key is bound to a mode (`simulation`, `sandbox`, `live`). The `VerifyMode`
 plug in the `:v1` pipeline rejects requests where:
+
 - The key's mode is `sandbox` but the merchant makes a `live` resource request.
 - The key's mode is `live` but a test endpoint is requested.
 
@@ -1467,6 +1474,7 @@ data layer: every record carries a `mode` column, and queries always filter on m
 
 API keys have no expiry by default. The recommended rotation cadence is 90 days.
 Rotation in Yagye:
+
 1. Create a new key (`POST /v1/api-keys`).
 2. Update the integration to use the new key.
 3. Verify the new key works.
@@ -1586,6 +1594,7 @@ Every error response from `POST /v1/*` uses the same structure:
 ```
 
 Fields:
+
 - `type` — broad category: `invalid_request_error | api_error | authentication_error | rate_limit_error`
 - `code` — machine-readable constant for the integration to branch on
 - `message` — human-readable explanation (for developers, not end users)
@@ -1671,16 +1680,16 @@ role_permissions                user_roles
 Eight roles are seeded at P13 and cannot be deleted via the portal UI
 (`system_role = true`):
 
-| Role Key | Scope | Purpose |
-|---|---|---|
-| merchant_owner | merchant | Full merchant control |
-| merchant_finance | merchant | Payments, settlements, exports |
-| merchant_developer | merchant | API keys, webhooks, integration |
-| merchant_support | merchant | Payments and disputes read-only |
-| ops_analyst | internal | Ops read-only across all merchants |
-| ops_manager | internal | Ops write (KYB disposition, routing) |
-| compliance_analyst | internal | Compliance and screening reads |
-| compliance_manager | internal | Compliance decisions |
+| Role Key           | Scope    | Purpose                              |
+| ------------------ | -------- | ------------------------------------ |
+| merchant_owner     | merchant | Full merchant control                |
+| merchant_finance   | merchant | Payments, settlements, exports       |
+| merchant_developer | merchant | API keys, webhooks, integration      |
+| merchant_support   | merchant | Payments and disputes read-only      |
+| ops_analyst        | internal | Ops read-only across all merchants   |
+| ops_manager        | internal | Ops write (KYB disposition, routing) |
+| compliance_analyst | internal | Compliance and screening reads       |
+| compliance_manager | internal | Compliance decisions                 |
 
 ### The `permitted?` helper
 
@@ -2031,27 +2040,27 @@ both humans and machines. The difference matters at scale:
 
 ```json
 {
-  "time":          "2026-10-18T12:00:00.123Z",
-  "level":         "info",
-  "message":       "payment dispatched",
-  "trace_id":      "00-4bf92f3577b34da6-00f067aa0ba902b7-01",
-  "merchant_id":   "mch_018e...",
-  "payment_id":    "pay_018e...",
+  "time": "2026-10-18T12:00:00.123Z",
+  "level": "info",
+  "message": "payment dispatched",
+  "trace_id": "00-4bf92f3577b34da6-00f067aa0ba902b7-01",
+  "merchant_id": "mch_018e...",
+  "payment_id": "pay_018e...",
   "provider_code": "mtn_momo_gh",
-  "mode":          "live",
-  "duration_ms":   142
+  "mode": "live",
+  "duration_ms": 142
 }
 ```
 
 ### What is never logged
 
-| Never log | Reason |
-|---|---|
-| `user_email` | PII — regulatory risk |
-| Raw MSISDN | PII — mobile number is sensitive |
-| Full API key | Would allow authentication from logs |
-| Full request body | May contain card numbers or credentials |
-| `password` / `secret` fields | Obvious |
+| Never log                    | Reason                                  |
+| ---------------------------- | --------------------------------------- |
+| `user_email`                 | PII — regulatory risk                   |
+| Raw MSISDN                   | PII — mobile number is sensitive        |
+| Full API key                 | Would allow authentication from logs    |
+| Full request body            | May contain card numbers or credentials |
+| `password` / `secret` fields | Obvious                                 |
 
 If a developer adds a `Logger.info("user: #{user.email}")` line, CI's secret
 scanning and code review should catch it. The no-email-in-logs rule is in
@@ -2118,6 +2127,7 @@ telecom switches: systems that must handle millions of concurrent connections,
 tolerate process failures without system-wide restarts, and never stop.
 
 A PSP has similar requirements:
+
 - Thousands of concurrent payment dispatches (each with a blocking HTTP call
   to a provider).
 - Background jobs that must not block payment processing.
@@ -2134,6 +2144,7 @@ its own garbage collector. A crash in one process does not affect others.
 The supervision tree restart policy determines what happens after a crash.
 
 For a PSP, this means:
+
 - A crashing payment dispatch process does not kill the relay worker.
 - A memory leak in a webhook delivery does not affect the main API process.
 - The Oban job that processes a bad message fails gracefully — the other jobs
@@ -2153,6 +2164,7 @@ requests while waiting.
 ### Oban: PostgreSQL-backed job queuing
 
 Oban stores jobs in PostgreSQL, not in memory or Redis. This gives:
+
 - **Durability:** A BEAM node restart does not lose queued jobs.
 - **Observability:** Jobs are rows in the `oban_jobs` table — queryable with
   `SELECT * FROM oban_jobs WHERE state = 'retryable'`.
@@ -2161,13 +2173,13 @@ Oban stores jobs in PostgreSQL, not in memory or Redis. This gives:
 
 Oban queues used in Yagye Core:
 
-| Queue | Purpose | Concurrency |
-|---|---|---|
-| `default` | General-purpose workers | 10 |
-| `outbox` | OutboxRelayWorker (high priority) | 1 |
-| `dispatch` | PaymentDispatchWorker | 20 |
-| `webhooks` | WebhookFanoutWorker | 5 |
-| `reconciliation` | Daily reconciliation workers | 2 |
+| Queue            | Purpose                           | Concurrency |
+| ---------------- | --------------------------------- | ----------- |
+| `default`        | General-purpose workers           | 10          |
+| `outbox`         | OutboxRelayWorker (high priority) | 1           |
+| `dispatch`       | PaymentDispatchWorker             | 20          |
+| `webhooks`       | WebhookFanoutWorker               | 5           |
+| `reconciliation` | Daily reconciliation workers      | 2           |
 
 Queue concurrency is tuned to match the external API rate limits — no point
 having 100 concurrent dispatch workers if MTN MoMo's API allows 10 req/s.
@@ -2196,6 +2208,7 @@ accumulate. Clients rely on undocumented behaviour.
 
 "OpenAPI-first" inverts this: the OpenAPI spec is the contract. Code that
 deviates from the spec is a bug. The spec is the single source of truth for:
+
 - Request schema validation
 - Response schema validation
 - Error format documentation
@@ -2212,6 +2225,7 @@ plug OpenApiSpex.Plug.CastAndValidate,
 ```
 
 This plug:
+
 1. Parses the OpenAPI spec (loaded at startup from the spec module).
 2. Validates the incoming request against the operation's request schema.
 3. Casts query parameters and body fields to their declared types.
@@ -2305,6 +2319,7 @@ sandbox credentials. (ADR-0013)
 
 Every record created as a consequence of a simulation payment inherits the
 `simulation` mode:
+
 - The `payment` record
 - All `ledger_entries` and `ledger_postings`
 - All `outbox_messages`
@@ -2352,13 +2367,13 @@ which is itself impossible if those records have their own RESTRICT-FK reference
 
 ### What happens instead of deletion
 
-| Instead of | We do |
-|---|---|
-| Delete an API key | Set `revoked_at = NOW()` |
-| Delete a merchant | Set `deactivated_at = NOW()` |
-| Remove a pricing rule | Set `deleted_at = NOW()` (soft delete) |
-| Cancel a settlement | Write a reversing entry to the ledger |
-| Void a payment | Create a `payment_attempt` with `type = 'void'` |
+| Instead of            | We do                                           |
+| --------------------- | ----------------------------------------------- |
+| Delete an API key     | Set `revoked_at = NOW()`                        |
+| Delete a merchant     | Set `deactivated_at = NOW()`                    |
+| Remove a pricing rule | Set `deleted_at = NOW()` (soft delete)          |
+| Cancel a settlement   | Write a reversing entry to the ledger           |
+| Void a payment        | Create a `payment_attempt` with `type = 'void'` |
 
 The record remains in the database and participates in audit queries. The
 "active" query scope simply adds `WHERE revoked_at IS NULL` or
@@ -2485,6 +2500,7 @@ which call succeeded and which was a duplicate.
 ### ADR-0024: Agentic API considerations
 
 ADR-0024 documents the formal design constraints for agentic compatibility:
+
 - All mutating endpoints require an `Idempotency-Key` header.
 - Error envelopes use machine-readable codes, not free-text messages.
 - Response schemas are fully documented in the OpenAPI spec.
@@ -2584,13 +2600,13 @@ end
 
 Oban's default backoff formula: `attempt^4 + 15` seconds.
 
-| Attempt | Delay before retry |
-|---|---|
-| 1 (initial) | — (runs immediately) |
-| 2 | 16 seconds (1^4 + 15) |
-| 3 | 31 seconds (2^4 + 15) |
-| 4 | 96 seconds (3^4 + 15) |
-| 5 | 271 seconds (4^4 + 15) |
+| Attempt     | Delay before retry             |
+| ----------- | ------------------------------ |
+| 1 (initial) | — (runs immediately)           |
+| 2           | 16 seconds (1^4 + 15)          |
+| 3           | 31 seconds (2^4 + 15)          |
+| 4           | 96 seconds (3^4 + 15)          |
+| 5           | 271 seconds (4^4 + 15)         |
 | Max reached | Job moves to `discarded` state |
 
 Custom backoff for time-sensitive workers:
@@ -2693,6 +2709,7 @@ insufficient to uniquely identify the transaction (the same customer may have
 made multiple payments that day).
 
 The token is a UUID generated by Core before the HTTP request and sent as:
+
 - MTN MoMo: `X-Reference-Id` header
 - Stripe: `Idempotency-Key` header
 - Flutterwave: `tx_ref` body field
@@ -2859,13 +2876,13 @@ around.
 
 The distinction matters:
 
-| | Event Sourcing | Yagye |
-|---|---|---|
-| Source of truth | Event log | State table (PostgreSQL) |
-| Current state | Reconstructed by replaying events | Read directly from the row |
-| Event role | Authoritative (entities ARE their events) | Notification (events reflect row changes) |
-| Point-in-time query | Replay up to timestamp | Need SCD Type 2 or audit log |
-| Operational complexity | High (projection rebuilds, snapshot management) | Low (standard SQL) |
+|                        | Event Sourcing                                  | Yagye                                     |
+| ---------------------- | ----------------------------------------------- | ----------------------------------------- |
+| Source of truth        | Event log                                       | State table (PostgreSQL)                  |
+| Current state          | Reconstructed by replaying events               | Read directly from the row                |
+| Event role             | Authoritative (entities ARE their events)       | Notification (events reflect row changes) |
+| Point-in-time query    | Replay up to timestamp                          | Need SCD Type 2 or audit log              |
+| Operational complexity | High (projection rebuilds, snapshot management) | Low (standard SQL)                        |
 
 ### Not CQRS
 
@@ -2885,12 +2902,12 @@ not the CQRS pattern deliberately applied.
 
 ### Why these choices
 
-| Pattern rejected | Why |
-|---|---|
-| Event Sourcing | Requires replaying events to answer "what is the current balance?" — prohibitive for a ledger with millions of postings. Standard SQL `WHERE id = $id` is better. |
-| CQRS (within Core) | Single DB is simpler to operate, easier to reason about transactions, and sufficient at Yagye's scale. |
-| Commanded (Elixir ES/CQRS library) | Permanently deferred — see §28 for the full reasoning. |
-| Pure request-response | Portal would need direct DB access to Core, creating a coupling that breaks independent deployability. Events are the right integration boundary. |
+| Pattern rejected                   | Why                                                                                                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Event Sourcing                     | Requires replaying events to answer "what is the current balance?" — prohibitive for a ledger with millions of postings. Standard SQL `WHERE id = $id` is better. |
+| CQRS (within Core)                 | Single DB is simpler to operate, easier to reason about transactions, and sufficient at Yagye's scale.                                                            |
+| Commanded (Elixir ES/CQRS library) | Permanently deferred — see §28 for the full reasoning.                                                                                                            |
+| Pure request-response              | Portal would need direct DB access to Core, creating a coupling that breaks independent deployability. Events are the right integration boundary.                 |
 
 ---
 
@@ -2903,6 +2920,7 @@ mature, well-documented, and many Elixir PSPs use it.
 ### What Commanded provides
 
 Commanded is an Elixir library for CQRS and Event Sourcing:
+
 - **Aggregates** are pure functions that apply commands and emit events
 - **Event handlers** receive emitted events and update read models
 - **Process managers** coordinate multi-step workflows across aggregates
@@ -2973,6 +2991,7 @@ table and published for integration. The practical difference for Portal
 ### When to reconsider
 
 Commanded becomes attractive if:
+
 - The number of cross-aggregate workflows grows beyond what Oban sagas can
   manage (currently: payment authorisation, settlement, dispute resolution)
 - Temporal replay becomes necessary for regulatory audit (BoG requests to
@@ -2988,11 +3007,11 @@ Commanded becomes attractive if:
 
 These three terms are often used interchangeably but mean different things:
 
-| Term | What it is | Example |
-|---|---|---|
-| **Message queue** | An ordered buffer — messages wait until a consumer picks them up. Simple, no routing logic. | Oban's `oban_jobs` table; Amazon SQS; a Redis list |
-| **Message broker** | A routing intermediary — accepts from producers, applies routing rules, delivers to one or more queues. Contains queues but is not itself a queue. | RabbitMQ (AMQP), ActiveMQ |
-| **Event streaming platform** | An immutable distributed log — consumers read from any offset and replay history. Messages are not "consumed and gone." | Redpanda, Apache Kafka, Apache Pulsar |
+| Term                         | What it is                                                                                                                                         | Example                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| **Message queue**            | An ordered buffer — messages wait until a consumer picks them up. Simple, no routing logic.                                                        | Oban's `oban_jobs` table; Amazon SQS; a Redis list |
+| **Message broker**           | A routing intermediary — accepts from producers, applies routing rules, delivers to one or more queues. Contains queues but is not itself a queue. | RabbitMQ (AMQP), ActiveMQ                          |
+| **Event streaming platform** | An immutable distributed log — consumers read from any offset and replay history. Messages are not "consumed and gone."                            | Redpanda, Apache Kafka, Apache Pulsar              |
 
 Yagye uses one of each in the latter two categories:
 
@@ -3018,13 +3037,13 @@ with it without modification.
 
 **Why Redpanda over Kafka:**
 
-| | Apache Kafka | Redpanda |
-|---|---|---|
-| Runtime | JVM (Java/Scala) | Native C++ |
-| Dependencies | Requires ZooKeeper (pre-3.x) or KRaft (3.x+) | None — single binary |
-| Latency | ~5ms median | ~1ms median |
+|                        | Apache Kafka                                      | Redpanda                     |
+| ---------------------- | ------------------------------------------------- | ---------------------------- |
+| Runtime                | JVM (Java/Scala)                                  | Native C++                   |
+| Dependencies           | Requires ZooKeeper (pre-3.x) or KRaft (3.x+)      | None — single binary         |
+| Latency                | ~5ms median                                       | ~1ms median                  |
 | Operational complexity | High (broker + ZooKeeper/KRaft + Schema Registry) | Low (single binary per node) |
-| Kafka compatibility | Native | 100% protocol-compatible |
+| Kafka compatibility    | Native                                            | 100% protocol-compatible     |
 
 At Yagye's scale, Redpanda's operational simplicity is the deciding factor.
 Running Kafka requires managing ZooKeeper or KRaft consensus alongside the
@@ -3094,7 +3113,7 @@ a queue. A queue is a simple ordered buffer that holds messages in sequence
 until a consumer picks them up (Oban's jobs table is a queue; Amazon SQS is
 a managed queue). A message broker is a routing intermediary — it accepts
 messages from producers, applies routing rules, and delivers them to the
-appropriate queues. RabbitMQ *contains* queues but it is not itself a queue.
+appropriate queues. RabbitMQ _contains_ queues but it is not itself a queue.
 The architecture inside RabbitMQ has three layers:
 
 ```
@@ -3114,13 +3133,13 @@ that cross the Yagye → merchant boundary.
 
 **Why RabbitMQ and not Redpanda for webhooks:**
 
-| | Redpanda (Kafka-model) | RabbitMQ |
-|---|---|---|
-| Consumption model | Consumer group pulls from a log | Queue pushes to consumer |
-| Per-consumer queuing | No — one log, many consumer groups | Yes — one queue per merchant |
-| Message routing | Topic + partition key | Exchange → binding → per-entity queue |
-| Dead-letter handling | Separate DLX topic + manual retry | Native DLX + per-queue DLQ |
-| Push semantics | No (consumer polls) | Yes (broker pushes to consumer) |
+|                      | Redpanda (Kafka-model)             | RabbitMQ                              |
+| -------------------- | ---------------------------------- | ------------------------------------- |
+| Consumption model    | Consumer group pulls from a log    | Queue pushes to consumer              |
+| Per-consumer queuing | No — one log, many consumer groups | Yes — one queue per merchant          |
+| Message routing      | Topic + partition key              | Exchange → binding → per-entity queue |
+| Dead-letter handling | Separate DLX topic + manual retry  | Native DLX + per-queue DLQ            |
+| Push semantics       | No (consumer polls)                | Yes (broker pushes to consumer)       |
 
 Webhook delivery requires **per-merchant isolation**: if a merchant's webhook
 endpoint is down, their delivery queue backs up without affecting other
@@ -3162,12 +3181,12 @@ fixed their endpoint) or discards them after investigation.
 
 ### Producers and consumers
 
-| Event | Producer | Transport | Consumer |
-|---|---|---|---|
-| Payment lifecycle event | Core `OutboxRelayWorker` | Redpanda | Portal `PaymentEventsConsumer` |
-| Payment/all events (Bronze) | Core `DataLakeIngestionWorker` | outbox_messages (PostgreSQL) | S3 Bronze NDJSON |
-| Settlement event | Core `OutboxRelayWorker` | Redpanda | Portal `SettlementEventsConsumer` |
-| Merchant webhook | Core `WebhookFanoutWorker` | RabbitMQ | Broadway → merchant HTTPS endpoint |
+| Event                       | Producer                       | Transport                    | Consumer                           |
+| --------------------------- | ------------------------------ | ---------------------------- | ---------------------------------- |
+| Payment lifecycle event     | Core `OutboxRelayWorker`       | Redpanda                     | Portal `PaymentEventsConsumer`     |
+| Payment/all events (Bronze) | Core `DataLakeIngestionWorker` | outbox_messages (PostgreSQL) | S3 Bronze NDJSON                   |
+| Settlement event            | Core `OutboxRelayWorker`       | Redpanda                     | Portal `SettlementEventsConsumer`  |
+| Merchant webhook            | Core `WebhookFanoutWorker`     | RabbitMQ                     | Broadway → merchant HTTPS endpoint |
 
 ---
 
@@ -3273,6 +3292,7 @@ silently produces wrong data.
 **Yagye's solution: Additive-only payload changes + ACL version tolerance**
 
 Core's event payload contract is:
+
 - **Allowed without coordination:** Add new optional fields
 - **Requires Portal ACL update first:** Rename an existing field
 - **Never allowed:** Remove a required field without a deprecation period
@@ -3348,6 +3368,7 @@ configuration — Portal has no `core_db` connection string — not just by conv
 ### Why PostgreSQL and not an alternative
 
 **Why not MySQL:**
+
 - Oban requires PostgreSQL. Oban uses `pg_advisory_locks` for job locking and
   `LISTEN/NOTIFY` for job scheduling. These are PostgreSQL-specific features
   with no MySQL equivalent.
@@ -3358,6 +3379,7 @@ configuration — Portal has no `core_db` connection string — not just by conv
   PostgreSQL-specific.
 
 **Why not CockroachDB or Spanner (distributed SQL):**
+
 - Distributed SQL systems sacrifice transaction isolation to achieve horizontal
   scale. CockroachDB's serialisable isolation has higher latency than
   PostgreSQL's for the single-region case (all Yagye infrastructure is in one
@@ -3371,6 +3393,7 @@ configuration — Portal has no `core_db` connection string — not just by conv
   warranted.
 
 **Why not MongoDB or another NoSQL store:**
+
 - NoSQL databases sacrifice ACID multi-document transactions for write
   scalability. The double-entry ledger requires atomicity across multiple rows
   (the ledger_entries row + its ledger_postings rows + the running balance
@@ -3384,6 +3407,7 @@ configuration — Portal has no `core_db` connection string — not just by conv
   "transaction" — which does not exist in the same form.
 
 **Why not SQLite:**
+
 - SQLite is single-writer. Oban requires concurrent writes from multiple job
   workers. Multiple Phoenix request processes writing simultaneously to a single
   SQLite file would serialise on the write lock.
@@ -3453,6 +3477,7 @@ Both applications use their respective migration tools:
 
 **Critical rule:** All production migrations must be **backwards-compatible**.
 The deployment sequence is:
+
 1. Deploy Core with migration (schema change applied)
 2. Old Core code runs against new schema (must be compatible)
 3. New Core code activates (cutover)
@@ -3469,14 +3494,14 @@ renaming columns, and dropping in-use indexes are all flagged before deployment.
 
 ## Further Reading
 
-| Document | What it covers |
-|---|---|
-| [system-overview.md](system-overview.md) | Component topology, API surfaces, security model summary |
-| [payment-flow.md](payment-flow.md) | Step-by-step payment lifecycle from API call to ledger settlement |
-| [data-flow.md](data-flow.md) | How data moves: outbox → projections → webhooks |
-| [docs/adr/](../adr/README.md) | All 26 Architecture Decision Records — the definitive "why" for each choice |
-| [docs/roadmap/remaining-features.md](../roadmap/remaining-features.md) | Every deferred feature: prerequisites, implementation approach, PSP relevance |
-| [docs/data-engineering/README.md](../data-engineering/README.md) | Lakehouse architecture, Floci, DuckDB, DataLakeIngestionWorker |
+| Document                                                                           | What it covers                                                                           |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [system-overview.md](system-overview.md)                                           | Component topology, API surfaces, security model summary                                 |
+| [payment-flow.md](payment-flow.md)                                                 | Step-by-step payment lifecycle from API call to ledger settlement                        |
+| [data-flow.md](data-flow.md)                                                       | How data moves: outbox → projections → webhooks                                          |
+| [docs/adr/](../adr/README.md)                                                      | All 26 Architecture Decision Records — the definitive "why" for each choice              |
+| [docs/roadmap/remaining-features.md](../roadmap/remaining-features.md)             | Every deferred feature: prerequisites, implementation approach, PSP relevance            |
+| [docs/data-engineering/README.md](../data-engineering/README.md)                   | Lakehouse architecture, Floci, DuckDB, DataLakeIngestionWorker                           |
 | [docs/data-engineering/ml-architecture.md](../data-engineering/ml-architecture.md) | The four ML models: routing predictor, risk scorer, reserve recommender, churn predictor |
-| [docs/schema/yagye-core.dbml](../schema/yagye-core.dbml) | Full Core database schema |
-| [docs/schema/yagye-portal.dbml](../schema/yagye-portal.dbml) | Full Portal database schema |
+| [docs/schema/yagye-core.dbml](../schema/yagye-core.dbml)                           | Full Core database schema                                                                |
+| [docs/schema/yagye-portal.dbml](../schema/yagye-portal.dbml)                       | Full Portal database schema                                                              |

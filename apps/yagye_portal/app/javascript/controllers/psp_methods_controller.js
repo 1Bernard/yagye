@@ -17,9 +17,13 @@ export default class extends Controller {
     const selected = select.options[select.selectedIndex]
     const supported = (selected.dataset.methods || "").split(",").filter(Boolean)
 
-    // If the placeholder option is selected, nothing is known yet — show all.
+    // Placeholder selected — show all rows unchecked.
     if (supported.length === 0) {
-      this.rowTargets.forEach(row => row.classList.remove("hidden"))
+      this.rowTargets.forEach(row => {
+        row.classList.remove("hidden")
+        const checkbox = row.querySelector("input[type=checkbox]")
+        if (checkbox) checkbox.checked = false
+      })
       return
     }
 
@@ -28,10 +32,10 @@ export default class extends Controller {
       const visible = supported.includes(method)
       row.classList.toggle("hidden", !visible)
 
-      // Uncheck hidden methods so they are not submitted.
-      if (!visible) {
-        const checkbox = row.querySelector("input[type=checkbox]")
-        if (checkbox) checkbox.checked = false
+      const checkbox = row.querySelector("input[type=checkbox]")
+      if (checkbox) {
+        // Auto-check supported methods; uncheck unsupported ones.
+        checkbox.checked = visible
       }
     })
   }

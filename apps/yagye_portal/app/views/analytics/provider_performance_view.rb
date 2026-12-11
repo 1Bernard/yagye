@@ -56,6 +56,8 @@ module Analytics
 
     private
 
+    CURRENCIES = %w[GHS USD EUR GBP].freeze
+
     def analytics_tabs
       q_params = {
         from:     (@from.to_date.iso8601 if @has_custom_range),
@@ -63,9 +65,26 @@ module Analytics
         currency: (@currency unless @currency == "GHS")
       }.compact
 
-      render UI::Tabs.new do |t|
-        t.tab "Fee Statement",       href: analytics_fee_statement_path(q_params),        active: false
-        t.tab "Channel Performance", href: analytics_provider_performance_path(q_params), active: true
+      div(class: "flex items-center justify-between gap-4 mb-1") do
+        render UI::Tabs.new do |t|
+          t.tab "Fee Statement",       href: analytics_fee_statement_path(q_params),        active: false
+          t.tab "Channel Performance", href: analytics_provider_performance_path(q_params), active: true
+        end
+        currency_switcher(base_path: :analytics_provider_performance_path, q_params: q_params)
+      end
+    end
+
+    def currency_switcher(base_path:, q_params:)
+      div(class: "flex items-center gap-1 bg-gray-100 rounded-lg p-0.5 flex-shrink-0") do
+        CURRENCIES.each do |cur|
+          active = cur == @currency
+          href   = send(base_path, q_params.merge(currency: cur == "GHS" ? nil : cur).compact)
+          a(href: href,
+            class: "px-3 py-1 rounded-md text-[12px] font-medium transition-all " \
+                   "#{ active ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700' }") do
+            plain cur
+          end
+        end
       end
     end
 

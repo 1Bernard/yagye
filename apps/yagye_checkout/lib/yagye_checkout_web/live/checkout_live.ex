@@ -908,7 +908,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
                                     <div><code>4000 0000 0000 0002</code> — Declined</div>
                                     <div><code>4000 0000 0000 9995</code> — Insufficient funds</div>
                                   </div>
-                                  <p style="margin-top:4px;font-size:0.7rem;opacity:0.75">Expiry: <code>12/28</code> · CVV: <code>123</code> · any name.</p>
+                                  <p style="margin-top:4px;font-size:0.7rem;opacity:0.75">Expiry: <code>12/28</code> · CVV: <code>123</code> · Postal code: <code>10001</code> · any name.</p>
                                 </div>
                               </div>
                               <% end %>
@@ -934,7 +934,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
                                         <div><code>4000 0000 0000 0002</code> — Declined</div>
                                         <div><code>4000 0000 0000 9995</code> — Insufficient funds</div>
                                       </div>
-                                      <p style="margin-top:4px;font-size:0.7rem;opacity:0.75">Expiry: <code>12/28</code> · CVV: <code>123</code> · any name.</p>
+                                      <p style="margin-top:4px;font-size:0.7rem;opacity:0.75">Expiry: <code>12/28</code> · CVV: <code>123</code> · Postal code: <code>10001</code> · any name.</p>
                                     </div>
                                   </div>
                                 <% end %>

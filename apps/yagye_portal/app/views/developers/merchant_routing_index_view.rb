@@ -4,11 +4,13 @@ module Developers
   class MerchantRoutingIndexView < ApplicationComponent
     include UI::Theme
 
-    def initialize(configurations:, kyb_locked: false, kyb_submitted: false, live_locked: false)
+    def initialize(configurations:, kyb_locked: false, kyb_submitted: false, live_locked: false,
+                   live_enabled: false)
       @configurations = configurations
       @kyb_locked     = kyb_locked
       @kyb_submitted  = kyb_submitted
       @live_locked    = live_locked
+      @live_enabled   = live_enabled
     end
 
     def view_template
@@ -32,7 +34,7 @@ module Developers
         if @kyb_locked
           render Shared::KybFeatureGate.new(feature: :merchant_routing, kyb_submitted: @kyb_submitted)
         elsif @live_locked
-          render Shared::LiveModeGate.new(feature: :merchant_routing)
+          render Shared::LiveModeGate.new(feature: :merchant_routing, live_enabled: @live_enabled)
         else
           info_banner
           configurations_section

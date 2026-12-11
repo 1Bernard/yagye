@@ -63,7 +63,29 @@ module Developers
 
     def new
       authorize :developers, :manage_keys?
-      render Developers::KeyFormView.new(mode: current_portal_mode)
+      sandbox = sandbox_allowed?
+      live    = live_mode_allowed?
+      # Honour an explicit hint from context links (e.g. "Generate one →" in a section).
+      # Fall back to best available mode when no hint given.
+      suggested = params[:suggested_mode].presence_in(%w[test sandbox live])
+      preselect = if suggested == "live" && live
+        "live"
+      elsif suggested == "sandbox" && sandbox
+        "sandbox"
+      elsif suggested == "test"
+        "test"
+      elsif live && current_portal_mode == "live"
+        "live"
+      elsif sandbox
+        "sandbox"
+      else
+        "test"
+      end
+      render Developers::KeyFormView.new(
+        mode:            preselect,
+        sandbox_enabled: sandbox,
+        live_enabled:    live
+      )
     end
 
     def create
@@ -72,6 +94,11 @@ module Developers
       if requested_mode == "live" && !live_mode_allowed?
         redirect_to developers_url(tab: "api_keys"),
                     alert: "Live mode has not been enabled for your account yet."
+        return
+      end
+      if requested_mode == "sandbox" && !sandbox_allowed?
+        redirect_to developers_url(tab: "api_keys"),
+                    alert: "Sandbox access has not been enabled for your account yet."
         return
       end
       result = CoreApiClient.new.create_api_key(
@@ -136,6 +163,11 @@ module Developers
     def live_mode_allowed?
       return false unless current_user.merchant_user?
       PortalMerchant.find_for(current_user.merchant_code)&.live_mode_enabled? || false
+    end
+
+    def sandbox_allowed?
+      return false unless current_user.merchant_user?
+      PortalMerchant.find_for(current_user.merchant_code)&.sandbox_enabled? || false
     end
 
     def key_params
