@@ -1088,10 +1088,10 @@ All consumers go through it — no consumer reads raw payload fields directly.
 | Core field / value | Portal ACL output | Reason |
 |---|---|---|
 | `state: "succeeded"` | `status: "paid"` | Core records a state-machine transition; Portal shows a customer-facing label |
-| `state: "chargebacked"` | `status: "refunded"` | Portal collapses two Core states into one display state |
+| `state: "chargebacked"` | `status: "chargebacked"` | Passes through unchanged — Portal surfaces the chargeback state directly |
 | `method: "card"` | `payment_method: "card"` | Avoid collision with Ruby's built-in `Object#method` |
 | `public_id: "pay_018e..."` | `core_payment_id: "pay_018e..."` | Portal's own primary key is different; the Core ID is a reference, not the PK |
-| `merchant_public_id: "mch_..."` | `merchant_code: "mch_..."` | Portal normalises key names to its own convention |
+| `merchant_code: "mch_..."` | `merchant_code: "mch_..."` | No translation — Core already emits `merchant_code`; Portal reads it verbatim |
 | `mode: "sandbox"` or `mode: "simulation"` | `mode: "test"` | Core has two non-live modes; Portal normalises to one for display |
 | `inserted_at` (Elixir) | `created_at` (Rails) | Each app uses its framework's convention — translation happens at the ACL boundary |
 
