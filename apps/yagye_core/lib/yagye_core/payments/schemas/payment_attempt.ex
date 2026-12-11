@@ -23,6 +23,7 @@ defmodule YagyeCore.Payments.Schemas.PaymentAttempt do
     field :raw_response, :map
     field :routing_configuration_id, Uniq.UUID
     field :routing_node_id, :string
+    field :credential_source, :string, default: "platform"
 
     belongs_to :payment, YagyeCore.Payments.Schemas.Payment
     belongs_to :provider, YagyeCore.Providers.Schemas.Provider
@@ -47,7 +48,8 @@ defmodule YagyeCore.Payments.Schemas.PaymentAttempt do
       :dispatched_at,
       :raw_response,
       :routing_configuration_id,
-      :routing_node_id
+      :routing_node_id,
+      :credential_source
     ])
     |> validate_required([:payment_id, :provider_id, :attempt_number, :idempotency_token])
     |> validate_inclusion(:state, @valid_states)

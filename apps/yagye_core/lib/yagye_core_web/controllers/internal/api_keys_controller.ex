@@ -10,7 +10,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.ApiKeysController do
   alias YagyeCore.Merchants
   alias YagyeCoreWeb.Controllers.ApiKeys.ApiKeyJSON
 
-  action_fallback YagyeCoreWeb.FallbackController
+  action_fallback(YagyeCoreWeb.FallbackController)
 
   def create(conn, %{"code" => merchant_code} = params) do
     with {:ok, merchant} <- Merchants.get_merchant(merchant_code),
@@ -53,14 +53,13 @@ defmodule YagyeCoreWeb.Controllers.Internal.ApiKeysController do
     end
   end
 
-  # Portal uses "test"/"live"; Core's YagyeMode uses "simulation"/"sandbox"/"live".
-  # "test" maps to "simulation" — Yagye's internal simulator, always available with no
-  # ops provisioning. "sandbox" (real provider staging) is an explicit advanced step.
+  # Portal sends "test"/"sandbox"/"live"; Core stores "simulation"/"sandbox"/"live".
   defp portal_mode_to_core(mode) do
     case mode do
       "test" -> "simulation"
+      "sandbox" -> "sandbox"
       "live" -> "live"
-      other -> other || "simulation"
+      _ -> "simulation"
     end
   end
 

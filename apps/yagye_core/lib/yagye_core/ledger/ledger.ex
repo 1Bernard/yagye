@@ -10,7 +10,6 @@ defmodule YagyeCore.Ledger do
   alias YagyeCore.Payments.Schemas.{Payment, PaymentAttempt}
   alias YagyeCore.Payouts.Schemas.Payout
   alias YagyeCore.Pricing.Schemas.FeeRecord
-  alias YagyeCore.Providers.Schemas.Provider
   alias YagyeCore.Reconciliation.Schemas.ReconciliationBreak
   alias YagyeCore.Repo
   alias YagyeCore.Reserves.Schemas.ReserveHold
@@ -28,13 +27,13 @@ defmodule YagyeCore.Ledger do
   # Debit  : settlement_pending — we are owed funds from the provider (asset ↑)
   # Credit : merchant_payable   — we owe the merchant net funds (liability ↑)
   #
-  # For external_psp providers, Yagye never holds the settlement float — the
-  # external PSP settles directly to the merchant. Skip the settlement entry;
-  # the orchestration fee is captured separately via post_fee_deduction.
+  # When the merchant supplied their own PSP credentials, the PSP settles directly
+  # to the merchant's account — Yagye never holds the float. Skip the settlement
+  # entry; the orchestration fee is captured separately via post_fee_deduction.
+  # For platform credentials (native rails and Yagye's own PSP accounts), Yagye
+  # collects and settles, so the full settlement entry is recorded.
   def post_payment_settled(%Payment{} = payment, %PaymentAttempt{} = attempt) do
-    provider = Repo.get!(Provider, attempt.provider_id)
-
-    if provider.kind == "external_psp" do
+    if attempt.credential_source == "merchant" do
       {:ok, :no_settlement}
     else
       do_post_payment_settled(payment, attempt)

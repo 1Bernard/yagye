@@ -17,7 +17,12 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
         {checkout_layout, merchant_name} =
           CheckoutSessions.fetch_session_display_context(session)
 
-        psp_context = Providers.resolve_checkout_psp_context(session.merchant_id, session.mode)
+        psp_context =
+          Providers.resolve_checkout_psp_context(
+            session.merchant_id,
+            session.mode,
+            session.currency
+          )
 
         conn
         |> put_status(:ok)

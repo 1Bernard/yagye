@@ -150,7 +150,8 @@ defmodule YagyeCore.Payments do
       method: payment.method,
       idempotency_token: Uniq.UUID.uuid7(),
       routing_configuration_id: Map.get(routing_meta, :configuration_id),
-      routing_node_id: routing_node_id_for(routing_meta)
+      routing_node_id: routing_node_id_for(routing_meta),
+      credential_source: Map.get(routing_meta, :credential_source, "platform")
     })
     |> Repo.insert()
   end
@@ -518,7 +519,7 @@ defmodule YagyeCore.Payments do
       fetch_payment_fee(p, provider_code_from_attempt(attempt))
     end)
     |> Multi.run(:fee_record, fn _repo, %{succeeded: p, fee: fee} ->
-      record_payment_fee(attempt.id, p, fee, provider_kind_from_attempt(attempt))
+      record_payment_fee(attempt.id, p, fee, attempt.credential_source)
     end)
     |> Multi.run(:payment_customer, fn _repo, %{succeeded: p} -> fetch_payment_customer(p) end)
     |> Multi.insert(:succeeded_outbox, fn %{succeeded: p, fee_record: fr, payment_customer: c} ->
@@ -956,11 +957,11 @@ defmodule YagyeCore.Payments do
     end
   end
 
-  defp record_payment_fee(_attempt_id, _payment, nil, _provider_kind),
+  defp record_payment_fee(_attempt_id, _payment, nil, _credential_source),
     do: {:ok, nil}
 
-  defp record_payment_fee(attempt_id, payment, fee, provider_kind) do
-    fee_kind = if provider_kind == "external_psp", do: "orchestration_fee", else: "psp_margin"
+  defp record_payment_fee(attempt_id, payment, fee, credential_source) do
+    fee_kind = if credential_source == "merchant", do: "orchestration_fee", else: "psp_margin"
 
     Pricing.record_fee(
       "payment_attempt",

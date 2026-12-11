@@ -75,8 +75,15 @@ defmodule YagyeCore.Providers do
 
         with {:ok, provider} <- fetch_provider_by_id(provider_id),
              :ok <- check_currency_support(provider, currency),
-             {:ok, credential_map} <- fetch_credential(provider_id, merchant_id, mode) do
-          meta = %{source: :rule, rule_id: rule_id, configuration_id: config_id}
+             {:ok, {credential_map, cred_source}} <-
+               fetch_credential(provider_id, merchant_id, mode) do
+          meta = %{
+            source: :rule,
+            rule_id: rule_id,
+            configuration_id: config_id,
+            credential_source: cred_source
+          }
+
           {:ok, {provider, credential_map, meta}}
         else
           {:error, :currency_not_supported} ->
@@ -127,8 +134,10 @@ defmodule YagyeCore.Providers do
         {:error, {:no_provider_for_mode, mode}}
 
       conn ->
-        with {:ok, credential_map} <- fetch_credential(conn.provider_id, merchant_id, mode) do
-          {:ok, {conn.provider, credential_map, %{source: :static}}}
+        with {:ok, {credential_map, cred_source}} <-
+               fetch_credential(conn.provider_id, merchant_id, mode) do
+          {:ok,
+           {conn.provider, credential_map, %{source: :static, credential_source: cred_source}}}
         end
     end
   end
@@ -171,7 +180,10 @@ defmodule YagyeCore.Providers do
   # PaymentStatusCheckWorker to re-auth with the exact same provider that
   # handled the original attempt, bypassing routing evaluation.
   def fetch_credential_for_status_check(provider_id, merchant_id, mode) do
-    fetch_credential(provider_id, merchant_id, mode)
+    case fetch_credential(provider_id, merchant_id, mode) do
+      {:ok, {credential_map, _source}} -> {:ok, credential_map}
+      error -> error
+    end
   end
 
   def get_simulation_credential do
@@ -190,7 +202,7 @@ defmodule YagyeCore.Providers do
   # (e.g. Stripe.js for card entry when Stripe is the card provider).
   # Only card, mobile_money, and bank_transfer are resolved.
   # Simulation mode always routes to the simulator — public_key will be nil.
-  def resolve_checkout_psp_context(merchant_id, mode) do
+  def resolve_checkout_psp_context(merchant_id, mode, currency \\ "GHS") do
     methods = [
       {"card", %{}},
       {"mobile_money", %{"network" => "MTN"}},
@@ -202,7 +214,7 @@ defmodule YagyeCore.Providers do
         mode: mode,
         merchant_id: merchant_id,
         method: method,
-        currency: "GHS",
+        currency: currency,
         amount: 100,
         metadata: meta
       }
@@ -415,6 +427,9 @@ defmodule YagyeCore.Providers do
 
   # Fetch platform-level credential (merchant_id IS NULL). Used for simulator and
   # native-rail platform keys where no merchant scope is needed.
+  # Returns {:ok, {credential_map, credential_source}} where credential_source is
+  # "platform" (Yagye's own PSP account, Yagye is responsible for settlement) or
+  # "merchant" (merchant's own PSP account, PSP settles directly to merchant).
   defp fetch_credential(provider_id, nil, mode) do
     credential =
       from(c in ProviderCredential,
@@ -428,8 +443,13 @@ defmodule YagyeCore.Providers do
       |> Repo.one()
 
     case credential do
-      nil -> {:error, :no_credential}
-      cred -> decrypt_credential(cred)
+      nil ->
+        {:error, :no_credential}
+
+      cred ->
+        with {:ok, map} <- decrypt_credential(cred) do
+          {:ok, {map, "platform"}}
+        end
     end
   end
 
@@ -448,8 +468,15 @@ defmodule YagyeCore.Providers do
       |> Repo.one()
 
     case credential do
-      nil -> {:error, :no_credential}
-      cred -> decrypt_credential(cred)
+      nil ->
+        {:error, :no_credential}
+
+      cred ->
+        source = if is_nil(cred.merchant_id), do: "platform", else: "merchant"
+
+        with {:ok, map} <- decrypt_credential(cred) do
+          {:ok, {map, source}}
+        end
     end
   end
 
