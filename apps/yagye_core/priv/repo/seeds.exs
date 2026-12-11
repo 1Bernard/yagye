@@ -109,11 +109,36 @@ case Repo.get_by(Merchant, legal_name: "Yagye Admin") do
     """)
 end
 
-# ── 7. External PSP providers (Model B — no platform credentials) ─────────────
-# These providers are used when enterprise merchants bring their own PSP accounts.
-# Credentials are merchant-level (provider_credentials.merchant_id IS NOT NULL).
-# Platform-level credentials are NOT seeded — Yagye does not hold Flutterwave
-# or Paystack API keys on behalf of all merchants.
+# ── 7. External PSP providers ─────────────────────────────────────────────────
+# External PSPs are used in two distinct ways:
+#
+#   A. PLATFORM-LEVEL (Model A — Yagye is the PSP)
+#      Yagye holds its own account with the external PSP (provider_credentials.merchant_id = nil).
+#      Money flows: Customer → PSP → Yagye's settlement account → Yagye distributes to merchant.
+#      Yagye is responsible for settlement. Fee kind = "psp_margin".
+#
+#      How to add: store credentials with merchant_id: nil via the ops portal, Seeds, or
+#      Secrets Manager. Update routing_rules so these providers have priority.
+#
+#   B. MERCHANT-LEVEL (Model B — merchant brings their own PSP)
+#      An enterprise merchant connects their own Stripe/Paystack/Flutterwave account
+#      (provider_credentials.merchant_id = that merchant's ID).
+#      Money flows: Customer → Merchant's PSP → Merchant's bank (Yagye not in money flow).
+#      Yagye charges orchestration_fee only; no settlement entry in the ledger.
+#
+# credential_source on payment_attempts captures which path was taken at dispatch time:
+#   "platform"  → provider_credentials.merchant_id IS NULL
+#   "merchant"  → provider_credentials.merchant_id IS NOT NULL
+#
+# TRANSITION PATH (future, no code changes needed):
+# When Yagye acquires a direct bank acquiring relationship, add a new provider
+# with kind: "direct_acquirer", store platform-level credentials, raise its routing
+# priority above Paystack/Stripe, and the system automatically shifts card volume.
+#
+# Provider records are seeded below; platform-level credentials are NOT seeded here
+# because they contain real API keys that belong in Secrets Manager (live) or the
+# ops portal credential form (sandbox). Merchant-level credentials are always entered
+# by the merchant themselves via the portal.
 
 [
   %{

@@ -1,6 +1,6 @@
 # Payment Lifecycle
 
-**Last updated:** 2026-10-18
+**Last updated:** 2026-12-11
 
 This document traces a mobile money payment from the merchant's API call through
 to settlement. It is the most important flow in the system — everything else
@@ -221,19 +221,93 @@ double-charging on Oban retries.
 
 ## Ledger entries produced by a successful payment
 
-Every successful payment produces two atomic double-entry pairs (plus an optional rolling reserve pair if configured for the merchant). The double-entry invariant (`SUM(debits) == SUM(credits)`) is enforced by `Ledger.post_double_entry/1` and a `DEFERRABLE INITIALLY DEFERRED` PostgreSQL constraint trigger:
+Every successful payment produces two atomic double-entry pairs (plus an optional rolling reserve pair if configured for the merchant). The double-entry invariant (`SUM(debits) == SUM(credits)`) is enforced by `Ledger.post_double_entry/1` and a `DEFERRABLE INITIALLY DEFERRED` PostgreSQL constraint trigger.
+
+**When `credential_source = 'platform'` (Yagye holds the PSP account — Model A):**
 
 1. **`payment_received`** (`source_type: "payment"`):
    - **DR** `settlement_pending` (`amount`) — funds confirmed by PSP awaiting settlement sweep.
    - **CR** `merchant_payable` (`amount`) — gross payment credited to the merchant's payable balance.
-2. **`fee_charged`** (`source_type: "fee_record"`):
+2. **`fee_charged`** (`source_type: "fee_record"`, `fee_kind: "psp_margin"`):
    - **DR** `merchant_payable` (`fee_amount`) — platform fee deducted from the merchant's payable balance.
    - **CR** `processing_revenue` (`fee_amount`) — Yagye earns the platform processing fee.
 3. **`reserve_hold`** (optional, `source_type: "reserve_hold"`):
    - **DR** `reserve_recovery` (`reserve_amount`)
    - **CR** `merchant_reserve` (`reserve_amount`)
 
+**When `credential_source = 'merchant'` (merchant's own PSP account — Model B):**
+
+Entries 1 and 3 are **skipped** — the PSP settles directly to the merchant's bank;
+Yagye never holds these funds and has no settlement obligation.
+
+2. **`fee_charged`** (`source_type: "fee_record"`, `fee_kind: "orchestration_fee"`):
+   - **DR** `merchant_payable` (`fee_amount`) — orchestration fee charged.
+   - **CR** `processing_revenue` (`fee_amount`) — Yagye earns orchestration revenue.
+
 If the payment is later refunded (`Disputes.create_refund/2` or `Disputes.approve_refund/3`), `Ledger.post_refund/2` reverses the principal (`DR merchant_payable`, `CR settlement_pending`) and `Ledger.post_fee_reversal/2` reverses the proportional fee (`DR processing_revenue`, `CR merchant_payable`).
+
+---
+
+## Platform vs merchant PSP credentials (`credential_source`)
+
+Yagye operates in two distinct modes depending on **whose PSP account was used to
+process a payment**. The `payment_attempts.credential_source` field captures this
+at dispatch time and drives settlement and fee logic downstream.
+
+### Model A — Platform credentials (`credential_source = 'platform'`)
+
+Yagye holds its own account with the external PSP (`provider_credentials.merchant_id IS NULL`).
+
+```
+Customer pays
+    → Yagye's Paystack / Stripe / MTN account processes it
+    → PSP settles to Yagye's settlement bank account
+    → Yagye distributes net to merchant (via payout batch)
+```
+
+**Who is responsible for settlement:** Yagye.
+**Ledger:** full double-entry (`payment_received` + `fee_charged`) is posted.
+**Fee kind:** `psp_margin` — Yagye charges the merchant the spread between what
+it pays the PSP and its pricing plan rate.
+
+This applies to **all native rails** (MTN MoMo, AirtelTigo, Telecel) and to any
+external PSP where Yagye holds the platform-level account (Paystack for GHS cards,
+Stripe for USD cards, etc.).
+
+### Model B — Merchant credentials (`credential_source = 'merchant'`)
+
+An enterprise merchant connects their own PSP account
+(`provider_credentials.merchant_id IS NOT NULL`).
+
+```
+Customer pays
+    → Merchant's own Stripe / Paystack account processes it
+    → PSP settles directly to merchant's bank (Yagye not in money flow)
+    → Yagye charges orchestration fee only
+```
+
+**Who is responsible for settlement:** the merchant's PSP, not Yagye.
+**Ledger:** settlement entry is **skipped** — Yagye never held these funds.
+**Fee kind:** `orchestration_fee` — Yagye charges for routing + orchestration only.
+
+### Why `provider.kind` is not the right discriminator
+
+`provider.kind == "external_psp"` was the previous check and was wrong. Paystack
+is `external_psp` kind even when Yagye holds the platform account. Using kind
+would skip the settlement entry for all Paystack payments, including those where
+Yagye IS responsible for settlement (Model A). `credential_source`, stamped at
+dispatch time from `provider_credentials.merchant_id`, is the correct signal.
+
+### Transition to direct acquiring (future, no code changes needed)
+
+When Yagye acquires a direct bank acquiring relationship:
+
+1. Add a new provider (`kind: "direct_acquirer"`) in the DB.
+2. Store Yagye's acquiring credentials with `merchant_id: nil` (platform-level).
+3. Set a higher routing priority than Paystack/Stripe for card methods.
+4. Card volume shifts automatically via the routing engine — no code changes needed.
+   The `credential_source` will continue to be `'platform'` for these payments,
+   and the full settlement and fee logic remains identical.
 
 ---
 
