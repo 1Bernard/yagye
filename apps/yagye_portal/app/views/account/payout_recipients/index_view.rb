@@ -4,6 +4,7 @@ module Account
   module PayoutRecipients
     class IndexView < ApplicationComponent
       include UI::Theme
+      include Settings::SidebarConcern
 
       NETWORK_LABELS = {
         "mtn"        => "MTN Mobile Money",
@@ -37,9 +38,12 @@ module Account
         [ "Guaranty Trust Bank Ghana",         "GTB"      ]
       ].freeze
 
-      def initialize(recipients: [])
-        @recipients = recipients
+      def initialize(recipients: [], current_user: nil)
+        @recipients   = recipients
+        @current_user = current_user
       end
+
+      def settings_active_tab = "payout_recipients"
 
       def view_template
         render Layout::Shell.new(
@@ -50,7 +54,10 @@ module Account
             { label: "Payout Recipients" }
           ]
         ) do
-          recipients_card
+          div(class: "flex gap-10 items-start") do
+            settings_sidebar
+            div(class: "flex-1 min-w-0") { recipients_card }
+          end
         end
       end
 

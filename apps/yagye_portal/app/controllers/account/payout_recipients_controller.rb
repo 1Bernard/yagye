@@ -8,7 +8,7 @@ module Account
       authorize :payout_recipients, :index?
       result = CoreApiClient.new.list_payout_recipients(current_user.merchant_code)
       @recipients = result.success? ? Array(result.body["data"]) : []
-      render Account::PayoutRecipients::IndexView.new(recipients: @recipients)
+      render Account::PayoutRecipients::IndexView.new(recipients: @recipients, current_user: current_user)
     end
 
     def new
