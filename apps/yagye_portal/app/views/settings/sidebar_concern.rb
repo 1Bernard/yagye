@@ -2,6 +2,8 @@
 
 module Settings
   module SidebarConcern
+    include UI::Theme
+
     # The active key used to highlight the current settings tab.
     # Override in the including view if needed.
     def settings_active_tab = nil
