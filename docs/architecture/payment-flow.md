@@ -298,16 +298,26 @@ would skip the settlement entry for all Paystack payments, including those where
 Yagye IS responsible for settlement (Model A). `credential_source`, stamped at
 dispatch time from `provider_credentials.merchant_id`, is the correct signal.
 
-### Transition to direct acquiring (future, no code changes needed)
+### Path to direct rails — GhIPSS and beyond (no code changes needed)
 
-When Yagye acquires a direct bank acquiring relationship:
+Yagye's goal is regulatory recognition as a PSP in Ghana, which unlocks GhIPSS
+membership and direct access to Ghana's national payment infrastructure. This
+eliminates the need for Paystack/Stripe as intermediaries for GHS volume:
 
-1. Add a new provider (`kind: "direct_acquirer"`) in the DB.
-2. Store Yagye's acquiring credentials with `merchant_id: nil` (platform-level).
-3. Set a higher routing priority than Paystack/Stripe for card methods.
-4. Card volume shifts automatically via the routing engine — no code changes needed.
-   The `credential_source` will continue to be `'platform'` for these payments,
-   and the full settlement and fee logic remains identical.
+- **GhIPSS Instant Pay (GIP)** replaces bank-transfer PSPs for real-time credits.
+- **NRT (National Redemption Token)** gives Yagye direct card acquiring
+  (Visa/Mastercard) — no Paystack needed for GHS cards.
+- **GhIPSS ACH** covers batch bank transfers.
+- **MoMo interoperability** via GhIPSS means a single connection instead of
+  per-operator agreements with MTN, AirtelTigo, and Telecel separately.
+
+**How the routing engine handles the transition — no code changes needed:**
+
+1. Add a new provider row (`kind: "direct_acquirer"`) in the DB.
+2. Store Yagye's GhIPSS/acquiring credentials with `merchant_id: nil` (platform-level).
+3. Set a higher routing priority than Paystack/Stripe for the relevant methods.
+4. Volume shifts automatically — `credential_source` remains `'platform'` and the
+   full settlement and ledger logic is identical to today's Model A flows.
 
 ---
 

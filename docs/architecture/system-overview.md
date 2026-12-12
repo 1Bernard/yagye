@@ -11,19 +11,44 @@ other architecture document.
 ## What Yagye is
 
 Yagye is a **Payment Service Provider (PSP)** built for the West African market.
+The goal is full regulatory recognition as a PSP/payment processor in Ghana and
+eventually across West Africa — not to be a middleman sitting on top of other PSPs.
 
-**Model A (current):** Yagye is the PSP — it holds float accounts, KYBs merchants,
-and routes payments through its own provider network. This includes:
-- Native rails: MTN MoMo, AirtelTigo, Telecel (direct network agreements).
-- External PSPs: Paystack (GHS cards), Stripe (USD cards), Flutterwave — where
-  Yagye holds the platform-level PSP account. Funds flow to Yagye's settlement
-  account; Yagye is responsible for disbursing to merchants. `credential_source =
-  'platform'` on the `payment_attempts` table identifies this path.
+### Provider strategy and the path to direct rails
 
-**Model B (P22+):** Yagye additionally acts as an orchestration layer for large
-enterprise merchants who connect their own PSP accounts. The PSP settles directly
-to the merchant's bank; Yagye charges an orchestration fee only and has no
-settlement responsibility. `credential_source = 'merchant'` identifies this path.
+**Today (bootstrap phase):** Yagye holds platform-level accounts with network
+operators and external PSPs to process payments while awaiting full regulatory
+status. This is a pragmatic starting point, not the destination:
+
+- **Native rails** — MTN MoMo, AirtelTigo, Telecel via direct network agreements.
+  These are already Yagye's own rails; no intermediary involved.
+- **External PSPs** (Paystack, Stripe, Flutterwave) — Yagye holds the
+  platform-level account; funds settle to Yagye's account and Yagye disburses to
+  merchants. `credential_source = 'platform'` identifies this path. These fill
+  gaps (GHS cards, USD) until Yagye has direct access.
+
+**Medium term — GhIPSS membership and direct acquiring:** Once Yagye obtains
+full regulatory recognition from the Bank of Ghana and becomes a GhIPSS member,
+it gains access to Ghana's national payment infrastructure directly:
+
+- **GhIPSS Instant Pay (GIP)** — real-time bank-to-bank transfers
+- **NRT (National Redemption Token)** — direct card acquiring (Visa/Mastercard)
+  without routing through Paystack
+- **GhIPSS ACH** — batch bank transfers
+- **MoMo interoperability** — settle across all networks via a single connection
+  instead of per-network agreements
+
+At that point, Paystack and Stripe become redundant for GHS volume. The routing
+engine will automatically prefer the new direct-acquiring provider (higher
+priority, `kind: "direct_acquirer"`, platform-level credentials) with no code
+changes needed. `credential_source` stays `'platform'` throughout.
+
+**Model B (P22+, enterprise add-on):** Large enterprise merchants who already
+have their own PSP accounts can connect them. Yagye orchestrates routing and
+charges an orchestration fee; the PSP settles directly to the merchant's bank
+and Yagye has no settlement responsibility. `credential_source = 'merchant'`
+identifies this path. This is a product feature for specific enterprise use cases,
+not Yagye's primary operating model.
 
 The `credential_source` field on `payment_attempts` is set at dispatch time based
 on `provider_credentials.merchant_id`: `nil` → `'platform'`; set → `'merchant'`.
