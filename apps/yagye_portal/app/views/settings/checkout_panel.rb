@@ -34,9 +34,6 @@ module Settings
       div(class: "bg-white border border-gray-100 rounded-2xl overflow-hidden") do
         div(class: "px-6 py-5 border-b border-gray-100") do
           p(class: TYPE_TITLE) { plain "Checkout Methods" }
-          p(class: "#{TYPE_CAPTION} mt-[3px]") do
-            plain "Payment methods available on your checkout. Ordering and routing are managed by Yagye."
-          end
         end
 
         div(class: "divide-y divide-gray-50") do
