@@ -18,9 +18,8 @@ defmodule YagyeCoreWeb.Controllers.Internal.PayoutsController do
 
   def create(conn, %{"merchant_code" => merchant_code} = params) do
     with {:ok, merchant} <- Merchants.get_merchant(merchant_code),
-         {:ok, destination} <- resolve_destination(merchant.id, params),
-         {:ok, payout} <-
-           Payouts.create_payout(merchant.id, build_attrs(params, merchant, destination)) do
+         {:ok, attrs} <- build_payout_attrs(merchant, params),
+         {:ok, payout} <- Payouts.create_payout(merchant.id, attrs) do
       conn
       |> put_status(201)
       |> json(%{
@@ -29,7 +28,8 @@ defmodule YagyeCoreWeb.Controllers.Internal.PayoutsController do
         amount: payout.amount,
         currency: payout.currency,
         mode: payout.mode,
-        destination_type: payout.destination_type
+        destination_type: payout.destination_type,
+        is_disbursement: payout.is_disbursement
       })
     else
       {:error, :not_found} ->
@@ -47,6 +47,13 @@ defmodule YagyeCoreWeb.Controllers.Internal.PayoutsController do
           }
         })
 
+      {:error, :recipient_not_found} ->
+        conn
+        |> put_status(422)
+        |> json(%{
+          error: %{code: "recipient_not_found", message: "Recipient not found or inactive"}
+        })
+
       {:error, %Ecto.Changeset{} = cs} ->
         conn
         |> put_status(422)
@@ -54,6 +61,27 @@ defmodule YagyeCoreWeb.Controllers.Internal.PayoutsController do
 
       {:error, reason} ->
         conn |> put_status(422) |> json(%{error: %{code: to_string(reason)}})
+    end
+  end
+
+  # Builds attrs for a disbursement (recipient_id path) or an ops payout (destination_id path).
+  defp build_payout_attrs(merchant, %{"recipient_id" => recipient_public_id} = params)
+       when is_binary(recipient_public_id) and recipient_public_id != "" do
+    base = %{
+      mode: params["mode"] || "simulation",
+      amount: parse_amount(params["amount"]),
+      currency: params["currency"] || "GHS",
+      scheduled_for: Date.utc_today(),
+      recipient_id: recipient_public_id,
+      merchant_id: merchant.id
+    }
+
+    {:ok, base}
+  end
+
+  defp build_payout_attrs(merchant, params) do
+    with {:ok, destination} <- resolve_destination(merchant.id, params) do
+      {:ok, build_attrs(params, merchant, destination)}
     end
   end
 

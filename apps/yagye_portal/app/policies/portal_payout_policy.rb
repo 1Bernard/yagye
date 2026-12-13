@@ -9,6 +9,7 @@ class PortalPayoutPolicy < ApplicationPolicy
     end
   end
 
-  def index? = user.permitted?("payouts.view")
-  def show?  = user.permitted?("payouts.view")
+  def index?  = user.permitted?("payouts.view")
+  def show?   = user.permitted?("payouts.view")
+  def create? = user.permitted?("payouts.disburse")
 end

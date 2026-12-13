@@ -242,8 +242,10 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
     post "settlements/:id/reject-dispatch",                  to: "settlement_dispatches#reject",               as: :reject_dispatch_settlement
 
     # Disbursements — third-party payouts initiated by marketplace merchants
-    get "disbursements",        to: "disbursements#index", as: :disbursements
-    get "disbursements/:id",    to: "disbursements#show",  as: :disbursement
+    get  "disbursements",        to: "disbursements#index",  as: :disbursements
+    get  "disbursements/new",    to: "disbursements#new",    as: :new_disbursement
+    post "disbursements",        to: "disbursements#create"
+    get  "disbursements/:id",    to: "disbursements#show",   as: :disbursement
   end
 
   scope module: "payments" do

@@ -5,11 +5,12 @@ module Payments
     class IndexView < ApplicationComponent
       include UI::Theme
 
-      def initialize(disbursements:, pagy:, state_filter: nil, stats: {})
+      def initialize(disbursements:, pagy:, state_filter: nil, stats: {}, recipients: [])
         @disbursements = disbursements
         @pagy          = pagy
         @state_filter  = state_filter
         @stats         = stats
+        @recipients    = recipients
       end
 
       def view_template
@@ -21,7 +22,15 @@ module Payments
           render UI::PageHeader.new(
             title:    "Disbursements",
             subtitle: "Funds sent directly to third-party recipients."
-          )
+          ) do
+            if policy(PortalPayout).create? && current_user.merchant_user? && @recipients.any?
+              render UI::Button.new(variant: :primary, href: new_disbursement_path,
+                                   data: { turbo_frame: "drawer-frame" }) do
+                render UI::Icon.new(:plus, class: ICON_SM)
+                plain "New disbursement"
+              end
+            end
+          end
 
           stat_band
           disbursements_table

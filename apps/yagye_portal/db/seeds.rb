@@ -49,6 +49,7 @@ PERMISSION_DEFS = [
   { key: "payouts.view",              resource: "payouts",         action: "view",              description: "View payout list and payout details." },
   { key: "payouts.request",           resource: "payouts",         action: "request",           description: "Submit an early payout request for ops review." },
   { key: "payouts.review_requests",   resource: "payouts",         action: "review_requests",   description: "Approve or reject merchant early payout requests." },
+  { key: "payouts.disburse",          resource: "payouts",         action: "disburse",          description: "Initiate a disbursement directly to a pre-approved payout recipient." },
   # settlements
   { key: "settlements.view",             resource: "settlements", action: "view",             description: "View settlement runs and reconciliation break details." },
   { key: "settlements.approve_dispatch", resource: "settlements", action: "approve_dispatch", description: "Approve or reject a settlement batch before bank dispatch." },
@@ -101,7 +102,7 @@ GRANT_MATRIX = {
   "merchant_owner" => %w[
     payments.view payments.view_customer_pii payments.refund payments.export payments.manage
     disputes.view disputes.submit_evidence disputes.approve_evidence
-    payouts.view payouts.request
+    payouts.view payouts.request payouts.disburse
     settlements.view
     account.manage_payout_destinations
     developers.view_api_keys developers.manage_api_keys developers.manage_webhooks developers.manage_allowlists
@@ -110,7 +111,7 @@ GRANT_MATRIX = {
   "merchant_finance" => %w[
     payments.view payments.export payments.manage
     disputes.view disputes.submit_evidence
-    payouts.view payouts.request
+    payouts.view payouts.request payouts.disburse
     settlements.view
     team.view
   ],

@@ -102,6 +102,13 @@ class CoreApiClient
            destination_id: destination_id }.compact)
   end
 
+  # POST /internal/merchants/:merchant_code/payouts (disbursement to a payout recipient)
+  def create_disbursement(merchant_code:, recipient_id:, amount:, currency:, mode:, initiated_by:)
+    post("/internal/merchants/#{merchant_code}/payouts",
+         { recipient_id: recipient_id, amount: amount, currency: currency,
+           mode: mode, requested_by: initiated_by })
+  end
+
   # GET /internal/payouts/ledger-gaps
   def list_payout_ledger_gaps(mode: nil, limit: 100)
     get("/internal/payouts/ledger-gaps", { mode: mode, limit: limit }.compact)
