@@ -25,9 +25,9 @@ module Settings
         groups << {
           label: "Finance",
           items: [
-            { key: "payouts",         label: "Payouts",          icon: :trending_up },
-            { key: "payment_methods", label: "Payment Methods",  icon: :credit_card },
-            { key: "receipt",         label: "Receipts",         icon: :file }
+            { key: "payouts",   label: "Payouts",   icon: :trending_up },
+            { key: "checkout", label: "Checkout",  icon: :credit_card },
+            { key: "receipt",  label: "Receipts",  icon: :file }
           ]
         }
         groups << {

@@ -344,7 +344,6 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
     patch "settings/profile",              to: "settings#update_profile",       as: :settings_profile
     patch "settings/password",             to: "settings#update_password",      as: :settings_password
     patch "settings/notifications",        to: "settings#update_notifications",  as: :settings_notifications
-    patch "settings/payment-methods",      to: "settings#update_payment_methods", as: :settings_payment_methods
     get   "settings/receipt",              to: "settings#receipt_settings",       as: :settings_receipt
     patch "settings/receipt",              to: "settings#update_receipt_settings", as: :settings_update_receipt
 

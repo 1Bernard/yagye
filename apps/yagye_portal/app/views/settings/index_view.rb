@@ -10,7 +10,7 @@ module Settings
                    kyb_application: nil, merchant: nil, audit_events: [], sso_configs: [], tier: 1,
                    active_sessions: [], current_session_digest: nil,
                    payout_controls: {}, payout_destinations: [], next_value_date: nil,
-                   unsettled_amount: 0, payout_currency: "GHS", allowed_methods: nil,
+                   unsettled_amount: 0, payout_currency: "GHS",
                    psp_connections: [], receipt_settings: nil,
                    password_error: nil, password_error_field: nil)
       @tab                    = tab
@@ -34,7 +34,6 @@ module Settings
       @next_value_date        = next_value_date
       @unsettled_amount       = unsettled_amount
       @payout_currency        = payout_currency
-      @allowed_methods        = allowed_methods
       @psp_connections        = psp_connections
       @receipt_settings       = receipt_settings
       @password_error         = password_error
@@ -95,8 +94,8 @@ module Settings
                   merchant_code:    @current_user.merchant_code
                 )
               end
-            when "payment_methods"
-              render Settings::PaymentMethodsPanel.new(allowed_methods: @allowed_methods, psp_connections: @psp_connections) if @current_user&.merchant_user?
+            when "checkout"
+              render Settings::CheckoutPanel.new(psp_connections: @psp_connections) if @current_user&.merchant_user?
             when "receipt"
               render Settings::ReceiptPanel.new(settings: @receipt_settings || {}) if @current_user&.merchant_user?
             end
