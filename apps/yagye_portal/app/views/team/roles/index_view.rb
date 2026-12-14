@@ -16,7 +16,7 @@ module Team
 
       def view_template
         render Layout::Shell.new(
-          active_nav: :team_roles,
+          active_nav: :team_users,
           title:      "Roles & Permissions",
           breadcrumbs: [ { label: "Roles & Permissions" } ]
         ) do
