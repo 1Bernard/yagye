@@ -19,7 +19,7 @@ module Payments
             subtitle: "Import MNO settlement CSV report for automated reconciliation.",
             category: "Reconciliation",
             icon:     :upload,
-            palette:  "green"
+            palette:  "brand"
           )
 
           form(action: reconciliation_upload_report_path,
@@ -51,7 +51,7 @@ module Payments
             end
           end
 
-          # Sticky bottom action footer (Cancel + green Upload button matching reference)
+          # Sticky bottom action footer
           div(class: "mt-auto flex-shrink-0 sticky bottom-0 z-10 border-t border-gray-100 bg-white px-6 py-4 flex items-center justify-end gap-2.5") do
             button(type: "button",
                    class: "px-4 py-2 rounded-lg border border-gray-200 bg-white text-[13px] font-medium " \
@@ -64,8 +64,8 @@ module Payments
                    form: "upload-report-form",
                    disabled: true,
                    class: "px-5 py-2 rounded-lg text-[13px] font-semibold text-white transition-all " \
-                          "cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-95 border-0",
-                   style: "background:#16a34a",
+                          "cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90 " \
+                          "bg-[#3D47F5] border-0",
                    data: { upload_report_target: "submitBtn" }) do
               plain "Upload"
             end
@@ -100,7 +100,7 @@ module Payments
           button(type: "button",
                  class: "text-[12.5px] bg-transparent border-0 p-0 cursor-pointer text-left text-gray-500 hover:text-gray-700",
                  data: { action: "click->upload-report#downloadSample" }) do
-            span(class: "font-semibold hover:underline", style: "color:#16a34a") { plain "Download" }
+            span(class: "font-semibold hover:underline text-[#3D47F5]") { plain "Download" }
             plain " sample data for file upload"
           end
         end
@@ -110,7 +110,7 @@ module Payments
         div(class: "rounded-xl border border-gray-200 bg-white px-4 py-3.5 transition-all",
             data: { upload_report_target: "fileCard" }) do
           div(class: "flex items-start gap-3") do
-            # Green Excel/CSV spreadsheet icon
+            # CSV file badge
             div(class: "mt-0.5 flex-shrink-0") do
               spreadsheet_badge(size: :md)
             end
@@ -162,7 +162,7 @@ module Payments
               data: { upload_report_target: "progressRow" }) do
             div(class: "flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden") do
               div(class: "h-full rounded-full transition-all duration-150",
-                  style: "width:0%;background:#16a34a",
+                  style: "width:0%;background:#3D47F5",
                   data: { upload_report_target: "progressBar" })
             end
             span(class: "text-[11px] font-medium text-gray-400 tabular-nums w-8 text-right",
@@ -206,18 +206,14 @@ module Payments
         end
       end
 
-      # Renders the green Excel/CSV spreadsheet icon with an "X" sheet emblem
       def spreadsheet_badge(size: :md)
         if size == :xs
-          div(class: "w-4 h-4 rounded-[3px] flex items-center justify-center flex-shrink-0 text-white font-bold text-[8.5px] leading-none select-none",
-              style: "background:#16a34a") do
+          div(class: "w-4 h-4 rounded-[3px] flex items-center justify-center flex-shrink-0 text-white font-bold text-[8.5px] leading-none select-none bg-[#3D47F5]") do
             plain "X"
           end
         else
-          div(class: "relative w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 select-none",
-              style: "background:rgba(22,163,74,0.08);border:1px solid rgba(22,163,74,0.18)") do
-            div(class: "w-5 h-5 rounded-[4px] flex items-center justify-center text-white font-extrabold text-[10px] leading-none shadow-2xs",
-                style: "background:#16a34a") do
+          div(class: "relative w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 select-none bg-[#3D47F5]/[0.08] border border-[#3D47F5]/[0.18]") do
+            div(class: "w-5 h-5 rounded-[4px] flex items-center justify-center text-white font-extrabold text-[10px] leading-none shadow-2xs bg-[#3D47F5]") do
               plain "X"
             end
           end
