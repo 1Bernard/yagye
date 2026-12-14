@@ -87,14 +87,14 @@ module Layout
       end
     end
 
-    # ── Right: help · notifications · settings · user avatar ─────────────────
+    # ── Right: notifications · settings · help ───────────────────────────────
+    # Identity and sign-out live in the sidebar bottom dock.
 
     def right_actions
       div(style: "display:flex;align-items:center;gap:8px;flex-shrink:0") do
-        help_btn
         notif_btn
         settings_btn
-        user_menu
+        help_btn
       end
     end
 
@@ -213,78 +213,6 @@ module Layout
 
     def authenticity_token_field
       "authenticity_token"
-    end
-
-    def user_menu
-      user = current_user
-      return unless user
-
-      div(style: "position:relative", data: { controller: "dropdown" }) do
-        button(type: "button",
-               class: "topbar-icon-btn",
-               style: "display:flex;align-items:center;justify-content:center;padding:2px;" \
-                      "border-radius:9999px;border:1px solid #{BORDER};cursor:pointer",
-               title: user.full_name,
-               data:  { action: "click->dropdown#toggle" }) do
-          render UI::Avatar.new(user_initials(user), size: :sm)
-        end
-
-        div(class: "right-0 top-full mt-1 #{DROPDOWN_MENU}",
-            style: "min-width:224px;border-radius:14px;padding:5px;background:#{CARD_BG};" \
-                   "box-shadow:0 8px 30px rgba(0,0,0,0.10),0 2px 8px rgba(0,0,0,0.06)",
-            data: { dropdown_target: "menu" }) do
-          user_header(user)
-          div(style: "height:1px;background:#{SURFACE};margin:4px 8px")
-          sign_out_item
-        end
-      end
-    end
-
-    def user_header(user)
-      div(style: "padding:10px 12px 8px") do
-        div(style: "display:flex;align-items:center;justify-content:space-between;gap:8px") do
-          p(style: "font-size:13px;font-weight:600;color:#{INK};white-space:nowrap;overflow:hidden;text-overflow:ellipsis") do
-            plain user.full_name
-          end
-          span(style: "font-size:10px;font-weight:600;color:#{MUTED_TEXT};background:#{SURFACE};" \
-                      "padding:2px 6px;border-radius:6px;flex-shrink:0") do
-            plain role_label(user)
-          end
-        end
-        p(style: "font-size:11.5px;color:#{MUTED_TEXT};margin-top:2px;" \
-                 "overflow:hidden;text-overflow:ellipsis;white-space:nowrap") do
-          plain user.email
-        end
-      end
-    end
-
-    def menu_item(icon, label, href)
-      a(href: href, class: "topbar-menu-item") do
-        span(style: "display:flex;width:14px;height:14px;color:#{SUBTLE_TEXT}") do
-          render UI::Icon.new(icon, class: "w-full h-full")
-        end
-        plain label
-      end
-    end
-
-    def sign_out_item
-      a(href: destroy_user_session_path,
-        data: { turbo_method: :delete },
-        class: "topbar-menu-item topbar-menu-item--danger") do
-        span(style: "display:flex;width:14px;height:14px") do
-          render UI::Icon.new(:logout, class: "w-full h-full")
-        end
-        plain t("topbar.sign_out")
-      end
-    end
-
-    def user_initials(user)
-      user.full_name.split.map { |w| w[0] }.first(2).join.upcase
-    end
-
-    def role_label(user)
-      return "Yagye Staff" if user.internal_staff?
-      user.roles.first&.name&.tr("_", " ")&.split&.map(&:capitalize)&.join(" ") || "Merchant"
     end
   end
 end
