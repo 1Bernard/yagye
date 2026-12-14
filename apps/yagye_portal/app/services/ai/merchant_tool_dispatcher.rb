@@ -12,9 +12,10 @@ module Ai
       "30d"   => -> { 30.days.ago..Time.current }
     }.freeze
 
-    def initialize(merchant_code:, kyb_progress: nil)
+    def initialize(merchant_code:, kyb_progress: nil, pre_kyb: false)
       @merchant_code = merchant_code
       @kyb_progress  = kyb_progress
+      @pre_kyb       = pre_kyb
     end
 
     def dispatch(tool_name, input)
@@ -117,7 +118,8 @@ module Ai
     end
 
     def scoped_payments
-      Payment.for_merchant(@merchant_code)
+      scope = Payment.for_merchant(@merchant_code)
+      @pre_kyb ? scope.for_portal_mode("test") : scope
     end
 
     def get_my_payment_volume(input)

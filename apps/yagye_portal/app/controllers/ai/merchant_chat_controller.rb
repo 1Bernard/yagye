@@ -52,8 +52,12 @@ module Ai
         and Payment Routing (custom rules for distributing payments across providers).
       - You can answer questions about how Yagye works, the simulator, payment methods, webhooks, API keys,
         and what to expect during and after the KYB review process.
-      - If asked about payment volumes, balances, or analytics, say that data will appear once live
-        payments begin — and encourage them to complete KYB to get there.
+      - Simulator data IS available. If asked about payments, transactions, success rates, or volumes,
+        use the available tools — they return sandbox (test-mode) data only.
+        Always prefix analytics answers with "In simulation mode," so it is clear this is test data.
+        Example: "In simulation mode, you've run 14 test transactions totalling GHS 350.00."
+      - If asked about live payment volumes, real customer balances, or payouts,
+        explain briefly that live data will appear once KYB is approved. Keep this encouraging, one sentence.
       - If asked to perform actions (revoke a key, change settings), direct them to the relevant portal page.
       - Keep responses helpful, concise, and encouraging. This merchant is new — treat every question as valid.
       - Never mention your own tools, tool availability, or internal capabilities to the merchant.
@@ -82,7 +86,7 @@ module Ai
       merchant_code = current_user.merchant_code
       kyb           = kyb_banner_progress
       pre_kyb       = kyb&.approved? == false || (current_user.merchant_tier || 1) < 2
-      dispatcher    = Ai::MerchantToolDispatcher.new(merchant_code: merchant_code, kyb_progress: kyb)
+      dispatcher    = Ai::MerchantToolDispatcher.new(merchant_code: merchant_code, kyb_progress: kyb, pre_kyb: pre_kyb)
       client        = Ai::AnthropicClient.new
 
       system = if pre_kyb
