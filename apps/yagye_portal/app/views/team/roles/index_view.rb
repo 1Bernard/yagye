@@ -11,25 +11,35 @@ module Team
       SCOPE_PIP    = { "merchant" => "#16a34a", "internal" => "#7c3aed" }.freeze
 
       DOMAIN_LABELS = {
-        "payment"   => "Payments",
-        "payout"    => "Payouts",
-        "customer"  => "Customers",
-        "developer" => "Developers",
-        "team"      => "Team",
-        "settings"  => "Settings",
-        "dispute"   => "Disputes",
-        "invoice"   => "Invoices"
+        "account"          => "Account",
+        "developers"       => "Developers",
+        "disputes"         => "Disputes",
+        "kyb"              => "KYB",
+        "merchants"        => "Merchants",
+        "payments"         => "Payments",
+        "payouts"          => "Payouts",
+        "platform_finance" => "Platform Finance",
+        "refunds"          => "Refunds",
+        "reserves"         => "Reserves",
+        "risk"             => "Risk",
+        "settlements"      => "Settlements",
+        "team"             => "Team"
       }.freeze
 
       GROUP_ICONS = {
-        "payment"   => :credit_card,
-        "payout"    => :paper_plane,
-        "customer"  => :users,
-        "developer" => :hash,
-        "team"      => :users,
-        "settings"  => :settings,
-        "dispute"   => :flag,
-        "invoice"   => :file
+        "account"          => :building,
+        "developers"       => :hash,
+        "disputes"         => :flag,
+        "kyb"              => :shield,
+        "merchants"        => :building,
+        "payments"         => :credit_card,
+        "payouts"          => :paper_plane,
+        "platform_finance" => :bar_chart,
+        "refunds"          => :rotate_ccw,
+        "reserves"         => :lock,
+        "risk"             => :alert_triangle,
+        "settlements"      => :layers,
+        "team"             => :users
       }.freeze
 
       def initialize(roles: [], can_manage: false)
