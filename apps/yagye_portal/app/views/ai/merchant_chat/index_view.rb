@@ -40,7 +40,7 @@ module Ai
       def view_template
         render Layout::Shell.new(
           active_nav:      :ai_chat,
-          title:           "AI Assistant",
+          title:           "Console",
           padded:          false,
           hide_sidebar:    true,
           hide_topbar:     true,
