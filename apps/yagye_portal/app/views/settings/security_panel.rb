@@ -99,10 +99,12 @@ module Settings
                   end
                   span(class: "#{BADGE} #{STATUS_SUCCESS} inline-flex items-center gap-[5px] flex-shrink-0") do
                     span(class: "w-[5px] h-[5px] rounded-full bg-green-600 flex-shrink-0")
-                    plain "Set"
+                    plain "Password set"
                   end
                 end
-                p(class: TYPE_CAPTION) { plain "Last updated #{fmt_date(@current_user.updated_at)}" }
+                p(class: TYPE_CAPTION) do
+                  plain "Last updated #{fmt_date(@current_user.updated_at)}. Use Change to update it."
+                end
               else
                 div(class: "flex items-center gap-[7px] mb-1") do
                   span(class: "#{BADGE} #{STATUS_WARNING} inline-flex items-center gap-[5px] flex-shrink-0") do

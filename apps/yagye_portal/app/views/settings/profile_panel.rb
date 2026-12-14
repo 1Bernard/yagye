@@ -11,11 +11,11 @@ module Settings
     end
 
     def view_template
-      render UI::Grid.new(columns: :sidebar) do
-        div(class: "flex flex-col gap-5") do
+      div(style: "display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:stretch") do
+        div(class: "flex flex-col gap-5 h-full") do
           profile_hero_card
           personal_info_card
-          preferences_card
+          div(class: "flex-1") { preferences_card }
         end
         div(class: "flex flex-col gap-5") do
           account_overview_card
@@ -147,7 +147,7 @@ module Settings
     # ── Preferences ───────────────────────────────────────────────────────────
 
     def preferences_card
-      div(class: "bg-white border border-gray-100 rounded-2xl overflow-hidden") do
+      div(class: "bg-white border border-gray-100 rounded-2xl overflow-hidden h-full") do
         div(class: "px-6 py-[18px] border-b border-gray-100") do
           p(class: TYPE_TITLE) { plain "Appearance & language" }
           p(class: "#{TYPE_CAPTION} mt-[3px]") { plain "Your personal display preferences — only visible to you." }
