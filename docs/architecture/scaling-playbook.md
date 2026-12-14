@@ -78,7 +78,160 @@ execution time exceeds 200ms on production-sized data.
 
 ---
 
-## 2. Horizontal Scaling of the Core API
+## 2. Analytics Aggregate Queries (Fee Statement / Channel Performance)
+
+### What it is
+
+The Fee Statement and Channel Performance pages (`Analytics::FeeStatementQuery`,
+`Analytics::ProviderPerformanceQuery`) issue `GROUP BY` aggregate SQL queries
+directly against `portal_payments` on every page load — typically three queries
+per request (all-methods summary + mobile money breakdown + card breakdown).
+
+The query pattern:
+
+```sql
+SELECT payment_method, provider, fee_kind,
+       COUNT(*), SUM(amount), SUM(net_amount), SUM(fee_amount)
+FROM   portal_payments
+WHERE  merchant_code = ?
+  AND  status = 'paid'
+  AND  currency = ?
+  AND  paid_at BETWEEN ? AND ?
+  AND  fee_amount IS NOT NULL AND fee_amount > 0
+GROUP  BY payment_method, provider, fee_kind
+ORDER  BY SUM(fee_amount) DESC
+```
+
+A `GROUP BY` aggregate reads **every row** that matches the `WHERE` clause, even
+if only returning 5 summary rows. The index speeds up locating the rows but does
+not reduce how many rows are summed.
+
+### Near-term mitigation: composite partial index
+
+The current indexes on `portal_payments` do not serve this query well —
+`(merchant_code, created_at)` uses the wrong timestamp column (`paid_at` is used,
+not `created_at`).
+
+Add a covering partial index that narrows to fee-bearing rows only:
+
+```ruby
+# Migration: add_index_portal_payments_fee_statement
+add_index :portal_payments,
+  %i[merchant_code status currency paid_at],
+  include: %i[fee_amount net_amount amount provider payment_method fee_kind],
+  name:    "idx_portal_payments_fee_statement",
+  where:   "fee_amount IS NOT NULL AND fee_amount > 0"
+```
+
+This turns the query into an index-only scan over just that merchant's paid,
+fee-bearing rows sorted by `paid_at`. With the default 30-day window and a
+typical merchant volume (~5k–50k payments/month), this keeps response time
+under 50ms up to ~5M total rows in the table.
+
+**When to add it:** before the first production merchant crosses 50k lifetime
+payments. This is a pure index migration — no code change, no downtime.
+
+### Medium-term: incremental rollup table
+
+When a merchant accumulates > ~200k payments, or when an "all-time" date range
+option is added, the `GROUP BY` on raw payments becomes slow regardless of
+indexes. The fix is a pre-computed daily rollup table written at event-ingest
+time.
+
+**Schema:**
+
+```sql
+CREATE TABLE portal_payment_fee_rollups (
+  merchant_code   text    NOT NULL,
+  day             date    NOT NULL,
+  currency        text    NOT NULL,
+  payment_method  text    NOT NULL,
+  provider        text    NOT NULL,
+  fee_kind        text    NOT NULL DEFAULT 'psp_margin',
+  tx_count        integer NOT NULL DEFAULT 0,
+  gross_volume    bigint  NOT NULL DEFAULT 0,
+  net_volume      bigint  NOT NULL DEFAULT 0,
+  total_fees      bigint  NOT NULL DEFAULT 0,
+  PRIMARY KEY (merchant_code, day, currency, payment_method, provider, fee_kind)
+);
+```
+
+**Write path — in the `payment.succeeded` Karafka consumer** (same place
+`portal_payments` is upserted), add:
+
+```ruby
+PaymentFeeRollup.upsert(
+  {
+    merchant_code:  event["merchant_code"],
+    day:            Time.zone.parse(event["paid_at"]).to_date,
+    currency:       event["currency"],
+    payment_method: event["payment_method"],
+    provider:       event["provider"],
+    fee_kind:       event["fee_kind"] || "psp_margin",
+    tx_count:       1,
+    gross_volume:   event["amount"].to_i,
+    net_volume:     event["net_amount"].to_i,
+    total_fees:     event["fee_amount"].to_i
+  },
+  unique_by: %i[merchant_code day currency payment_method provider fee_kind],
+  on_duplicate: Arel.sql(<<~SQL)
+    tx_count     = portal_payment_fee_rollups.tx_count     + EXCLUDED.tx_count,
+    gross_volume = portal_payment_fee_rollups.gross_volume + EXCLUDED.gross_volume,
+    net_volume   = portal_payment_fee_rollups.net_volume   + EXCLUDED.net_volume,
+    total_fees   = portal_payment_fee_rollups.total_fees   + EXCLUDED.total_fees
+  SQL
+)
+```
+
+**Read path — `FeeStatementQuery`** queries the rollup instead of raw payments:
+
+```sql
+SELECT payment_method, provider, fee_kind,
+       SUM(tx_count), SUM(gross_volume), SUM(net_volume), SUM(total_fees)
+FROM   portal_payment_fee_rollups
+WHERE  merchant_code = ?
+  AND  currency = ?
+  AND  day BETWEEN ? AND ?
+GROUP  BY payment_method, provider, fee_kind
+ORDER  BY SUM(total_fees) DESC
+```
+
+This query returns O(days × methods × providers) rows ≈ 30–60 rows regardless
+of payment volume. Response time is constant at any merchant scale.
+
+**Backfill:** populate the rollup from existing `portal_payments` rows with a
+one-time Oban job using the same upsert. The rollup is idempotent — rerunning
+the backfill over an already-populated range is safe.
+
+**When to do it:** P21. Trigger signal: fee statement or channel performance page
+response time exceeds 300ms in production, or an "all-time" date range is added
+to the UI.
+
+### Ops-view scaling (all merchants)
+
+The ops fee statement view (`payment_scope = Payment.where(mode: "live")`) has
+no `merchant_code` filter. With 100 merchants × 10k payments/month, this query
+aggregates ~300k rows per 30-day window and will be slow well before the
+per-merchant case.
+
+Add a separate ops-scoped index first:
+
+```ruby
+add_index :portal_payments,
+  %i[mode status currency paid_at],
+  include: %i[fee_amount net_amount amount provider payment_method fee_kind],
+  name:    "idx_portal_payments_ops_fee_statement",
+  where:   "fee_amount IS NOT NULL AND fee_amount > 0"
+```
+
+The rollup table serves the ops view too — omit `merchant_code` from the rollup
+query and sum across all merchants when `internal_staff?` is true. The ops
+rollup index on `(day, currency, payment_method, provider, fee_kind)` is then
+sufficient.
+
+---
+
+## 4. Horizontal Scaling of the Core API
 
 ### What it is
 
@@ -196,7 +349,7 @@ multi-node launch.
 
 ---
 
-## 3. Outbox Relay Under Load
+## 5. Outbox Relay Under Load
 
 ### What it is
 
@@ -229,7 +382,7 @@ production-volume event streaming.
 
 ---
 
-## 4. Database Connection Pooling
+## 6. Database Connection Pooling
 
 ### What it is
 
@@ -263,7 +416,7 @@ pooling mode for those specific connections.
 
 ---
 
-## 5. Simulator and Portal Scaling
+## 7. Simulator and Portal Scaling
 
 The gateway simulator (`yagye_gateway_simulator`) is a test/development tool.
 It should not be exposed in production; no scaling concern applies.
@@ -283,7 +436,7 @@ applies:
 
 ---
 
-## 6. When to Add a Second Node / Load Balancer
+## 8. When to Add a Second Node / Load Balancer
 
 This section answers: "what specifically changes when the app needs to run on
 more than one server?"
@@ -317,11 +470,11 @@ JWT for authentication.
 | Item | Action |
 |---|---|
 | Load balancer health check | `GET /api/v1/health` → 200 |
-| Oban queue concurrency × node count | Recalculate — see § 2c |
-| Settlement scheduler race fix | Apply `unwrap_batch_result` clause — see § 2e |
-| Phoenix PubSub | Add `libcluster` for Erlang clustering, or switch to Redis PubSub adapter — see § 2d |
-| Rate limiting | Already done (Redis/Hammer — see § 2a) |
-| Idempotency | Already safe (PostgreSQL — see § 2b) |
+| Oban queue concurrency × node count | Recalculate — see § 4c |
+| Settlement scheduler race fix | Apply `unwrap_batch_result` clause — see § 4e |
+| Phoenix PubSub | Add `libcluster` for Erlang clustering, or switch to Redis PubSub adapter — see § 4d |
+| Rate limiting | Already done (Redis/Hammer — see § 4a) |
+| Idempotency | Already safe (PostgreSQL — see § 4b) |
 | Redis connection | Confirm `REDIS_HOST` is set and reachable from all nodes |
 
 **Oban queue arithmetic (required before adding node 2):**
@@ -435,15 +588,15 @@ VPC. The ALB certificate covers the production domain.
 
 | Concern | Act when | Action |
 |---|---|---|
-| Read-model table bloat | `payments` > 10M rows | Range partitioning on `created_at` |
-| Dashboard aggregate scans | Query > 200ms | Rollup tables + `DailyRollupWorker` |
-| Rate limiting across nodes | Deploying second core node | Already done (Redis/Hammer § 2a) |
-| DB connection exhaustion | Connections > 80% of limit | PgBouncer (transaction mode § 4) |
-| Oban relay lag | `last_applied_at` lags > 5s | Increase batch size / queue concurrency § 3 |
+| Read-model table bloat | `payments` > 10M rows | Range partitioning on `created_at` (§ 1) |
+| Fee statement / channel perf slow | Merchant > 50k payments, or > 300ms | Composite partial index first, then rollup table (§ 2) |
+| Rate limiting across nodes | Deploying second core node | Already done (Redis/Hammer § 4a) |
+| DB connection exhaustion | Connections > 80% of limit | PgBouncer (transaction mode § 6) |
+| Oban relay lag | `last_applied_at` lags > 5s | Increase batch size / queue concurrency § 5 |
 | Hot event volume | Outbox throughput becomes bottleneck | Redpanda direct production (P14) |
-| Phoenix PubSub across nodes | Multi-node without Erlang clustering | Redis PubSub adapter § 2d |
-| Settlement scheduler race | Before adding second Core node | Add `unwrap_batch_result` clause § 2e |
-| Core API CPU/latency | P95 > 500ms sustained | Add second Core node — checklist § 6.2 |
-| Portal CPU/latency | P95 > 500ms sustained | Add second Portal node — checklist § 6.3 |
-| Scoring service latency | P50 > 100ms sustained | Add second scoring instance § 6.4 |
-| Karafka consumer lag | > 10k messages sustained | Add dedicated consumer nodes § 6.3 |
+| Phoenix PubSub across nodes | Multi-node without Erlang clustering | Redis PubSub adapter § 4d |
+| Settlement scheduler race | Before adding second Core node | Add `unwrap_batch_result` clause § 4e |
+| Core API CPU/latency | P95 > 500ms sustained | Add second Core node — checklist § 8.2 |
+| Portal CPU/latency | P95 > 500ms sustained | Add second Portal node — checklist § 8.3 |
+| Scoring service latency | P50 > 100ms sustained | Add second scoring instance § 8.4 |
+| Karafka consumer lag | > 10k messages sustained | Add dedicated consumer nodes § 8.3 |
