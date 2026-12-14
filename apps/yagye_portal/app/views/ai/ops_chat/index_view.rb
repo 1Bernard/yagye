@@ -313,46 +313,85 @@ module Ai
       # ── Right decorative panel ────────────────────────────────────────────────
 
       def right_panel
-        div(class: "w-72 flex-shrink-0 flex flex-col h-full",
+        div(class: "w-72 flex-shrink-0 h-full relative",
             style: "border-left:1px solid #{BORDER};background:#{CARD_BG}") do
 
-          # Canvas particle mesh
-          div(class: "flex-1 relative overflow-hidden",
-              data: { controller: "ai-mesh" }) do
-            canvas(class: "absolute inset-0", style: "width:100%;height:100%;display:block")
-          end
+          # ── Default state ──────────────────────────────────────────
+          div(class: "flex flex-col h-full",
+              data: { ai_page_target: "panelDefault" }) do
 
-          # Keyboard shortcuts
-          div(class: "px-5 pb-5",
-              style: "border-top:1px solid #{BORDER}") do
-            p(style: "font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;" \
-                     "color:#{SUBTLE_TEXT};margin-bottom:10px;padding-top:14px") do
-              plain "Quick actions"
+            # Canvas particle mesh
+            div(class: "flex-1 relative overflow-hidden",
+                data: { controller: "ai-mesh" }) do
+              canvas(class: "absolute inset-0", style: "width:100%;height:100%;display:block")
             end
 
-            [
-              ["/",       "Slash commands"],
-              ["↵",       "Send message"],
-              ["Shift ↵", "New line"],
-              ["⌘ /",     "New conversation"],
-              ["Esc",     "Clear input"],
-            ].each do |kbd, label|
-              div(class: "flex items-center justify-between mb-2.5") do
-                span(style: "font-size:12px;color:#{BODY_TEXT}") { plain label }
-                span(style: "font-size:10px;font-weight:600;padding:2px 7px;border-radius:5px;" \
-                            "background:#{SURFACE};border:1px solid #{BORDER_MED};color:#{MUTED_TEXT};" \
-                            "font-family:ui-monospace,monospace;white-space:nowrap") do
-                  plain kbd
+            # Keyboard shortcuts
+            div(class: "px-5 pb-5",
+                style: "border-top:1px solid #{BORDER}") do
+              p(style: "font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;" \
+                       "color:#{SUBTLE_TEXT};margin-bottom:10px;padding-top:14px") do
+                plain "Quick actions"
+              end
+
+              [
+                ["/",       "Slash commands"],
+                ["↵",       "Send message"],
+                ["Shift ↵", "New line"],
+                ["⌘ /",     "New conversation"],
+                ["Esc",     "Clear input"],
+              ].each do |kbd, label|
+                div(class: "flex items-center justify-between mb-2.5") do
+                  span(style: "font-size:12px;color:#{BODY_TEXT}") { plain label }
+                  span(style: "font-size:10px;font-weight:600;padding:2px 7px;border-radius:5px;" \
+                              "background:#{SURFACE};border:1px solid #{BORDER_MED};color:#{MUTED_TEXT};" \
+                              "font-family:ui-monospace,monospace;white-space:nowrap") do
+                    plain kbd
+                  end
                 end
               end
             end
+
+            # Disclaimer
+            div(style: "border-top:1px solid #{BORDER};padding:9px 20px 12px") do
+              p(style: "font-size:10.5px;line-height:1.5;color:#{SUBTLE_TEXT};text-align:center") do
+                plain "AI can make mistakes. Verify important information."
+              end
+            end
+
           end
 
-          # Disclaimer
-          div(style: "border-top:1px solid #{BORDER};padding:9px 20px 12px") do
-            p(style: "font-size:10.5px;line-height:1.5;color:#{SUBTLE_TEXT};text-align:center") do
-              plain "AI can make mistakes. Verify important information."
+          # ── Expanded state (code/SQL viewer) ───────────────────────
+          div(class: "hidden flex flex-col h-full",
+              data: { ai_page_target: "panelExpanded" }) do
+
+            # Header
+            div(class: "flex items-center gap-2 px-4 flex-shrink-0",
+                style: "height:44px;border-bottom:1px solid #{BORDER}") do
+              span(style: "font-size:10px;font-weight:700;text-transform:uppercase;" \
+                          "letter-spacing:0.09em;color:#{SUBTLE_TEXT}",
+                   data: { ai_page_target: "panelExpandedLabel" }) { plain "Output" }
+
+              div(class: "ml-auto flex items-center gap-1") do
+                button(type: "button", title: "Copy",
+                       class: "px-2 py-1 rounded-lg text-[11px] font-mono transition-colors",
+                       style: "color:#{SUBTLE_TEXT};background:transparent;border:0;cursor:pointer",
+                       data: { action: "click->ai-page#copyPanelContent" }) { plain "copy" }
+
+                button(type: "button", title: "Close",
+                       class: "flex items-center justify-center w-7 h-7 rounded-lg transition-colors",
+                       style: "color:#{SUBTLE_TEXT};background:transparent;border:0;cursor:pointer",
+                       data: { action: "click->ai-page#collapsePanel" }) do
+                  span(class: "flex w-[14px] h-[14px]") { render UI::Icon.new(:x, class: "w-full h-full") }
+                end
+              end
             end
+
+            # Scrollable content
+            div(class: "flex-1 overflow-auto",
+                style: "padding:14px 16px",
+                data: { ai_page_target: "panelExpandedContent" })
+
           end
 
         end

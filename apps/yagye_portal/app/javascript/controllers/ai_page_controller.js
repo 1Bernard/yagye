@@ -21,7 +21,8 @@ const SLASH_COMMANDS = [
 export default class extends Controller {
   static targets = ["messages", "welcome", "input", "form", "submit",
                      "fileInput", "fileChip", "fileLabel", "threadsList", "searchInput",
-                     "slashMenu", "slashList"]
+                     "slashMenu", "slashList",
+                     "panelDefault", "panelExpanded", "panelExpandedContent", "panelExpandedLabel"]
   static values  = { chatUrl: { type: String, default: "/ai/chat" }, avatarUrl: { type: String, default: "" } }
 
   connect() {
@@ -134,6 +135,61 @@ export default class extends Controller {
       this.inputTarget.blur()
       this.autoResize()
     }
+  }
+
+  #decorateCodeBlocks(el) {
+    el.querySelectorAll("pre").forEach(pre => {
+      if (pre.closest("[data-code-wrap]")) return
+      const text  = pre.textContent.trim()
+      const isSQL = /^\s*(SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|DROP|ALTER)\b/i.test(text)
+      const type  = isSQL ? "SQL Query" : "Code"
+
+      const wrap = document.createElement("div")
+      wrap.dataset.codeWrap = "true"
+      wrap.style.cssText = "border-radius:10px;overflow:hidden;margin:10px 0;" +
+        "border:1px solid rgba(61,71,245,0.12);background:#fafafa"
+      pre.parentNode.insertBefore(wrap, pre)
+      wrap.appendChild(pre)
+      pre.style.cssText = "margin:0;padding:12px 14px;overflow-x:auto;font-size:12px;" +
+        "font-family:ui-monospace,SFMono-Regular,monospace;line-height:1.65;background:transparent"
+
+      if (isSQL) pre.innerHTML = this.#highlightSQL(text)
+
+      const bar = document.createElement("div")
+      bar.style.cssText = "display:flex;align-items:center;justify-content:space-between;" +
+        "padding:5px 10px 5px 12px;background:rgba(61,71,245,0.05);" +
+        "border-bottom:1px solid rgba(61,71,245,0.1)"
+      bar.innerHTML =
+        `<span style="font-size:10px;font-weight:700;text-transform:uppercase;` +
+        `letter-spacing:0.09em;color:#3D47F5">${type}</span>` +
+        `<div style="display:flex;gap:2px">` +
+          `<button type="button" title="Copy" data-action="click->ai-page#copyBlock" ` +
+            `style="padding:3px 7px;border-radius:5px;border:0;background:transparent;` +
+            `cursor:pointer;color:#9ca3af;font-size:11px;font-family:ui-monospace,monospace;` +
+            `transition:color 0.15s" ` +
+            `onmouseover="this.style.color='#374151'" onmouseout="this.style.color='#9ca3af'">copy</button>` +
+          `<button type="button" title="Expand in panel" data-action="click->ai-page#expandPanel" ` +
+            `data-expand-type="${type}" ` +
+            `style="padding:3px 7px;border-radius:5px;border:0;background:transparent;` +
+            `cursor:pointer;color:#9ca3af;font-size:14px;line-height:1;transition:color 0.15s" ` +
+            `onmouseover="this.style.color='#374151'" onmouseout="this.style.color='#9ca3af'">↗</button>` +
+        `</div>`
+      wrap.insertBefore(bar, pre)
+    })
+  }
+
+  #highlightSQL(raw) {
+    return this.esc(raw)
+      .replace(/'([^']*)'/g,
+        `<span style="color:#16a34a">'$1'</span>`)
+      .replace(/\b(COUNT|SUM|AVG|MAX|MIN|DATE_TRUNC|DATE_ADD|DATE_SUB|NOW|CURRENT_TIMESTAMP|CURRENT_DATE|COALESCE|NULLIF|LENGTH|LOWER|UPPER|TRIM|SUBSTR|SUBSTRING|REPLACE|CONCAT|ROUND|FLOOR|CEIL|ABS|EXTRACT|TO_DATE|TO_CHAR|CAST|CONVERT|GREATEST|LEAST|ISNULL|IFNULL)\b/gi,
+        `<span style="color:#9333ea">$&</span>`)
+      .replace(/\b(SELECT|FROM|WHERE|GROUP BY|ORDER BY|PARTITION BY|HAVING|JOIN|LEFT|RIGHT|INNER|OUTER|CROSS|FULL|ON|AS|AND|OR|NOT|IN|LIKE|BETWEEN|IS|NULL|DISTINCT|LIMIT|OFFSET|INSERT|INTO|UPDATE|SET|DELETE|CREATE|DROP|ALTER|TABLE|INDEX|VIEW|WITH|UNION|ALL|CASE|WHEN|THEN|ELSE|END|OVER|ROW_NUMBER|RANK|DENSE_RANK|LEAD|LAG|RETURNS|ASC|DESC)\b/gi,
+        `<span style="color:#3D47F5;font-weight:600">$&</span>`)
+      .replace(/\b(\d+(?:\.\d+)?)\b/g,
+        `<span style="color:#ea580c">$&</span>`)
+      .replace(/(--[^\n]*)/g,
+        `<span style="color:#9ca3af;font-style:italic">$1</span>`)
   }
 
   #checkSlash() {
@@ -408,6 +464,7 @@ export default class extends Controller {
         </div>
       </div>`
     this.messagesTarget.appendChild(el)
+    this.#decorateCodeBlocks(el)
     this.scrollBottom()
   }
 
@@ -470,6 +527,43 @@ export default class extends Controller {
     if (!wasActive) { btn.classList.add("ai-fb-active"); btn.style.color = "#ef4444" }
   }
 
+  // ── Right panel expand/collapse ───────────────────────────────────────────
+
+  expandPanel(event) {
+    const wrap = event.currentTarget.closest("[data-code-wrap]")
+    if (!wrap) return
+    const pre  = wrap.querySelector("pre")
+    const text = pre ? pre.textContent : ""
+    const type = event.currentTarget.dataset.expandType || "Output"
+
+    if (this.hasPanelExpandedLabelTarget)   this.panelExpandedLabelTarget.textContent = type
+    if (this.hasPanelExpandedContentTarget) {
+      const html = type === "SQL Query" ? this.#highlightSQL(text) : this.esc(text)
+      this.panelExpandedContentTarget.innerHTML =
+        `<pre style="font-family:ui-monospace,SFMono-Regular,monospace;font-size:12px;` +
+        `line-height:1.75;white-space:pre-wrap;word-break:break-word;color:#1f2937;margin:0">${html}</pre>`
+    }
+    if (this.hasPanelDefaultTarget)  this.panelDefaultTarget.classList.add("hidden")
+    if (this.hasPanelExpandedTarget) this.panelExpandedTarget.classList.remove("hidden")
+  }
+
+  collapsePanel() {
+    if (this.hasPanelDefaultTarget)  this.panelDefaultTarget.classList.remove("hidden")
+    if (this.hasPanelExpandedTarget) this.panelExpandedTarget.classList.add("hidden")
+  }
+
+  copyPanelContent() {
+    if (!this.hasPanelExpandedContentTarget) return
+    const text = this.panelExpandedContentTarget.querySelector("pre")?.textContent || ""
+    navigator.clipboard.writeText(text).catch(() => {})
+  }
+
+  copyBlock(event) {
+    const wrap = event.currentTarget.closest("[data-code-wrap]")
+    const text = wrap?.querySelector("pre")?.textContent || ""
+    navigator.clipboard.writeText(text).catch(() => {})
+  }
+
   appendThinking() {
     const el = document.createElement("div")
     el.className = "ai-msg-in flex justify-center px-4 mb-5 pt-1"
@@ -525,7 +619,16 @@ export default class extends Controller {
     let i = 0
 
     while (i < lines.length) {
-      if (i + 1 < lines.length &&
+      // Fenced code block
+      if (lines[i].startsWith('```')) {
+        i++
+        const codeLines = []
+        while (i < lines.length && !lines[i].startsWith('```')) {
+          codeLines.push(lines[i++])
+        }
+        if (i < lines.length) i++ // skip closing ```
+        blocks.push(`<pre>${this.esc(codeLines.join('\n'))}</pre>`)
+      } else if (i + 1 < lines.length &&
           this.#isTableRow(lines[i]) &&
           this.#isTableSep(lines[i + 1])) {
         const tLines = [lines[i], lines[i + 1]]
