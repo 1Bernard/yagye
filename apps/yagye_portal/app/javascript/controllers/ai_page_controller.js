@@ -16,6 +16,12 @@ export default class extends Controller {
     this.loadThreads()
     // Modal mode: no sidebar, so auto-resume the most recent thread instead.
     if (!this.hasThreadsListTarget) this.resumeLatestThread()
+    this._globalKeydown = (e) => this.#globalKeydown(e)
+    window.addEventListener("keydown", this._globalKeydown)
+  }
+
+  disconnect() {
+    window.removeEventListener("keydown", this._globalKeydown)
   }
 
   // ── Chat ──────────────────────────────────────────────────────────────────
@@ -78,6 +84,18 @@ export default class extends Controller {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault()
       this.formTarget.requestSubmit()
+    }
+    if (event.key === "Escape") {
+      this.inputTarget.value = ""
+      this.inputTarget.blur()
+      this.autoResize()
+    }
+  }
+
+  #globalKeydown(e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === "/") {
+      e.preventDefault()
+      this.newChat()
     }
   }
 

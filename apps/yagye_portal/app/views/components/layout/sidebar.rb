@@ -110,6 +110,7 @@ module Layout
             NAV_SECTIONS.each { |s| nav_section(s) }
           end
         end
+        sidebar_console_btn
         sidebar_footer_dock
       end
     end
@@ -255,6 +256,28 @@ module Layout
     # Unified profile + environment area. Collapsed: avatar + mode pip.
     # Expanded: trigger button opens upward dropdown with identity, mode,
     # tier/KYB status, settings, and sign out.
+
+    def sidebar_console_btn
+      path   = internal_staff? ? "/ai/ops-chat" : "/ai/chat"
+      active = @active == :ai_chat
+      bg     = active ? "rgba(61,71,245,0.1)" : "transparent"
+      txt    = active ? "#3D47F5"             : BODY_TEXT
+      ico    = active ? "#3D47F5"             : SUBTLE_TEXT
+
+      div(style: "padding:8px 12px 6px;border-top:1px solid #{BORDER};flex-shrink:0") do
+        a(href: path,
+          class: "sidebar-nav-item flex items-center gap-3 w-full px-2.5 py-2 rounded-xl " \
+                 "text-[13.5px] font-medium transition-all no-underline",
+          style: "background:#{bg};color:#{txt}",
+          data:  { nav_tooltip: "Console" }) do
+          span(class: "flex-shrink-0",
+               style: "display:flex;width:16px;height:16px;color:#{ico}") do
+            render UI::Icon.new(:sparkles, class: "w-full h-full")
+          end
+          span(class: "sidebar-nav-label") { plain "Console" }
+        end
+      end
+    end
 
     def sidebar_footer_dock
       if Current.user&.merchant_user?

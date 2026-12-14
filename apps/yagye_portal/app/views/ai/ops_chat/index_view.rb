@@ -36,6 +36,7 @@ module Ai
                     ai_page_chat_url_value: "/ai/ops-chat" }) do
           thread_sidebar
           main_area
+          right_panel
         end
       end
 
@@ -299,6 +300,130 @@ module Ai
             end
           end
         end
+      end
+
+      # ── Right decorative panel ────────────────────────────────────────────────
+
+      def right_panel
+        div(class: "w-72 flex-shrink-0 flex flex-col h-full",
+            style: "border-left:1px solid #{BORDER};background:#{CARD_BG}") do
+
+          div(class: "flex-1 flex flex-col items-center justify-center px-6 pt-8 pb-4") do
+            unsafe_raw(constellation_svg)
+          end
+
+          div(class: "px-6 pb-6") do
+            p(style: "font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;" \
+                     "color:#{SUBTLE_TEXT};margin-bottom:10px") { plain "Quick actions" }
+
+            [
+              ["↵",       "Send message"],
+              ["Shift ↵", "New line"],
+              ["⌘ /",     "New conversation"],
+              ["Esc",     "Clear input"],
+              ["/csv",    "Attach CSV data"]
+            ].each do |kbd, label|
+              div(class: "flex items-center justify-between mb-2") do
+                span(style: "font-size:12px;color:#{BODY_TEXT}") { plain label }
+                span(style: "font-size:10px;font-weight:600;padding:2px 6px;border-radius:5px;" \
+                            "background:#{SURFACE};border:1px solid #{BORDER_MED};color:#{MUTED_TEXT};" \
+                            "font-family:ui-monospace,monospace;white-space:nowrap") { plain kbd }
+              end
+            end
+          end
+
+          div(style: "border-top:1px solid #{BORDER};padding:10px 20px 14px") do
+            p(style: "font-size:10.5px;line-height:1.5;color:#{SUBTLE_TEXT};text-align:center") do
+              plain "AI can make mistakes. Verify important information."
+            end
+          end
+        end
+      end
+
+      def constellation_svg
+        <<~SVG
+          <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg"
+               style="width:180px;height:180px;overflow:visible">
+            <defs>
+              <radialGradient id="ybg" cx="50%" cy="50%" r="50%">
+                <stop offset="0%"   stop-color="#3D47F5" stop-opacity="0.09"/>
+                <stop offset="100%" stop-color="#3D47F5" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="yctr" cx="30%" cy="25%" r="70%">
+                <stop offset="0%"   stop-color="#6872F8"/>
+                <stop offset="100%" stop-color="#3230CC"/>
+              </radialGradient>
+              <filter id="yglow" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur in="SourceAlpha" stdDeviation="5" result="b"/>
+                <feFlood flood-color="#3D47F5" flood-opacity="0.4" result="c"/>
+                <feComposite in="c" in2="b" operator="in" result="s"/>
+                <feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+              <style>
+                .yc-spin  { transform-box: fill-box; transform-origin: center; animation: yc-spin  90s linear infinite; }
+                .yc-spin2 { transform-box: fill-box; transform-origin: center; animation: yc-spin  60s linear infinite reverse; }
+                .yc-pulse { transform-box: fill-box; transform-origin: center; animation: yc-pulse  3s ease-in-out infinite; }
+                .yc-pls2  { transform-box: fill-box; transform-origin: center; animation: yc-pulse  3s ease-in-out infinite 1.5s; }
+                @keyframes yc-spin  { to { transform: rotate(360deg); } }
+                @keyframes yc-pulse { 0%,100% { opacity:.2; } 50% { opacity:.55; } }
+              </style>
+            </defs>
+            <circle cx="100" cy="100" r="92" fill="url(#ybg)"/>
+            <circle cx="100" cy="100" r="84" stroke="rgba(61,71,245,0.13)" stroke-width="1" stroke-dasharray="5 6" class="yc-spin"/>
+            <circle cx="100" cy="100" r="62" stroke="rgba(61,71,245,0.07)" stroke-width="1" stroke-dasharray="3 9" class="yc-spin2"/>
+            <circle cx="100" cy="100" r="43" stroke="rgba(61,71,245,0.05)" stroke-width="1"/>
+            <line x1="100" y1="100" x2="166" y2="62"  stroke="rgba(61,71,245,0.14)" stroke-width="1"/>
+            <line x1="100" y1="100" x2="100" y2="16"  stroke="rgba(61,71,245,0.14)" stroke-width="1"/>
+            <line x1="100" y1="100" x2="34"  y2="62"  stroke="rgba(61,71,245,0.14)" stroke-width="1"/>
+            <line x1="100" y1="100" x2="34"  y2="138" stroke="rgba(61,71,245,0.14)" stroke-width="1"/>
+            <line x1="100" y1="100" x2="100" y2="184" stroke="rgba(61,71,245,0.14)" stroke-width="1"/>
+            <line x1="100" y1="100" x2="166" y2="138" stroke="rgba(61,71,245,0.14)" stroke-width="1"/>
+            <circle r="2.2" fill="#3D47F5" opacity="0">
+              <animateMotion dur="2.5s" repeatCount="indefinite" path="M100,100 L166,62"/>
+              <animate attributeName="opacity" values="0;0.9;0.9;0" keyTimes="0;0.1;0.9;1" dur="2.5s" repeatCount="indefinite"/>
+            </circle>
+            <circle r="2.2" fill="#3D47F5" opacity="0">
+              <animateMotion dur="2.9s" repeatCount="indefinite" begin="0.5s" path="M100,100 L100,16"/>
+              <animate attributeName="opacity" values="0;0.9;0.9;0" keyTimes="0;0.1;0.9;1" dur="2.9s" begin="0.5s" repeatCount="indefinite"/>
+            </circle>
+            <circle r="2.2" fill="#3D47F5" opacity="0">
+              <animateMotion dur="2.3s" repeatCount="indefinite" begin="1.1s" path="M100,100 L34,62"/>
+              <animate attributeName="opacity" values="0;0.9;0.9;0" keyTimes="0;0.1;0.9;1" dur="2.3s" begin="1.1s" repeatCount="indefinite"/>
+            </circle>
+            <circle r="2.2" fill="#3D47F5" opacity="0">
+              <animateMotion dur="2.7s" repeatCount="indefinite" begin="1.7s" path="M100,100 L34,138"/>
+              <animate attributeName="opacity" values="0;0.9;0.9;0" keyTimes="0;0.1;0.9;1" dur="2.7s" begin="1.7s" repeatCount="indefinite"/>
+            </circle>
+            <circle r="2.2" fill="#3D47F5" opacity="0">
+              <animateMotion dur="2.4s" repeatCount="indefinite" begin="0.3s" path="M100,100 L100,184"/>
+              <animate attributeName="opacity" values="0;0.9;0.9;0" keyTimes="0;0.1;0.9;1" dur="2.4s" begin="0.3s" repeatCount="indefinite"/>
+            </circle>
+            <circle r="2.2" fill="#3D47F5" opacity="0">
+              <animateMotion dur="2.6s" repeatCount="indefinite" begin="0.9s" path="M100,100 L166,138"/>
+              <animate attributeName="opacity" values="0;0.9;0.9;0" keyTimes="0;0.1;0.9;1" dur="2.6s" begin="0.9s" repeatCount="indefinite"/>
+            </circle>
+            <circle cx="100" cy="100" r="40" fill="rgba(61,71,245,0.1)" class="yc-pulse"/>
+            <circle cx="100" cy="100" r="31" fill="rgba(61,71,245,0.1)" class="yc-pls2"/>
+            <circle cx="100" cy="100" r="23" fill="url(#yctr)" filter="url(#yglow)"/>
+            <path d="M100 89 C100.6 95 100.6 95 100 100 C99.4 95 99.4 95 100 89 Z" fill="white" opacity="0.95"/>
+            <path d="M111 100 C105 100.6 105 100.6 100 100 C105 99.4 105 99.4 111 100 Z" fill="white" opacity="0.95"/>
+            <path d="M100 111 C100.6 105 100.6 105 100 100 C99.4 105 99.4 105 100 111 Z" fill="white" opacity="0.95"/>
+            <path d="M89 100 C95 100.6 95 100.6 100 100 C95 99.4 95 99.4 89 100 Z"   fill="white" opacity="0.95"/>
+            <circle cx="100" cy="100" r="2" fill="white"/>
+            <rect x="157" y="53"  width="18" height="18" rx="5" fill="rgba(61,71,245,0.07)" stroke="rgba(61,71,245,0.28)" stroke-width="1.5"/>
+            <text x="166" y="65"  text-anchor="middle" font-family="system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#3D47F5" letter-spacing="-0.2">Pay</text>
+            <rect x="91"  y="7"   width="18" height="18" rx="5" fill="rgba(61,71,245,0.07)" stroke="rgba(61,71,245,0.28)" stroke-width="1.5"/>
+            <text x="100" y="19"  text-anchor="middle" font-family="system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#3D47F5" letter-spacing="-0.2">Bal</text>
+            <rect x="25"  y="53"  width="18" height="18" rx="5" fill="rgba(61,71,245,0.07)" stroke="rgba(61,71,245,0.28)" stroke-width="1.5"/>
+            <text x="34"  y="65"  text-anchor="middle" font-family="system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#3D47F5" letter-spacing="-0.2">Stl</text>
+            <rect x="25"  y="129" width="18" height="18" rx="5" fill="rgba(61,71,245,0.07)" stroke="rgba(61,71,245,0.28)" stroke-width="1.5"/>
+            <text x="34"  y="141" text-anchor="middle" font-family="system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#3D47F5" letter-spacing="-0.2">Risk</text>
+            <rect x="91"  y="175" width="18" height="18" rx="5" fill="rgba(61,71,245,0.07)" stroke="rgba(61,71,245,0.28)" stroke-width="1.5"/>
+            <text x="100" y="187" text-anchor="middle" font-family="system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#3D47F5" letter-spacing="-0.2">Anl</text>
+            <rect x="157" y="129" width="18" height="18" rx="5" fill="rgba(61,71,245,0.07)" stroke="rgba(61,71,245,0.28)" stroke-width="1.5"/>
+            <text x="166" y="141" text-anchor="middle" font-family="system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#3D47F5" letter-spacing="-0.2">Prvd</text>
+          </svg>
+        SVG
       end
 
       def current_user_first_name
