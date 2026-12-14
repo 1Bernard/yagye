@@ -113,7 +113,7 @@ module Account
 
     def update_password
       authorize :settings, :update?
-      has_password = current_user.encrypted_password.present?
+      has_password = current_user.provider.blank? || current_user.password_set_by_user?
       if has_password && !current_user.valid_password?(params[:current_password])
         return render_password_error("Current password is incorrect.", :current)
       end
@@ -123,7 +123,7 @@ module Account
       if params[:password] != params[:password_confirmation]
         return render_password_error("Passwords do not match.", :confirmation)
       end
-      current_user.update!(password: params[:password])
+      current_user.update!(password: params[:password], password_set_by_user: true)
       bypass_sign_in(current_user)
       event = has_password ? :password_changed : :password_set
       UserAuditEvents::Record.call(user: current_user, event_type: event, request: request)

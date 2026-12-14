@@ -85,7 +85,7 @@ module Settings
         div(class: "px-6 pt-5 pb-5 border-b border-gray-100",
             data: { controller: "inline-edit" }) do
           p(class: "text-[10.5px] font-semibold text-gray-400 uppercase tracking-widest mb-4") { plain "Password" }
-          has_password = @current_user&.encrypted_password.present?
+          has_password = @current_user&.provider.blank? || @current_user&.password_set_by_user?
 
           # ── Display state ────────────────────────────────────────────────
           div(class: "flex items-center gap-4",

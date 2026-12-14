@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_120550) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -714,6 +714,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_000001) do
     t.string "unlock_token"
     t.datetime "updated_at", null: false
     t.text "user_code"
+    t.boolean "password_set_by_user", default: false, null: false
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["invitation_token_digest"], name: "index_users_on_invitation_token_digest", unique: true, where: "(invitation_token_digest IS NOT NULL)"
     t.index ["phone_number"], name: "index_users_on_phone_number", unique: true, where: "(phone_number IS NOT NULL)"
