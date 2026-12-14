@@ -295,7 +295,7 @@ module Layout
           dock_trigger_btn(user, initials, (live ? "Live mode" : "Test mode"), dot_bg, dot_glow)
 
           div(class: "left-0 right-0 bottom-full mb-2 #{DROPDOWN_MENU}",
-              style: "padding:5px;min-width:0",
+              style: "padding:5px;width:216px",
               data: { dropdown_target: "menu" }) do
             dock_identity_header(user)
             div(class: DROPDOWN_SEP)
@@ -330,7 +330,7 @@ module Layout
           dock_trigger_btn(user, initials, "Staff", BRAND, "rgba(61,71,245,0.2)")
 
           div(class: "left-0 right-0 bottom-full mb-2 #{DROPDOWN_MENU}",
-              style: "padding:5px;min-width:0",
+              style: "padding:5px;width:216px",
               data: { dropdown_target: "menu" }) do
             dock_identity_header(user)
             div(class: DROPDOWN_SEP)
