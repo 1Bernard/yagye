@@ -77,30 +77,31 @@ defmodule YagyeCore.CheckoutSessions do
     expires_at = DateTime.add(DateTime.utc_now(), @default_ttl_seconds, :second)
     mode = Map.get(attrs, :mode, "live")
 
-    session_attrs =
+    base_attrs =
       attrs
       |> Map.put(:merchant_id, merchant_id)
       |> Map.put(:template_id, find_published_template_id(merchant_id, mode))
       |> Map.put(:url_token_hash, url_token_hash)
       |> Map.put_new(:expires_at, expires_at)
       |> Map.put_new(:merchant_reference, generate_reference())
-      |> resolve_api_session_methods(merchant_id)
 
-    line_items = Map.pop(session_attrs, :line_items) |> elem(0) || []
-    session_attrs = Map.delete(session_attrs, :line_items)
+    with {:ok, session_attrs} <- resolve_api_session_methods(base_attrs, merchant_id) do
+      line_items = Map.pop(session_attrs, :line_items) |> elem(0) || []
+      session_attrs = Map.delete(session_attrs, :line_items)
 
-    Multi.new()
-    |> Multi.insert(:session, CheckoutSession.changeset(%CheckoutSession{}, session_attrs))
-    |> Multi.run(:line_items, fn _repo, %{session: session} ->
-      insert_line_items(session, line_items)
-    end)
-    |> Repo.transaction()
-    |> case do
-      {:ok, %{session: session}} ->
-        {:ok, {Repo.preload(session, :line_items), url_token}}
+      Multi.new()
+      |> Multi.insert(:session, CheckoutSession.changeset(%CheckoutSession{}, session_attrs))
+      |> Multi.run(:line_items, fn _repo, %{session: session} ->
+        insert_line_items(session, line_items)
+      end)
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{session: session}} ->
+          {:ok, {Repo.preload(session, :line_items), url_token}}
 
-      {:error, _step, reason, _} ->
-        {:error, reason}
+        {:error, _step, reason, _} ->
+          {:error, reason}
+      end
     end
   end
 
@@ -663,12 +664,24 @@ defmodule YagyeCore.CheckoutSessions do
   defp effective_methods(%PaymentLink{merchant_id: merchant_id}),
     do: merchant_default_methods(merchant_id)
 
-  # Applies the merchant's global allowed_methods config as a fallback for API
-  # sessions that do not explicitly include allowed_methods in their attrs.
-  defp resolve_api_session_methods(%{allowed_methods: [_ | _]} = attrs, _merchant_id), do: attrs
+  # Resolves allowed_methods for API-created sessions.
+  # If the caller explicitly passes methods, validates they are all within the
+  # merchant's configured allowed_methods and rejects the session if not.
+  # If no methods are passed, falls back to the merchant's config.
+  defp resolve_api_session_methods(%{allowed_methods: [_ | _] = requested} = attrs, merchant_id) do
+    allowed = merchant_default_methods(merchant_id)
+    disallowed = Enum.reject(requested, &(&1 in allowed))
 
-  defp resolve_api_session_methods(attrs, merchant_id),
-    do: Map.put(attrs, :allowed_methods, merchant_default_methods(merchant_id))
+    if disallowed == [] do
+      {:ok, attrs}
+    else
+      {:error, {:methods_not_enabled, disallowed}}
+    end
+  end
+
+  defp resolve_api_session_methods(attrs, merchant_id) do
+    {:ok, Map.put(attrs, :allowed_methods, merchant_default_methods(merchant_id))}
+  end
 
   defp merchant_default_methods(merchant_id) do
     case Repo.get(MerchantCheckoutConfig, merchant_id) do

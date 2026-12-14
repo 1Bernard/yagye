@@ -28,7 +28,8 @@ module Account
       merchant        = tab == "verification" && is_merchant ? PortalMerchant.find_for(merchant_code) : nil
 
       sso_configs     = tab == "sso" ? SsoConfiguration.order(:name) : []
-      psp_connections  = tab == "checkout" && is_merchant ? load_active_psp_connections : []
+      psp_connections     = tab == "checkout" && is_merchant ? load_active_psp_connections : []
+      checkout_allowed    = tab == "checkout" && is_merchant ? load_checkout_allowed_methods(merchant_code) : nil
 
       payout_controls, payout_destinations, next_value_date, unsettled_amount, payout_currency =
         tab == "payouts" && is_merchant ? load_payouts_data(merchant_code) : [ {}, [], nil, 0, "GHS" ]
@@ -46,6 +47,7 @@ module Account
         payout_controls: payout_controls, payout_destinations: payout_destinations,
         next_value_date: next_value_date, unsettled_amount: unsettled_amount, payout_currency: payout_currency,
         psp_connections: psp_connections,
+        checkout_allowed: checkout_allowed,
         receipt_settings: receipt_settings
       )
     end
@@ -138,6 +140,13 @@ module Account
       result.success? ? result.body : {}
     rescue StandardError
       {}
+    end
+
+    def load_checkout_allowed_methods(merchant_code)
+      result = CoreApiClient.new.get_checkout_config(merchant_code)
+      result.success? ? Array(result.body["allowed_methods"]).presence : nil
+    rescue StandardError
+      nil
     end
 
     def load_active_psp_connections

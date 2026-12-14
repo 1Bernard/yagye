@@ -18,7 +18,7 @@ defmodule YagyeCore.Checkout.Schemas.MerchantCheckoutConfig do
     field :privacy_url, :string
     field :refund_policy_url, :string
     field :default_locale, :string, default: "en"
-    field :allowed_methods, {:array, :string}, default: ["mobile_money", "card", "bank_transfer"]
+    field :allowed_methods, {:array, :string}, default: ["mobile_money"]
 
     # Refund policy
     field :refund_window_days, :integer, default: 180

@@ -741,6 +741,12 @@ module Merchants
                 render UI::Icon.new(:refresh, class: ICON_SM)
                 plain "Refund Policy"
               end
+              render UI::Button.new(variant: :secondary,
+                                    href:    merchant_checkout_methods_path(@app),
+                                    class:   "w-full justify-center") do
+                render UI::Icon.new(:credit_card, class: ICON_SM)
+                plain "Payment Methods"
+              end
             end
           end
         end

@@ -10,9 +10,10 @@ module Settings
       { key: "bank_transfer", label: "Bank Transfer",  icon: :bank,         desc: "Direct bank account transfers" }
     ].freeze
 
-    def initialize(psp_connections: [])
+    def initialize(psp_connections: [], allowed_methods: nil)
       @psp_connections = Array(psp_connections)
       @has_psps        = @psp_connections.any?
+      @allowed_methods = allowed_methods || %w[mobile_money card bank_transfer]
       @method_psps     = METHODS.each_with_object({}) do |m, h|
         h[m[:key]] = @psp_connections
           .select { |c| Array(c["enabled_methods"]).include?(m[:key]) }
@@ -78,7 +79,11 @@ module Settings
           end
         end
 
-        span(class: "#{BADGE_XS} #{STATUS_SUCCESS} flex-shrink-0") { plain "Available" }
+        if @allowed_methods.include?(m[:key])
+          span(class: "#{BADGE_XS} #{STATUS_SUCCESS} flex-shrink-0") { plain "Enabled" }
+        else
+          span(class: "#{BADGE_XS} #{STATUS_NEUTRAL} flex-shrink-0") { plain "Disabled" }
+        end
       end
     end
 

@@ -109,6 +109,8 @@ Rails.application.routes.draw do
     patch "merchants/:id/settlement-controls",     to: "settlement_controls#update"
     get   "merchants/:id/refund-policy",           to: "refund_policies#show",         as: :merchant_refund_policy
     patch "merchants/:id/refund-policy",           to: "refund_policies#update"
+    get   "merchants/:id/checkout-methods",        to: "checkout_methods#show",        as: :merchant_checkout_methods
+    patch "merchants/:id/checkout-methods",        to: "checkout_methods#update"
     get   "merchants/:id/assign-pricing-plan-modal", to: "merchants#assign_pricing_plan_modal", as: :assign_pricing_plan_modal_merchant
     patch "merchants/:id/pricing-plan",            to: "merchants#assign_pricing_plan",       as: :assign_merchant_pricing_plan
 

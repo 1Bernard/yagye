@@ -62,7 +62,7 @@ module Checkout
 
       attrs = {
         description:     params[:description].presence,
-        allowed_methods: %w[mobile_money card bank_transfer],
+        allowed_methods: merchant_allowed_methods,
         collect_email:   params[:collect_email] == "1",
         collect_phone:   params[:collect_phone] == "1",
         collect_name:    params[:collect_name] == "1",
@@ -129,7 +129,7 @@ module Checkout
         description:                params[:description],
         amount:                     amount,
         discount_amount:            parse_amount(params[:discount_amount]),
-        allowed_methods:            %w[mobile_money card bank_transfer],
+        allowed_methods:            merchant_allowed_methods,
         collect_email:              params[:collect_email] == "1",
         collect_phone:              params[:collect_phone] == "1",
         collect_name:               params[:collect_name] == "1",
@@ -205,6 +205,14 @@ module Checkout
         links = links.select { |l| l["active"] == active }
       end
       links
+    end
+
+    def merchant_allowed_methods
+      @merchant_allowed_methods ||= begin
+        result = core.get_checkout_config(current_user.merchant_code)
+        allowed = result.success? ? Array(result.body["allowed_methods"]) : []
+        allowed.presence || %w[mobile_money card bank_transfer]
+      end
     end
 
     def parse_amount(raw)

@@ -175,11 +175,17 @@ module Checkout
 
     def payment_config_from_params
       {
-        allowed_methods: %w[mobile_money card bank_transfer],
+        allowed_methods: merchant_allowed_methods,
         collect_email:   params[:collect_email] == "true",
         collect_phone:   params[:collect_phone] == "true",
         collect_name:    params[:collect_name]  == "true"
       }
+    end
+
+    def merchant_allowed_methods
+      config = merchant_checkout_config
+      allowed = Array(config["allowed_methods"])
+      allowed.presence || %w[mobile_money card bank_transfer]
     end
 
     FIELD_LABELS = {
@@ -237,9 +243,15 @@ module Checkout
         invoice.dig("payment_link", "checkout_layout", "logo_url").presence
     end
 
+    def merchant_checkout_config
+      @merchant_checkout_config ||= begin
+        result = core.get_checkout_config(current_user.merchant_code)
+        result.success? ? result.body : {}
+      end
+    end
+
     def merchant_logo_url
-      result = core.get_checkout_config(current_user.merchant_code)
-      result.success? ? result.body["logo_url"].presence : nil
+      merchant_checkout_config["logo_url"].presence
     end
 
     def upload_pdf_to_s3(file)

@@ -37,6 +37,7 @@ defmodule YagyeCore.Merchants do
     MerchantRegistered
   }
 
+  alias YagyeCore.Checkout.Schemas.MerchantCheckoutConfig
   alias YagyeCore.Compliance
 
   alias YagyeCore.Merchants.Schemas.{
@@ -696,6 +697,17 @@ defmodule YagyeCore.Merchants do
     end)
     |> Multi.run(:provision_reserves, fn _repo, %{approved: merchant} ->
       provision_live_defaults(merchant.id)
+    end)
+    |> Multi.run(:unlock_methods, fn _repo, %{approved: merchant} ->
+      from(c in MerchantCheckoutConfig, where: c.merchant_id == ^merchant.id)
+      |> Repo.update_all(
+        set: [
+          allowed_methods: ["mobile_money", "card", "bank_transfer"],
+          updated_at: DateTime.utc_now(:microsecond)
+        ]
+      )
+
+      {:ok, :done}
     end)
     |> Multi.insert(:outbox, fn %{approved: merchant} ->
       Outbox.build_changeset(merchant, "merchant.approved", %{

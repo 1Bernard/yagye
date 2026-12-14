@@ -11,7 +11,7 @@ module Settings
                    active_sessions: [], current_session_digest: nil,
                    payout_controls: {}, payout_destinations: [], next_value_date: nil,
                    unsettled_amount: 0, payout_currency: "GHS",
-                   psp_connections: [], receipt_settings: nil,
+                   psp_connections: [], checkout_allowed: nil, receipt_settings: nil,
                    password_error: nil, password_error_field: nil)
       @tab                    = tab
       @current_user           = current_user
@@ -35,6 +35,7 @@ module Settings
       @unsettled_amount       = unsettled_amount
       @payout_currency        = payout_currency
       @psp_connections        = psp_connections
+      @checkout_allowed       = checkout_allowed
       @receipt_settings       = receipt_settings
       @password_error         = password_error
       @password_error_field   = password_error_field
@@ -95,7 +96,7 @@ module Settings
                 )
               end
             when "checkout"
-              render Settings::CheckoutPanel.new(psp_connections: @psp_connections) if @current_user&.merchant_user?
+              render Settings::CheckoutPanel.new(psp_connections: @psp_connections, allowed_methods: @checkout_allowed) if @current_user&.merchant_user?
             when "receipt"
               render Settings::ReceiptPanel.new(settings: @receipt_settings || {}) if @current_user&.merchant_user?
             end
