@@ -313,7 +313,7 @@ module Ai
       # ── Right decorative panel ────────────────────────────────────────────────
 
       def right_panel
-        div(class: "w-72 flex-shrink-0 h-full relative",
+        div(class: "w-[320px] flex-shrink-0 h-full relative",
             style: "border-left:1px solid #{BORDER};background:#{CARD_BG}") do
 
           # ── Default state ──────────────────────────────────────────

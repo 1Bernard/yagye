@@ -1,36 +1,49 @@
 import { Controller } from "@hotwired/stimulus"
 
-const BRAND     = [61, 71, 245]
-const COUNT     = 55
-const MAX_DIST  = 118
-const SPEED     = 0.26
-const PULSE_MS  = 2200
-const PULSE_SPD = 0.016
+// Icosahedron: 12 vertices at (0, ±1, ±φ) and cyclic permutations, normalised to unit sphere
+const PHI = (1 + Math.sqrt(5)) / 2
+const RAW = [
+  [ 0,  1,  PHI], [ 0, -1,  PHI], [ 0,  1, -PHI], [ 0, -1, -PHI],
+  [ 1,  PHI,  0], [-1,  PHI,  0], [ 1, -PHI,  0], [-1, -PHI,  0],
+  [ PHI,  0,  1], [-PHI,  0,  1], [ PHI,  0, -1], [-PHI,  0, -1],
+]
+const VERTS = RAW.map(([x, y, z]) => {
+  const r = Math.sqrt(x*x + y*y + z*z)
+  return [x/r, y/r, z/r]
+})
+
+// Build the 30 edges: adjacent vertices are those within edge-length distance
+const EDGE_D2 = (2 / Math.sqrt(1 + PHI * PHI)) ** 2 * 1.05  // slight tolerance
+const EDGES = []
+for (let i = 0; i < VERTS.length; i++) {
+  for (let j = i + 1; j < VERTS.length; j++) {
+    const dx = VERTS[i][0] - VERTS[j][0]
+    const dy = VERTS[i][1] - VERTS[j][1]
+    const dz = VERTS[i][2] - VERTS[j][2]
+    if (dx*dx + dy*dy + dz*dz < EDGE_D2) EDGES.push([i, j])
+  }
+}
 
 export default class extends Controller {
   connect() {
     this.canvas = this.element.tagName === "CANVAS"
       ? this.element
       : this.element.querySelector("canvas")
-    this.ctx      = this.canvas.getContext("2d")
-    this.nodes    = []
-    this.pulses   = []
-    this.raf      = null
-    this.lastTs   = 0
-    this.pulseAcc = 0
+    this.ctx   = this.canvas.getContext("2d")
+    this.angle = 0
+    this.raf   = null
     this.W = 0; this.H = 0
 
     this.ro = new ResizeObserver(() => this.#resize())
     this.ro.observe(this.canvas.parentElement ?? this.element)
     this.#resize()
-    this.#initNodes()
+    this.#loop()
 
     this.io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) { if (!this.raf) this.#loop(0) }
+      if (e.isIntersecting) { if (!this.raf) this.#loop() }
       else { cancelAnimationFrame(this.raf); this.raf = null }
-    }, { threshold: 0 })
+    })
     this.io.observe(this.canvas)
-    this.#loop(0)
   }
 
   disconnect() {
@@ -43,151 +56,73 @@ export default class extends Controller {
     const dpr  = window.devicePixelRatio || 1
     const par  = this.canvas.parentElement ?? this.element
     const rect = par.getBoundingClientRect()
-    const W = rect.width  || 288
-    const H = rect.height || 300
-    this.W = W; this.H = H
-    this.canvas.width  = W * dpr
-    this.canvas.height = H * dpr
-    this.canvas.style.width  = W + "px"
-    this.canvas.style.height = H + "px"
+    this.W = rect.width  || 320
+    this.H = rect.height || 280
+    this.canvas.width  = this.W * dpr
+    this.canvas.height = this.H * dpr
+    this.canvas.style.width  = this.W + "px"
+    this.canvas.style.height = this.H + "px"
     this.ctx.setTransform(1, 0, 0, 1, 0, 0)
     this.ctx.scale(dpr, dpr)
-    this.nodes.forEach(n => {
-      n.x = Math.random() * W
-      n.y = Math.random() * H
-    })
   }
 
-  #initNodes() {
-    const W = this.W || 288
-    const H = this.H || 300
-    this.nodes = Array.from({ length: COUNT }, () => {
-      const angle = Math.random() * Math.PI * 2
-      return {
-        x:  Math.random() * W,
-        y:  Math.random() * H,
-        vx: Math.cos(angle) * SPEED * (0.5 + Math.random() * 0.9),
-        vy: Math.sin(angle) * SPEED * (0.5 + Math.random() * 0.9),
-        r:  1.4 + Math.random() * 2.0,
-        a:  0.35 + Math.random() * 0.5,
-      }
-    })
-  }
-
-  #loop(ts) {
-    const dt = Math.min(ts - this.lastTs, 34)
-    this.lastTs   = ts
-    this.pulseAcc += dt
-
-    if (this.pulseAcc >= PULSE_MS) {
-      this.pulseAcc = 0
-      this.#spawnPulse()
-    }
-
-    this.#update()
+  #loop() {
+    this.angle += 0.0038          // ~25 s per full revolution
     this.#draw()
-    this.raf = requestAnimationFrame(t => this.#loop(t))
+    this.raf = requestAnimationFrame(() => this.#loop())
   }
 
-  #update() {
-    const W = this.W, H = this.H
-    this.nodes.forEach(n => {
-      n.x += n.vx
-      n.y += n.vy
-      if (n.x <= 0)      { n.x = 0;  n.vx =  Math.abs(n.vx) }
-      else if (n.x >= W) { n.x = W;  n.vx = -Math.abs(n.vx) }
-      if (n.y <= 0)      { n.y = 0;  n.vy =  Math.abs(n.vy) }
-      else if (n.y >= H) { n.y = H;  n.vy = -Math.abs(n.vy) }
-    })
-    this.pulses = this.pulses.filter(p => {
-      p.t += PULSE_SPD
-      return p.t < 1
-    })
+  // Project a 3-D point onto the canvas, rotating around Y (animated) then X (fixed tilt)
+  #project(x, y, z) {
+    const cy = Math.cos(this.angle),  sy = Math.sin(this.angle)
+    const cx = Math.cos(0.42),        sx = Math.sin(0.42)
+
+    // Rotate Y
+    const x1 = x * cy + z * sy
+    const z1 = z * cy - x * sy
+    // Rotate X (fixed tilt so we look slightly down at the shape)
+    const y2 = y * cx - z1 * sx
+    const z2 = y * sx + z1 * cx
+
+    // Perspective
+    const fov   = 2.6
+    const scale = (fov / (fov + z2)) * Math.min(this.W, this.H) * 0.36
+    return { sx: this.W / 2 + x1 * scale, sy: this.H / 2 - y2 * scale, z: z2 }
   }
 
   #draw() {
-    const ctx   = this.ctx
-    const nodes = this.nodes
-    const [r, g, b] = BRAND
+    const ctx = this.ctx
     ctx.clearRect(0, 0, this.W, this.H)
 
-    // ── Connections ──────────────────────────────────────────────────
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        const dx   = nodes[j].x - nodes[i].x
-        const dy   = nodes[j].y - nodes[i].y
-        const dist = Math.sqrt(dx * dx + dy * dy)
-        if (dist >= MAX_DIST) continue
-        const a = (1 - dist / MAX_DIST) * 0.22
-        ctx.strokeStyle = `rgba(${r},${g},${b},${a})`
-        ctx.lineWidth   = 0.9
-        ctx.beginPath()
-        ctx.moveTo(nodes[i].x, nodes[i].y)
-        ctx.lineTo(nodes[j].x, nodes[j].y)
-        ctx.stroke()
-      }
-    }
+    const proj = VERTS.map(([x, y, z]) => this.#project(x, y, z))
 
-    // ── Pulses ───────────────────────────────────────────────────────
-    this.pulses.forEach(p => {
-      const a  = nodes[p.from], bN = nodes[p.to]
-      const dx = bN.x - a.x, dy = bN.y - a.y
-      const dist = Math.sqrt(dx * dx + dy * dy)
-      if (dist >= MAX_DIST) return
-      const px   = a.x + dx * p.t
-      const py   = a.y + dy * p.t
-      const fade = Math.sin(p.t * Math.PI)
+    // Sort edges back-to-front for natural depth rendering
+    const sorted = EDGES
+      .map(([i, j]) => ({ i, j, avgZ: (proj[i].z + proj[j].z) / 2 }))
+      .sort((a, b) => a.avgZ - b.avgZ)
 
-      const grd = ctx.createRadialGradient(px, py, 0, px, py, 10)
-      grd.addColorStop(0,   `rgba(${r},${g},${b},${0.55 * fade})`)
-      grd.addColorStop(0.4, `rgba(${r},${g},${b},${0.18 * fade})`)
-      grd.addColorStop(1,   `rgba(${r},${g},${b},0)`)
-      ctx.fillStyle = grd
+    sorted.forEach(({ i, j, avgZ }) => {
+      const t = (avgZ + 1) / 2            // 0 = back, 1 = front
+      const alpha = 0.12 + t * 0.78
+      const width = 0.7 + t * 1.1
+      ctx.strokeStyle = `rgba(61,71,245,${alpha.toFixed(2)})`
+      ctx.lineWidth   = width
+      ctx.lineCap     = "round"
       ctx.beginPath()
-      ctx.arc(px, py, 10, 0, Math.PI * 2)
-      ctx.fill()
-
-      ctx.fillStyle = `rgba(${r},${g},${b},${0.95 * fade})`
-      ctx.beginPath()
-      ctx.arc(px, py, 2.2, 0, Math.PI * 2)
-      ctx.fill()
+      ctx.moveTo(proj[i].sx, proj[i].sy)
+      ctx.lineTo(proj[j].sx, proj[j].sy)
+      ctx.stroke()
     })
 
-    // ── Nodes ────────────────────────────────────────────────────────
-    nodes.forEach(n => {
-      ctx.fillStyle = `rgba(${r},${g},${b},${n.a * 0.7})`
+    // Vertices — brighter dots at front, dimmer at back
+    proj.forEach(({ sx, sy, z }) => {
+      const t     = (z + 1) / 2
+      const alpha = 0.25 + t * 0.65
+      const r     = 1.8 + t * 1.8
+      ctx.fillStyle = `rgba(61,71,245,${alpha.toFixed(2)})`
       ctx.beginPath()
-      ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2)
+      ctx.arc(sx, sy, r, 0, Math.PI * 2)
       ctx.fill()
     })
-  }
-
-  #spawnPulse() {
-    for (let attempt = 0; attempt < 30; attempt++) {
-      const from = (Math.random() * this.nodes.length) | 0
-      const to   = (Math.random() * this.nodes.length) | 0
-      if (from === to) continue
-      const a = this.nodes[from], b = this.nodes[to]
-      const dx = b.x - a.x, dy = b.y - a.y
-      if (Math.sqrt(dx * dx + dy * dy) < MAX_DIST) {
-        this.pulses.push({ from, to, t: 0 })
-        if (Math.random() > 0.4) {
-          setTimeout(() => {
-            if (!this.nodes.length) return
-            for (let k = 0; k < 15; k++) {
-              const next = (Math.random() * this.nodes.length) | 0
-              if (next === to) continue
-              const c = this.nodes[next]
-              const dx2 = c.x - b.x, dy2 = c.y - b.y
-              if (Math.sqrt(dx2 * dx2 + dy2 * dy2) < MAX_DIST) {
-                this.pulses.push({ from: to, to: next, t: 0 })
-                break
-              }
-            }
-          }, 320)
-        }
-        return
-      }
-    }
   }
 }
