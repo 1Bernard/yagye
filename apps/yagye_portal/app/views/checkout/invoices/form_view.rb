@@ -119,14 +119,14 @@ module Checkout
           end
 
           if @editing
-            span(class: "text-[10.5px] font-semibold px-[8px] py-[2px] rounded-full flex items-center gap-[4px]",
-                 style: "background:rgba(61,71,245,0.10);color:#3D47F5;border:1px solid rgba(61,71,245,0.20)") do
+            span(class: "text-[10.5px] font-semibold px-[8px] py-[2px] rounded-full flex items-center gap-[4px] " \
+                        "bg-[#3D47F5]/10 text-[#3D47F5]") do
               span(class: "flex w-[10px] h-[10px]") { render UI::Icon.new(:edit, class: "w-full h-full") }
               plain "Editing invoice"
             end
           else
-            span(class: "text-[10.5px] font-semibold px-[8px] py-[2px] rounded-full flex items-center gap-[4px]",
-                 style: "background:rgba(61,71,245,0.10);color:#3D47F5;border:1px solid rgba(61,71,245,0.20)") do
+            span(class: "text-[10.5px] font-semibold px-[8px] py-[2px] rounded-full flex items-center gap-[4px] " \
+                        "bg-[#3D47F5]/10 text-[#3D47F5]") do
               span(class: "flex w-[10px] h-[10px]") { render UI::Icon.new(:plus, class: "w-full h-full") }
               plain "New invoice"
             end
@@ -144,7 +144,7 @@ module Checkout
             button(
               type: "submit", form: "invoice-form",
               class: "flex items-center gap-[5px] px-[10px] py-[5px] rounded-xl text-[12.5px] font-medium " \
-                     "border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors cursor-pointer border-0 bg-transparent",
+                     "border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors cursor-pointer bg-transparent",
               data: { action: "click->invoice-compose#saveDraft" }
             ) { plain "Save draft" }
           end
@@ -444,15 +444,36 @@ module Checkout
             div(class: "grid grid-cols-2 gap-2") do
               div do
                 span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Issue date" }
-                input(type: "date", name: "issue_date",
-                      value: @editing ? @invoice["issue_date"].to_s : Date.today.to_s,
-                      class: panel_input_cls, data: { action: "change->invoice-compose#syncPreview" })
+                input(
+                  type:  "text",
+                  name:  "issue_date",
+                  value: @editing ? @invoice["issue_date"].to_s : Date.today.to_s,
+                  class: panel_input_cls,
+                  data:  {
+                    controller:            "flatpickr",
+                    flatpickr_date_format: "Y-m-d",
+                    flatpickr_alt_format:  "M j, Y",
+                    flatpickr_default_date: @editing ? @invoice["issue_date"].to_s : Date.today.to_s,
+                    action: "change->invoice-compose#syncPreview"
+                  }
+                )
               end
               div do
                 span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Due date" }
-                input(type: "date", name: "due_date",
-                      value: @editing ? @invoice["due_date"].to_s : (@prefill ? (Date.today + 30).to_s : (Date.today + 30).to_s),
-                      class: panel_input_cls, data: { action: "change->invoice-compose#syncPreview" })
+                due_default = @editing ? @invoice["due_date"].to_s : (Date.today + 30).to_s
+                input(
+                  type:  "text",
+                  name:  "due_date",
+                  value: due_default,
+                  class: panel_input_cls,
+                  data:  {
+                    controller:             "flatpickr",
+                    flatpickr_date_format:  "Y-m-d",
+                    flatpickr_alt_format:   "M j, Y",
+                    flatpickr_default_date: due_default,
+                    action: "change->invoice-compose#syncPreview"
+                  }
+                )
               end
             end
 
@@ -479,8 +500,7 @@ module Checkout
       def send_options_section
         div(class: "px-4 pt-3 pb-5") do
           p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-3") { plain "Send options" }
-          p(class: "text-[11px] font-semibold text-gray-600 mb-2") { plain "Collect from payer" }
-          div(class: "flex flex-col gap-1.5") do
+          div(class: "flex flex-col gap-[6px]") do
             fm_collect_check("collect_email", "Email address")
             fm_collect_check("collect_phone", "Phone number")
             fm_collect_check("collect_name",  "Full name")
@@ -489,12 +509,13 @@ module Checkout
       end
 
       def fm_collect_check(name, label_text)
-        div(class: "flex items-center gap-2") do
-          input(type: "checkbox", name: name, value: "true", id: "fm_#{name}",
-                class: "h-3.5 w-3.5 rounded border-gray-300 text-[#3D47F5] focus:ring-[#3D47F5]",
+        div(class: "flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] border border-gray-100 " \
+                   "hover:border-gray-200 transition-colors") do
+          input(type: "checkbox", name: name, value: "1", id: "fm_#{name}",
+                class: "w-[14px] h-[14px] rounded flex-shrink-0 accent-[#3D47F5] cursor-pointer",
                 checked: collect_checked?(name))
           label(for: "fm_#{name}",
-                class: "text-[12px] font-medium text-gray-700 cursor-pointer") { plain label_text }
+                class: "text-[12px] font-semibold text-gray-800 cursor-pointer leading-tight") { plain label_text }
         end
       end
 

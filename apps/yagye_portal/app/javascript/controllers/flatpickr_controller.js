@@ -9,6 +9,7 @@ export default class extends Controller {
     dateFormat:  { type: String,  default: "Y-m-d" },
     altFormat:   { type: String,  default: "M j, Y" },
     defaultDate: { type: String,  default: "" },
+    enableTime:  { type: Boolean, default: false },
   }
 
   connect() {
@@ -20,6 +21,8 @@ export default class extends Controller {
       altInput:      true,
       altFormat:     this.altFormatValue,
       defaultDate:   this.defaultDateValue || undefined,
+      enableTime:    this.enableTimeValue,
+      time_24hr:     false,
       disableMobile: true,
       onChange: (_dates, dateStr) => {
         this.element.value = dateStr

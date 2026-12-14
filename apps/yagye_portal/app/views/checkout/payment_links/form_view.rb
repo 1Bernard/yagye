@@ -153,8 +153,6 @@ module Checkout
           end
           link_details_section
           section_divider
-
-          section_divider
           collect_section
           section_divider
           usage_section
@@ -340,7 +338,6 @@ module Checkout
               placeholder: "Leave blank for unlimited",
               class:       "#{panel_input_cls} tabular-nums"
             )
-            p(class: "text-[10.5px] text-gray-400 mt-[5px]") { plain "Blank = no limit" }
           end
 
           # Expiry
@@ -349,9 +346,17 @@ module Checkout
               plain "Link expiry"
             end
             input(
-              type:  "datetime-local",
-              name:  "expires_at",
-              class: panel_input_cls
+              type:        "text",
+              name:        "expires_at",
+              placeholder: "Pick a date & time",
+              class:       panel_input_cls,
+              data: {
+                controller:              "flatpickr",
+                flatpickr_date_format:   "Y-m-d H:i",
+                flatpickr_alt_format:    "M j, Y, h:i K",
+                flatpickr_enable_time:   "true",
+                flatpickr_min_date:      "today"
+              }
             )
             p(class: "text-[10.5px] text-gray-400 mt-[5px]") { plain "Optional — link stops working after this date." }
           end
@@ -367,7 +372,7 @@ module Checkout
           p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400") { plain "Trust Hold" }
           span(
             class: "text-[9px] font-semibold px-[6px] py-[1px] rounded-full " \
-                   "bg-amber-50 text-amber-600 border border-amber-100"
+                   "bg-amber-50 text-amber-600"
           ) { plain "NEW" }
         end
         p(class: "text-[10.5px] text-gray-400 mb-3 leading-snug") do
