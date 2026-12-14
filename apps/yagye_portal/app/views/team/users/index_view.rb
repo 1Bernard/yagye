@@ -33,11 +33,21 @@ module Team
               end
             end
           end
+          team_tab_bar
           @view == "grid" ? users_grid_section : users_list_section
         end
       end
 
       private
+
+      # ── Section tab bar ───────────────────────────────────────────────────────
+
+      def team_tab_bar
+        render UI::Tabs.new do |t|
+          t.tab "Members",             href: team_users_path, active: true
+          t.tab "Roles & permissions", href: team_roles_path, active: false
+        end
+      end
 
       # ── Toolbar (shared between list + grid) ──────────────────────────────────
 

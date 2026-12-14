@@ -33,6 +33,7 @@ module Team
             end
           end
 
+          team_tab_bar
           div(class: "flex flex-col gap-5") do
             stats_bar
             roles_section
@@ -42,6 +43,15 @@ module Team
       end
 
       private
+
+      # ── Section tab bar ───────────────────────────────────────────────────────
+
+      def team_tab_bar
+        render UI::Tabs.new do |t|
+          t.tab "Members",             href: team_users_path, active: false
+          t.tab "Roles & permissions", href: team_roles_path, active: true
+        end
+      end
 
       # ── Stats ──────────────────────────────────────────────────────────────────
 
@@ -224,13 +234,12 @@ module Team
                   plain perm.action.gsub("_", " ").capitalize
                 end
                 @roles.each do |role|
-                  td(class: "py-[10px] text-center px-3") do
-                    if role.permissions.include?(perm)
-                      span(class: "inline-flex w-[20px] h-[20px] rounded-full items-center " \
-                                  "justify-center mx-auto icon-green") do
-                        span(class: "flex w-[10px] h-[10px]") do
-                          render UI::Icon.new(:check, class: "w-full h-full")
-                        end
+                  granted = role.permissions.include?(perm)
+                  td(class: "py-[10px] text-center px-3 #{granted ? 'bg-emerald-50/60' : ''}") do
+                    if granted
+                      div(class: "flex flex-col items-center gap-[4px] mx-auto w-fit") do
+                        span(class: "text-[11px] font-semibold text-emerald-700 leading-none") { plain "Yes" }
+                        div(class: "w-[22px] h-[2.5px] rounded-full bg-emerald-400")
                       end
                     else
                       span(class: "block w-[10px] h-px bg-gray-200 mx-auto")
