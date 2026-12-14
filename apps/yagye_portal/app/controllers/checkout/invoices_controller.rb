@@ -174,12 +174,8 @@ module Checkout
     private
 
     def payment_config_from_params
-      allowed_methods = Array(params[:allowed_methods]).select do |m|
-        %w[mobile_money card bank_transfer].include?(m)
-      end
-      allowed_methods = [ "mobile_money" ] if allowed_methods.empty?
       {
-        allowed_methods: allowed_methods,
+        allowed_methods: %w[mobile_money card bank_transfer],
         collect_email:   params[:collect_email] == "true",
         collect_phone:   params[:collect_phone] == "true",
         collect_name:    params[:collect_name]  == "true"

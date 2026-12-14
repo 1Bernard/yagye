@@ -60,15 +60,9 @@ module Checkout
     def update_settings
       authorize :checkout, :create?
 
-      allowed_methods = Array(params[:allowed_methods]).reject(&:blank?)
-      if allowed_methods.empty?
-        return redirect_to payment_link_path(params[:id]),
-                           alert: "Select at least one accepted payment method."
-      end
-
       attrs = {
         description:     params[:description].presence,
-        allowed_methods: allowed_methods,
+        allowed_methods: %w[mobile_money card bank_transfer],
         collect_email:   params[:collect_email] == "1",
         collect_phone:   params[:collect_phone] == "1",
         collect_name:    params[:collect_name] == "1",
@@ -124,12 +118,6 @@ module Checkout
                       status: :unprocessable_entity
       end
 
-      allowed_methods = Array(params[:allowed_methods]).reject(&:blank?)
-      if allowed_methods.empty?
-        return render Checkout::PaymentLinks::FormView.new(errors: [ "Select at least one accepted payment method" ], mode: Current.mode, checkout_config: checkout_config),
-                      status: :unprocessable_entity
-      end
-
       reusable = params[:reusable] == "1"
 
       amount = kind == "customer_specified" ? nil : parse_amount(params[:amount])
@@ -141,7 +129,7 @@ module Checkout
         description:                params[:description],
         amount:                     amount,
         discount_amount:            parse_amount(params[:discount_amount]),
-        allowed_methods:            allowed_methods,
+        allowed_methods:            %w[mobile_money card bank_transfer],
         collect_email:              params[:collect_email] == "1",
         collect_phone:              params[:collect_phone] == "1",
         collect_name:               params[:collect_name] == "1",

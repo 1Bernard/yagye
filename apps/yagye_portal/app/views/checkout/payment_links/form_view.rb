@@ -13,12 +13,6 @@ module Checkout
       { code: "USD", label: "USD — US Dollar",        symbol: "$" }
     ].freeze
 
-    METHODS = [
-      { value: "mobile_money",  label: "Mobile Money",  detail: "MTN MoMo, Telecel, AirtelTigo",  icon: "📱" },
-      { value: "card",          label: "Card",           detail: "Visa and Mastercard",             icon: "💳" },
-      { value: "bank_transfer", label: "Bank transfer",  detail: "Direct bank-to-bank",             icon: "🏦" }
-    ].freeze
-
     FONT_OPTIONS = [
       [ "Plus Jakarta Sans (default)", "plus-jakarta" ],
       [ "Inter",                       "inter" ],
@@ -40,8 +34,6 @@ module Checkout
       @errors          = errors
       @mode            = mode
       @checkout_config = checkout_config
-      @global_methods  = Array(checkout_config["allowed_methods"]).presence ||
-                         %w[mobile_money card bank_transfer]
     end
 
     def view_template
@@ -161,7 +153,7 @@ module Checkout
           end
           link_details_section
           section_divider
-          payment_methods_section
+
           section_divider
           collect_section
           section_divider
@@ -271,44 +263,6 @@ module Checkout
         ) do
           p(class: "text-[12px] font-semibold text-gray-800 leading-tight") { plain label }
           p(class: "text-[10.5px] text-gray-400 mt-[1px] leading-tight") { plain detail }
-        end
-      end
-    end
-
-    # ── Payment methods ───────────────────────────────────────────────────────
-
-    def payment_methods_section
-      div(class: "px-4 pt-3 pb-4") do
-        p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[6px]") { plain "Payment methods" }
-        p(class: "text-[10.5px] text-gray-400 mb-3 leading-snug") do
-          plain "Choose at least one method for the checkout page."
-        end
-        div(class: "flex flex-col gap-[6px]") do
-          METHODS.each do |m|
-            method_toggle(m[:value], m[:label], m[:detail])
-          end
-        end
-      end
-    end
-
-    def method_toggle(value, label_text, detail)
-      div(class: "flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] border border-gray-100 " \
-                 "hover:border-gray-200 transition-colors") do
-        input(
-          type:  "checkbox",
-          name:  "allowed_methods[]",
-          value: value,
-          id:    "method_#{value}",
-          class: "w-[14px] h-[14px] rounded flex-shrink-0 accent-[#3D47F5] cursor-pointer",
-          checked: @global_methods.include?(value),
-          data:  { action: "change->payment-link-compose#syncPreview" }
-        )
-        div do
-          label(for: "method_#{value}",
-                class: "block text-[12px] font-semibold text-gray-800 cursor-pointer leading-tight") do
-            plain label_text
-          end
-          p(class: "text-[10.5px] text-gray-400 leading-tight") { plain detail }
         end
       end
     end

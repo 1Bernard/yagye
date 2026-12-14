@@ -13,12 +13,6 @@ module Checkout
         { code: "USD", label: "USD — US Dollar",        symbol: "$" }
       ].freeze
 
-      PAYMENT_METHODS = [
-        { value: "mobile_money",  label: "Mobile Money",  desc: "MTN MoMo, Telecel Cash, AirtelTigo" },
-        { value: "card",          label: "Card",           desc: "Visa and Mastercard" },
-        { value: "bank_transfer", label: "Bank transfer",  desc: "Direct bank-to-bank transfers" }
-      ].freeze
-
       DEMO = {
         customer:  "Kofi Builds Ltd.",
         number:    "INV-00042",
@@ -485,40 +479,11 @@ module Checkout
       def send_options_section
         div(class: "px-4 pt-3 pb-5") do
           p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-3") { plain "Send options" }
-          div(class: "flex flex-col gap-4") do
-            div do
-              p(class: "text-[11px] font-semibold text-gray-600 mb-2") { plain "Accepted payment methods" }
-              div(class: "flex flex-col gap-2") do
-                PAYMENT_METHODS.each do |m|
-                  div(class: "flex items-start gap-2") do
-                    input(
-                      type:    "checkbox",
-                      name:    "allowed_methods[]",
-                      value:   m[:value],
-                      id:      "fm_method_#{m[:value]}",
-                      class:   "mt-[2px] h-3.5 w-3.5 rounded border-gray-300 text-[#3D47F5] focus:ring-[#3D47F5]",
-                      checked: method_checked?(m[:value])
-                    )
-                    div do
-                      label(for: "fm_method_#{m[:value]}",
-                            class: "block text-[12px] font-medium text-gray-800 cursor-pointer leading-snug") do
-                        plain m[:label]
-                      end
-                      p(class: "text-[10.5px] text-gray-400 mt-px") { plain m[:desc] }
-                    end
-                  end
-                end
-              end
-            end
-
-            div do
-              p(class: "text-[11px] font-semibold text-gray-600 mb-2") { plain "Collect from payer" }
-              div(class: "flex flex-col gap-1.5") do
-                fm_collect_check("collect_email", "Email address")
-                fm_collect_check("collect_phone", "Phone number")
-                fm_collect_check("collect_name",  "Full name")
-              end
-            end
+          p(class: "text-[11px] font-semibold text-gray-600 mb-2") { plain "Collect from payer" }
+          div(class: "flex flex-col gap-1.5") do
+            fm_collect_check("collect_email", "Email address")
+            fm_collect_check("collect_phone", "Phone number")
+            fm_collect_check("collect_name",  "Full name")
           end
         end
       end
@@ -535,14 +500,6 @@ module Checkout
 
       def prefill_payment_link
         @prefill&.dig("payment_link")
-      end
-
-      def method_checked?(method)
-        if prefill_payment_link
-          Array(prefill_payment_link["allowed_methods"]).include?(method)
-        else
-          method == "mobile_money"
-        end
       end
 
       def collect_checked?(name)
