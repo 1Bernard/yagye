@@ -85,30 +85,41 @@ module Settings
         div(class: "px-6 pt-5 pb-5 border-b border-gray-100",
             data: { controller: "inline-edit" }) do
           p(class: "text-[10.5px] font-semibold text-gray-400 uppercase tracking-widest mb-4") { plain "Password" }
+          has_password = @current_user&.encrypted_password.present?
 
           # ── Display state ────────────────────────────────────────────────
           div(class: "flex items-center gap-4",
               hidden: @password_error.present?,
               data: { inline_edit_target: "display" }) do
             div(class: "flex-1") do
-              div(class: "flex items-center gap-3 mb-1") do
-                div(class: "flex items-center gap-[4px]") do
-                  10.times { span(class: "inline-block w-[6px] h-[6px] rounded-full bg-gray-300 flex-shrink-0") }
+              if has_password
+                div(class: "flex items-center gap-3 mb-1") do
+                  div(class: "flex items-center gap-[4px]") do
+                    10.times { span(class: "inline-block w-[6px] h-[6px] rounded-full bg-gray-300 flex-shrink-0") }
+                  end
+                  span(class: "#{BADGE} #{STATUS_SUCCESS} inline-flex items-center gap-[5px] flex-shrink-0") do
+                    span(class: "w-[5px] h-[5px] rounded-full bg-green-600 flex-shrink-0")
+                    plain "Set"
+                  end
                 end
-                span(class: "#{BADGE} #{STATUS_SUCCESS} inline-flex items-center gap-[5px] flex-shrink-0") do
-                  span(class: "w-[5px] h-[5px] rounded-full bg-green-600 flex-shrink-0")
-                  plain "Very secure"
+                p(class: TYPE_CAPTION) { plain "Last updated #{fmt_date(@current_user.updated_at)}" }
+              else
+                div(class: "flex items-center gap-[7px] mb-1") do
+                  span(class: "#{BADGE} #{STATUS_WARNING} inline-flex items-center gap-[5px] flex-shrink-0") do
+                    span(class: "w-[5px] h-[5px] rounded-full bg-amber-500 flex-shrink-0")
+                    plain "No password"
+                  end
                 end
-              end
-              p(class: TYPE_CAPTION) do
-                plain "Last updated #{fmt_date(@current_user&.updated_at)}"
+                p(class: TYPE_CAPTION) do
+                  plain "You signed in with #{@current_user&.provider&.humanize || 'a social account'}. Set a password to also sign in with email."
+                end
               end
             end
             div(data: { inline_edit_target: "trigger" }) do
               render UI::Button.new(variant: :secondary,
                      data: { action: "click->inline-edit#edit" }) do
                 render UI::Icon.new(:edit, class: ICON_SM)
-                plain "Change"
+                plain(has_password ? "Change" : "Set password")
               end
             end
           end
@@ -121,10 +132,12 @@ module Settings
                          action: "input->password-strength#check" }) do
               input(type: "hidden", name: "_method",            value: "patch")
               input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
-              render UI::InputField.new(name: "current_password", label: "Current password",
-                                        type: "password", autocomplete: "current-password",
-                                        toggle_visibility: true,
-                                        error: (@password_error if @password_error_field == :current))
+              if has_password
+                render UI::InputField.new(name: "current_password", label: "Current password",
+                                          type: "password", autocomplete: "current-password",
+                                          toggle_visibility: true,
+                                          error: (@password_error if @password_error_field == :current))
+              end
               render UI::InputField.new(name: "password", label: "New password",
                                         type: "password", autocomplete: "new-password",
                                         toggle_visibility: true,
@@ -138,7 +151,7 @@ module Settings
                 render UI::Button.new(variant: :primary, type: "submit", disabled: true,
                                       data: { password_strength_target: "submit" }) do
                   render UI::Icon.new(:shield, class: ICON_SM)
-                  plain "Update password"
+                  plain(has_password ? "Update password" : "Set password")
                 end
                 button(type: "button",
                        class: "text-[12.5px] font-medium text-gray-400 hover:text-gray-700 transition-colors bg-transparent border-0 cursor-pointer p-0",

@@ -113,7 +113,8 @@ module Account
 
     def update_password
       authorize :settings, :update?
-      unless current_user.valid_password?(params[:current_password])
+      has_password = current_user.encrypted_password.present?
+      if has_password && !current_user.valid_password?(params[:current_password])
         return render_password_error("Current password is incorrect.", :current)
       end
       if params[:password].blank?
@@ -124,8 +125,10 @@ module Account
       end
       current_user.update!(password: params[:password])
       bypass_sign_in(current_user)
-      UserAuditEvents::Record.call(user: current_user, event_type: :password_changed, request: request)
-      redirect_to settings_path(tab: "security"), notice: "Password updated."
+      event = has_password ? :password_changed : :password_set
+      UserAuditEvents::Record.call(user: current_user, event_type: event, request: request)
+      notice = has_password ? "Password updated." : "Password set. You can now sign in with your email and password."
+      redirect_to settings_path(tab: "security"), notice: notice
     end
 
     private

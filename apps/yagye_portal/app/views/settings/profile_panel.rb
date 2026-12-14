@@ -363,7 +363,7 @@ module Settings
             p(class: TYPE_CAPTION) { plain "Actions like sign-ins and password changes appear here." }
           end
         else
-          div(class: "divide-rows") do
+          div(class: "divide-rows overflow-y-auto", style: "max-height:320px") do
             @audit_events.each { |event| activity_event_row(event) }
           end
         end

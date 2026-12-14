@@ -5,7 +5,7 @@ class UserAuditEvent < ApplicationRecord
 
   EVENTS = %w[
     signed_in signed_out
-    password_changed
+    password_changed password_set
     totp_enabled totp_disabled totp_enrollment_failed
     email_otp_sent email_otp_verified email_otp_failed email_otp_locked
     profile_updated
@@ -26,6 +26,7 @@ class UserAuditEvent < ApplicationRecord
     "signed_in"          => "Signed in",
     "signed_out"         => "Signed out",
     "password_changed"   => "Password changed",
+    "password_set"       => "Password set",
     "totp_enabled"           => "2FA enabled",
     "totp_disabled"          => "2FA disabled",
     "totp_enrollment_failed" => "2FA enrollment failed",
@@ -53,6 +54,7 @@ class UserAuditEvent < ApplicationRecord
     "signed_in"          => :check_circle,
     "signed_out"         => :logout,
     "password_changed"   => :lock,
+    "password_set"       => :lock,
     "totp_enabled"           => :shield,
     "totp_disabled"          => :shield,
     "totp_enrollment_failed" => :shield_off,
