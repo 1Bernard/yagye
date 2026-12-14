@@ -93,7 +93,7 @@ module Settings
             class: "w-10 h-[22px] bg-gray-200 peer-focus:outline-none rounded-full peer " \
                    "peer-checked:after:translate-x-[18px] after:content-[''] after:absolute " \
                    "after:top-[2px] after:left-[2px] after:bg-white after:rounded-full " \
-                   "after:h-[18px] after:w-[18px] after:transition-all peer-checked:bg-brand-500"
+                   "after:h-[18px] after:w-[18px] after:transition-all peer-checked:bg-[#3D47F5]"
           )
         end
       end
