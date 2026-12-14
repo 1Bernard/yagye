@@ -261,42 +261,35 @@ module Ai
             form(data: { action: "submit->ai-page#send",
                          ai_page_target: "form",
                          turbo: false }) do
-              div(class: "ai-input-wrap flex flex-col rounded-2xl transition-all",
+              div(class: "flex items-end gap-2 rounded-2xl transition-all",
                   style: "border:1px solid #{BORDER_MED};background:#{CARD_BG};" \
-                         "box-shadow:0 4px 16px rgba(0,0,0,0.04);padding:12px 14px 10px") do
+                         "box-shadow:0 2px 12px rgba(0,0,0,0.04);padding:10px 12px 10px 14px") do
+
+                button(type: "button",
+                       class: "flex-shrink-0 flex items-center justify-center w-8 h-8 rounded-xl transition-colors",
+                       style: "color:#{MUTED_TEXT};background:#{SURFACE};border:1px solid #{BORDER}",
+                       title: "Attach CSV",
+                       data: { action: "click->ai-page#attach" }) do
+                  span(class: "flex w-[14px] h-[14px]") { render UI::Icon.new(:plus, class: "w-full h-full") }
+                end
+
                 textarea(name: "message",
                          rows: 1,
-                         placeholder: "Ask Yagye AI about payments, providers, risk, or settlements…",
-                         class: "w-full resize-none border-0 bg-transparent text-[14px] " \
-                                "leading-relaxed placeholder-gray-400 outline-none max-h-[140px]",
-                         style: "color:#{INK}",
+                         placeholder: "Follow up…",
+                         class: "flex-1 resize-none border-0 bg-transparent text-[14px] " \
+                                "leading-relaxed placeholder-gray-400 outline-none max-h-[140px] self-center",
+                         style: "color:#{INK};padding:2px 0",
                          data: { ai_page_target: "input",
                                  action: "keydown->ai-page#keydown input->ai-page#autoResizeInput" })
 
-                div(class: "flex items-center justify-between pt-2.5 mt-1") do
-                  div(class: "flex items-center gap-1") do
-                    button(type: "button",
-                           class: "topbar-icon-btn inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-[12px] font-medium",
-                           style: "color:#{MUTED_TEXT}",
-                           title: "Attach CSV data",
-                           data: { action: "click->ai-page#attach" }) do
-                      span(class: "flex w-[13px] h-[13px]") { render UI::Icon.new(:paperclip, class: "w-full h-full") }
-                      span { plain "Attach CSV" }
-                    end
-                  end
-
-                  div(class: "flex items-center gap-2.5") do
-                    span(style: "font-size:11px;color:#{SUBTLE_TEXT};font-weight:500") { plain "Enter ↵" }
-                    button(type: "submit",
-                           class: "w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer " \
-                                  "disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90",
-                           style: "background:#3D47F5;color:#fff;border:0",
-                           title: "Send message",
-                           data: { ai_page_target: "submit" }) do
-                      span(class: "flex w-[14px] h-[14px]") do
-                        render UI::Icon.new(:arrow_up, class: "w-full h-full")
-                      end
-                    end
+                button(type: "submit",
+                       class: "flex-shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all " \
+                              "cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90",
+                       style: "background:#3D47F5;color:#fff;border:0",
+                       title: "Send message",
+                       data: { ai_page_target: "submit" }) do
+                  span(class: "flex w-[14px] h-[14px]") do
+                    render UI::Icon.new(:arrow_up, class: "w-full h-full")
                   end
                 end
               end

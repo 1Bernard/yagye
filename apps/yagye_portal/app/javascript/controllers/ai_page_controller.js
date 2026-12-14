@@ -437,12 +437,11 @@ export default class extends Controller {
 
   appendUserBubble(text) {
     const el = document.createElement("div")
-    el.className = "ai-msg-in flex justify-center px-4 mb-4"
+    el.className = "ai-msg-in flex justify-center px-6 mb-3"
     el.innerHTML = `
-      <div class="w-full max-w-[720px] flex justify-end">
-        <div class="max-w-[70%] text-[14px] leading-relaxed whitespace-pre-wrap
-                    px-2.5 py-1.5 rounded-2xl rounded-br-sm"
-             style="background:var(--card-bg);border:1px solid var(--border-med);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,0.02)">${this.esc(text)}</div>
+      <div class="w-full max-w-[720px]">
+        <div class="text-[14px] leading-relaxed whitespace-pre-wrap px-4 py-3 rounded-xl"
+             style="background:var(--surface);color:var(--ink)">${this.esc(text)}</div>
       </div>`
     this.messagesTarget.appendChild(el)
     this.scrollBottom()
@@ -450,7 +449,7 @@ export default class extends Controller {
 
   appendAssistantBubble(text) {
     const el = document.createElement("div")
-    el.className = "ai-msg-in flex justify-center px-4 mb-6"
+    el.className = "ai-msg-in flex justify-center px-6 mb-6"
     el.innerHTML = `
       <div class="w-full max-w-[720px]">
         <div class="flex items-start gap-3">
