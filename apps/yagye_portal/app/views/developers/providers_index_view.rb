@@ -46,7 +46,6 @@ module Developers
         elsif @access_locked
           render Shared::SandboxGate.new(feature: :psp_providers)
         else
-          stat_band
           connections_table
           routing_context_note unless @connections.empty?
         end
@@ -54,26 +53,6 @@ module Developers
     end
 
     private
-
-    def stat_band
-      total   = @connections.size
-      active  = @connections.count { |c| c["status"] == "active" }
-
-      render UI::Grid.new(columns: 4) do
-        stat_cell("Connected", total.to_s,  sub: "Configured PSP credentials")
-        stat_cell("Active",    active.to_s, sub: "Enabled for transaction routing")
-        if @sandbox_mode
-          sandbox_cnt = @connections.count { |c| c["mode"] == "sandbox" && c["status"] == "active" }
-          stat_cell("Sandbox active", sandbox_cnt.to_s, sub: "Test rails ready")
-          stat_cell("Modes", "1", sub: "Sandbox environment only")
-        else
-          modes    = @connections.map { |c| c["mode"] }.compact.uniq.size
-          live_cnt = @connections.count { |c| c["mode"] == "live" && c["status"] == "active" }
-          stat_cell("Modes",       modes.to_s,    sub: "Environments configured")
-          stat_cell("Live active", live_cnt.to_s, sub: "Production rails ready")
-        end
-      end
-    end
 
     def connections_table
       if @connections.empty?
