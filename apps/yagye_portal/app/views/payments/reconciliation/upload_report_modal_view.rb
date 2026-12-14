@@ -157,17 +157,6 @@ module Payments
             end
           end
 
-          # Progress bar row (shown while parsing/validating)
-          div(class: "flex items-center gap-3 mt-3",
-              data: { upload_report_target: "progressRow" }) do
-            div(class: "flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden") do
-              div(class: "h-full rounded-full transition-all duration-150",
-                  style: "width:0%;background:#3D47F5",
-                  data: { upload_report_target: "progressBar" })
-            end
-            span(class: "text-[11px] font-medium text-gray-400 tabular-nums w-8 text-right",
-                 data: { upload_report_target: "progressPct" }) { plain "0%" }
-          end
         end
       end
 

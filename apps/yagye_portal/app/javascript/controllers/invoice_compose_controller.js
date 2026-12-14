@@ -110,10 +110,28 @@ export default class extends Controller {
     "pdfInput",    // the hidden file input
     "pdfFileCard", // file item row (shown after pick)
     "pdfFileName", // filename text in the file card
-    "pdfFileMeta"  // size / status text in the file card
+    "pdfFileMeta", // size / status text in the file card
+    "editorPanel", // the floating editor card
+    "panelTrigger" // reopen button shown when panel is collapsed
   ]
 
   connect() { this.syncPreview() }
+
+  togglePanel() {
+    const panel = this.editorPanelTarget
+    const collapsed = panel.dataset.collapsed === "true"
+    if (collapsed) {
+      panel.style.transform = ""
+      panel.dataset.collapsed = "false"
+      this.panelTriggerTarget.style.opacity = "0"
+      this.panelTriggerTarget.style.pointerEvents = "none"
+    } else {
+      panel.style.transform = "translateX(calc(-100% - 20px))"
+      panel.dataset.collapsed = "true"
+      this.panelTriggerTarget.style.opacity = "1"
+      this.panelTriggerTarget.style.pointerEvents = "auto"
+    }
+  }
 
   handlePdfUpload(e) {
     const file = e.target.files[0]

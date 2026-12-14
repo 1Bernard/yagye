@@ -29,6 +29,9 @@ module UI
       arrow_up
       paperclip
       trash
+      chevrons_left
+      chevrons_right
+      panel_collapse
     ].freeze
 
     def initialize(name, **attrs)
@@ -550,6 +553,23 @@ module UI
       s.path(d: "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2")
       s.line(x1: "10", x2: "10", y1: "11", y2: "17")
       s.line(x1: "14", x2: "14", y1: "11", y2: "17")
+    end
+
+    def chevrons_left(s)
+      s.path(d: "m11 17-5-5 5-5")
+      s.path(d: "m18 17-5-5 5-5")
+    end
+
+    def chevrons_right(s)
+      s.path(d: "m6 17 5-5-5-5")
+      s.path(d: "m13 17 5-5-5-5")
+    end
+
+    # Sidebar / panel collapse — left column highlighted, arrow pointing inward
+    def panel_collapse(s)
+      s.rect(x: "3", y: "3", width: "18", height: "18", rx: "2")
+      s.line(x1: "9", y1: "3", x2: "9", y2: "21")
+      s.path(d: "m16 15-3-3 3-3")
     end
   end
 end

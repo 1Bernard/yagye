@@ -18,14 +18,12 @@ const SAMPLE_CSV = [
 export default class extends Controller {
   static targets = [
     "file", "dropZone", "fileList", "fileCard", "fileName", "fileMeta", "fileStatus",
-    "progressRow", "progressBar", "progressPct",
     "retryBtn", "removeBtn", "cancelIcon", "trashIcon",
     "preview", "providerSelect", "dateDisplay", "lineCount", "netTotal",
     "submitBtn",
   ]
 
   disconnect() {
-    this.#clearTimer()
     this.reader = null
   }
 
@@ -109,51 +107,29 @@ export default class extends Controller {
   // ── Internal file lifecycle ───────────────────────────────────────────────
 
   #startFileLoad(file) {
-    this.#clearTimer()
-
     const dateStr = this.#formatDate(file.lastModified ? new Date(file.lastModified) : new Date())
     const sizeStr = this.#formatSize(file.size)
 
     this.fileNameTarget.textContent = file.name
     this.fileMetaTarget.textContent = `Date: ${dateStr}   Size: ${sizeStr}`
 
-    // Put card into "In Progress" state
-    this.fileListTarget.hidden    = false
-    this.fileStatusTarget.hidden  = true
-    this.progressRowTarget.classList.remove("hidden")
-    this.progressBarTarget.style.width = "0%"
-    this.progressPctTarget.textContent = "0%"
-
-    this.retryBtnTarget.hidden = true
+    this.fileListTarget.hidden         = false
+    this.fileStatusTarget.hidden       = true
+    this.retryBtnTarget.hidden         = true
     this.cancelIconTarget.classList.remove("hidden")
     this.cancelIconTarget.classList.add("flex")
     this.trashIconTarget.classList.add("hidden")
     this.trashIconTarget.classList.remove("flex")
-
-    this.previewTarget.hidden     = true
-    this.submitBtnTarget.disabled = true
-
-    // Animate progress while reading, then complete to 100%
-    let pct = 0
-    this.progressTimer = setInterval(() => {
-      pct = Math.min(pct + 18, 86)
-      this.progressBarTarget.style.width = `${pct}%`
-      this.progressPctTarget.textContent = `${pct}%`
-    }, 55)
+    this.previewTarget.hidden          = true
+    this.submitBtnTarget.disabled      = true
 
     // Store on this to prevent GC before onload fires
     this.reader = new FileReader()
     this.reader.onload = (e) => {
       const content = e.target.result  // capture before async boundary
-      setTimeout(() => {
-        this.#clearTimer()
-        this.progressBarTarget.style.width = "100%"
-        this.progressPctTarget.textContent = "100%"
-        setTimeout(() => this.#processCSV(content, file.name), 120)
-      }, 220)
+      this.#processCSV(content, file.name)
     }
     this.reader.onerror = () => {
-      this.#clearTimer()
       this.#showError("Upload Failed — Could not read file")
     }
     this.reader.readAsText(file, "UTF-8")
@@ -205,8 +181,6 @@ export default class extends Controller {
       this.lineCountTarget.textContent   = `${dataRows.length} row${dataRows.length !== 1 ? "s" : ""}`
       this.netTotalTarget.textContent    = `GHS ${ghs}`
 
-      // Transition card to "Completed" state
-      this.progressRowTarget.classList.add("hidden")
       this.fileStatusTarget.textContent   = "Ready to upload"
       this.fileStatusTarget.style.color   = "#3D47F5"
       this.fileStatusTarget.hidden        = false
@@ -225,7 +199,6 @@ export default class extends Controller {
   }
 
   #showError(msg) {
-    this.progressRowTarget.classList.add("hidden")
     this.fileStatusTarget.textContent = msg
     this.fileStatusTarget.style.color = "#dc2626"
     this.fileStatusTarget.hidden      = false
@@ -244,13 +217,6 @@ export default class extends Controller {
     this.fileListTarget.hidden    = true
     this.previewTarget.hidden     = true
     this.submitBtnTarget.disabled = true
-  }
-
-  #clearTimer() {
-    if (this.progressTimer) {
-      clearInterval(this.progressTimer)
-      this.progressTimer = null
-    }
   }
 
   #formatDate(d) {

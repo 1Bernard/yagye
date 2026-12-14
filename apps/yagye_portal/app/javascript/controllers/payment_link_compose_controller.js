@@ -15,7 +15,9 @@ export default class extends Controller {
     "pvPayButton",        // preview: CTA button text
     "pvCustomerSection",  // preview: wraps all collect fields; hidden when none checked
     "pvEscrowBadge",      // preview: trust hold badge shown when escrow enabled
-    "brandHex"            // editor: hex text input paired with the colour picker
+    "brandHex",           // editor: hex text input paired with the colour picker
+    "editorPanel",        // the floating editor card
+    "panelTrigger",       // reopen button shown when panel is collapsed
   ]
 
   connect() {
@@ -188,6 +190,22 @@ export default class extends Controller {
       const body = el.querySelector("[data-pl-method-body]")
       if (body) body.hidden = !on
     })
+  }
+
+  togglePanel() {
+    const panel = this.editorPanelTarget
+    const collapsed = panel.dataset.collapsed === "true"
+    if (collapsed) {
+      panel.style.transform = ""
+      panel.dataset.collapsed = "false"
+      this.panelTriggerTarget.style.opacity = "0"
+      this.panelTriggerTarget.style.pointerEvents = "none"
+    } else {
+      panel.style.transform = "translateX(calc(-100% - 20px))"
+      panel.dataset.collapsed = "true"
+      this.panelTriggerTarget.style.opacity = "1"
+      this.panelTriggerTarget.style.pointerEvents = "auto"
+    }
   }
 
   toggleEscrow() {

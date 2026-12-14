@@ -130,13 +130,40 @@ module Checkout
     # ── Left editor panel ────────────────────────────────────────────────────
 
     def editor_panel
+      # Floating reopen trigger — visible only when panel is collapsed
+      button(
+        type:  "button",
+        title: "Open editor",
+        class: "absolute top-5 left-0 z-20 w-8 h-9 flex items-center justify-center " \
+               "bg-white border border-l-0 border-gray-200/70 rounded-r-xl " \
+               "shadow-[2px_0_8px_rgba(0,0,0,0.06)] text-gray-400 hover:text-[#3D47F5] " \
+               "opacity-0 pointer-events-none transition-all duration-200",
+        data:  {
+          payment_link_compose_target: "panelTrigger",
+          action: "click->payment-link-compose#togglePanel"
+        }
+      ) do
+        span(class: "flex w-[14px] h-[14px]") { render UI::Icon.new(:chevrons_right, class: "w-full h-full") }
+      end
+
       div(
         class: "absolute top-5 left-5 bottom-5 z-20 w-[340px] flex flex-col " \
                "bg-white border border-gray-200/70 rounded-2xl overflow-hidden " \
-               "shadow-[0_8px_32px_rgba(0,0,0,0.07),0_2px_8px_rgba(0,0,0,0.04)]"
+               "shadow-[0_8px_32px_rgba(0,0,0,0.07),0_2px_8px_rgba(0,0,0,0.04)] " \
+               "transition-transform duration-[240ms] ease-in-out",
+        data:  { payment_link_compose_target: "editorPanel" }
       ) do
         div(class: "flex items-center px-4 pt-[14px] pb-[10px] flex-shrink-0") do
           p(class: "text-[11px] font-bold uppercase tracking-[0.1em] text-gray-500") { plain "Payment link" }
+          button(
+            type:  "button",
+            title: "Collapse panel",
+            class: "ml-auto w-7 h-7 rounded-lg flex items-center justify-center " \
+                   "text-gray-300 hover:text-gray-500 hover:bg-gray-100 transition-colors",
+            data:  { action: "click->payment-link-compose#togglePanel" }
+          ) do
+            span(class: "flex w-[15px] h-[15px]") { render UI::Icon.new(:panel_collapse, class: "w-full h-full") }
+          end
         end
         div(class: "h-px bg-gray-100 flex-shrink-0 mx-3")
 
