@@ -216,47 +216,23 @@ module Checkout
 
       def pdf_upload_section
         div(class: "px-4 pt-3 pb-3") do
-          # Drop zone
-          div(
-            class: "rounded-xl border-2 border-dashed border-gray-200 py-4 px-3 " \
-                   "flex flex-col items-center gap-2 text-center cursor-pointer " \
-                   "hover:border-[#3D47F5]/40 hover:bg-[#3D47F5]/[0.025] transition-colors",
-            data:  {
+          render UI::DropZone.new(
+            input_name: "pdf_file",
+            accept:     ".pdf,application/pdf",
+            label:      "Import from PDF",
+            hint:       "PDF · Max 10 MB",
+            size:       :sm,
+            input_data: {
+              invoice_compose_target: "pdfInput",
+              action: "change->invoice-compose#handlePdfUpload"
+            },
+            zone_data: {
               invoice_compose_target: "pdfDropZone",
-              action: "click->invoice-compose#browsePdf " \
-                      "dragover->invoice-compose#onDragOver " \
+              action: "dragover->invoice-compose#onDragOver " \
                       "dragleave->invoice-compose#onDragLeave " \
                       "drop->invoice-compose#onDrop"
             }
-          ) do
-            div(class: "w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0") do
-              raw safe(<<~SVG)
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                     class="text-gray-400">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                  <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
-                </svg>
-              SVG
-            end
-            div do
-              p(class: "text-[12.5px] font-semibold text-gray-700 leading-tight") { plain "Import from PDF" }
-              div(class: "flex items-center justify-center gap-1 mt-[3px] flex-wrap") do
-                span(class: "text-[11px] text-gray-400") { plain "Drop here or" }
-                span(class: "text-[11px] font-semibold text-[#3D47F5]") { plain "browse" }
-                span(class: "text-[11px] text-gray-400") { plain "· PDF · Max 10 MB" }
-              end
-            end
-            input(
-              type:   "file",
-              accept: ".pdf,application/pdf",
-              class:  "sr-only",
-              data:   {
-                invoice_compose_target: "pdfInput",
-                action: "change->invoice-compose#handlePdfUpload"
-              }
-            )
-          end
+          )
 
           # File card — shown after a file is chosen
           div(

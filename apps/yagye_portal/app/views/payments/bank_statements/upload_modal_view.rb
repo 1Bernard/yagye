@@ -56,23 +56,17 @@ module Payments
                 end
               end
 
-              # File drop zone
-              label(class: "flex flex-col items-center justify-center gap-2 px-4 py-8 " \
-                           "border-2 border-dashed border-gray-200 rounded-xl bg-gray-50 " \
-                           "hover:border-gray-300 hover:bg-gray-100 transition-colors cursor-pointer",
-                    data: { action: "click->bank-statement-upload#openFilePicker" }) do
-                span(class: "w-8 h-8 text-gray-400") do
-                  render UI::Icon.new(:upload, class: "w-full h-full")
-                end
-                p(class: "text-[13px] font-medium text-gray-700") { plain "Choose a CSV file" }
-                p(class: TYPE_CAPTION) { plain "value_date, narrative, amount" }
-                input(type: "file", name: "csv_file", accept: ".csv,text/csv",
-                      required: true, class: "hidden",
-                      data: {
-                        bank_statement_upload_target: "file",
-                        action: "change->bank-statement-upload#fileChanged"
-                      })
-              end
+              render UI::DropZone.new(
+                input_name: "csv_file",
+                accept:     ".csv,text/csv",
+                label:      "Upload bank statement CSV",
+                hint:       "Columns: value_date, narrative, amount",
+                required:   true,
+                input_data: {
+                  bank_statement_upload_target: "file",
+                  action: "change->bank-statement-upload#fileChanged"
+                }
+              )
 
               # File preview (hidden until a valid file is chosen)
               div(class: "rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 " \

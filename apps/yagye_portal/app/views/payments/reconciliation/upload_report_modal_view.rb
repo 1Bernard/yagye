@@ -76,36 +76,22 @@ module Payments
       private
 
       def drop_zone
-        label(class: "flex flex-col items-center justify-center text-center px-6 py-9 " \
-                     "border border-dashed border-gray-300 rounded-xl bg-gray-50/40 " \
-                     "hover:border-green-500/60 hover:bg-green-50/20 transition-all cursor-pointer select-none",
-              data: {
-                upload_report_target: "dropZone",
-                action: "dragover->upload-report#dragOver dragenter->upload-report#dragEnter " \
-                        "dragleave->upload-report#dragLeave drop->upload-report#drop"
-              }) do
-          # Circular green upload icon badge
-          div(class: "w-9 h-9 rounded-full flex items-center justify-center mb-3",
-              style: "background:rgba(22,163,74,0.08);border:1px solid rgba(22,163,74,0.18);color:#16a34a") do
-            span(class: "flex w-4 h-4") { render UI::Icon.new(:upload, class: "w-full h-full") }
-          end
-
-          p(class: "text-[13.5px] font-medium text-gray-800") do
-            plain "Drag and Drop or "
-            span(class: "font-semibold underline decoration-green-600/40 underline-offset-2",
-                 style: "color:#16a34a") { plain "Browse" }
-            plain " to Upload"
-          end
-
-          p(class: "text-[12px] text-gray-400 mt-1") do
-            plain "Supported formats: csv, xls, xlsx"
-          end
-
-          input(type: "file", name: "csv_file", accept: ".csv,text/csv", required: true,
-                class: "hidden",
-                data: { upload_report_target: "file",
-                        action: "change->upload-report#fileChanged" })
-        end
+        render UI::DropZone.new(
+          input_name: "csv_file",
+          accept:     ".csv,text/csv",
+          label:      "Upload MNO settlement report",
+          hint:       "CSV, XLS, XLSX · Max 10 MB",
+          required:   true,
+          input_data: {
+            upload_report_target: "file",
+            action: "change->upload-report#fileChanged"
+          },
+          zone_data: {
+            upload_report_target: "dropZone",
+            action: "dragover->upload-report#dragOver dragenter->upload-report#dragEnter " \
+                    "dragleave->upload-report#dragLeave drop->upload-report#drop"
+          }
+        )
       end
 
       def sample_download_row
