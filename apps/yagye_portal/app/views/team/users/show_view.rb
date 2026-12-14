@@ -128,7 +128,7 @@ module Team
                 span(class: "flex w-[10px] h-[10px]") { render UI::Icon.new(:clock, class: "w-full h-full") }
                 plain "Change pending"
               end
-            elsif @can_manage
+            elsif @can_manage && @user != current_user
               render UI::Button.new(variant: :secondary,
                                     href: edit_roles_team_user_path(@user),
                                     data: { turbo_frame: "drawer-frame" }) do
