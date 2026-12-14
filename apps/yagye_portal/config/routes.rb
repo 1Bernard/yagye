@@ -356,8 +356,6 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
     post   "settings/payout-destinations/:id/verify",        to: "payout_destinations#verify",         as: :verify_settings_payout_destination
     get    "settings/payout-destinations/:id/reject-modal",  to: "payout_destinations#reject_modal",  as: :reject_modal_settings_payout_destination
     post   "settings/payout-destinations/:id/reject",        to: "payout_destinations#reject",         as: :reject_settings_payout_destination
-    get "help",                       to: "help#index",               as: :help
-
     post   "settings/allowlists/ip",              to: "allowlists#create_ip",           as: :settings_add_ip
     delete "settings/allowlists/ip/:id",              to: "allowlists#destroy_ip",               as: :settings_remove_ip
     get    "settings/allowlists/ip/:id/remove-modal", to: "allowlists#remove_ip_modal",          as: :remove_modal_settings_ip
