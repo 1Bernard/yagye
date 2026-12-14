@@ -1,17 +1,35 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Full-page AI chat controller (distinct from ai_chat_controller which drives
-// the slide-over panel). Manages a persistent thread sidebar + main chat area.
+const SLASH_COMMANDS = [
+  { cmd: "/csv",        label: "Attach CSV",        desc: "Attach a CSV file for analysis",                      action: "attach"  },
+  { cmd: "/new",        label: "New conversation",  desc: "Start fresh",                                         action: "newChat" },
+  { cmd: "/volume",     label: "Payment volume",    desc: "Volume this month by channel",
+    prompt: "What's my payment volume this month? Show gross vs net broken down by payment channel."              },
+  { cmd: "/failed",     label: "Failed payments",   desc: "What failed today and why",
+    prompt: "What payments failed today? Summarise the top failure reasons and which channels were affected."      },
+  { cmd: "/balance",    label: "Payout balance",    desc: "Current available funds",
+    prompt: "What's my current payout balance and when is the next disbursement expected?"                        },
+  { cmd: "/settlement", label: "Settlement",        desc: "Next batch and expected amount",
+    prompt: "When is my next settlement and approximately how much will it be?"                                   },
+  { cmd: "/health",     label: "Provider health",   desc: "MoMo & PSP success rates",
+    prompt: "Show me current provider health — success rates, recent failures, and any issues to watch."          },
+  { cmd: "/risk",       label: "Risk summary",      desc: "Flagged transactions to review",
+    prompt: "Are there any risk-flagged or suspicious transactions I should review right now?"                    },
+  { cmd: "/help",       label: "Help",              desc: "List all available commands",                          action: "help"    },
+]
 
 export default class extends Controller {
   static targets = ["messages", "welcome", "input", "form", "submit",
-                     "fileInput", "fileChip", "fileLabel", "threadsList", "searchInput"]
+                     "fileInput", "fileChip", "fileLabel", "threadsList", "searchInput",
+                     "slashMenu", "slashList"]
   static values  = { chatUrl: { type: String, default: "/ai/chat" }, avatarUrl: { type: String, default: "" } }
 
   connect() {
-    this.threadId   = null
-    this.pendingCsv = null
-    this.allThreads = []
+    this.threadId        = null
+    this.pendingCsv      = null
+    this.allThreads      = []
+    this._slashIndex     = 0
+    this._slashFiltered  = []
     this.ensureStyles()
     this.loadThreads()
     // Modal mode: no sidebar, so auto-resume the most recent thread instead.
@@ -81,6 +99,32 @@ export default class extends Controller {
   }
 
   keydown(event) {
+    // Slash menu navigation
+    if (this.hasSlashMenuTarget && !this.slashMenuTarget.classList.contains("hidden")) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault()
+        this._slashIndex = Math.min(this._slashIndex + 1, this._slashFiltered.length - 1)
+        this.#renderSlashItems()
+        return
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault()
+        this._slashIndex = Math.max(this._slashIndex - 1, 0)
+        this.#renderSlashItems()
+        return
+      }
+      if (event.key === "Enter") {
+        event.preventDefault()
+        const cmd = this._slashFiltered[this._slashIndex]
+        if (cmd) this.#selectSlashCommand(cmd)
+        return
+      }
+      if (event.key === "Escape") {
+        this.#hideSlashMenu()
+        return
+      }
+    }
+
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault()
       this.formTarget.requestSubmit()
@@ -92,6 +136,77 @@ export default class extends Controller {
     }
   }
 
+  #checkSlash() {
+    if (!this.hasSlashMenuTarget) return
+    const val = this.inputTarget.value
+    if (!val.startsWith("/")) { this.#hideSlashMenu(); return }
+    const query = val.slice(1).toLowerCase()
+    this._slashFiltered = SLASH_COMMANDS.filter(c =>
+      c.cmd.slice(1).startsWith(query) || c.label.toLowerCase().includes(query)
+    )
+    if (this._slashFiltered.length === 0) { this.#hideSlashMenu(); return }
+    this._slashIndex = 0
+    this.slashMenuTarget.classList.remove("hidden")
+    this.#renderSlashItems()
+  }
+
+  #hideSlashMenu() {
+    if (this.hasSlashMenuTarget) this.slashMenuTarget.classList.add("hidden")
+  }
+
+  #renderSlashItems() {
+    if (!this.hasSlashListTarget) return
+    this.slashListTarget.innerHTML = this._slashFiltered.map((c, i) => `
+      <button type="button" data-cmd="${c.cmd}"
+              style="width:100%;display:flex;align-items:center;gap:12px;padding:10px 16px;
+                     border:0;text-align:left;cursor:pointer;background:${i === this._slashIndex ? "rgba(61,71,245,0.06)" : "transparent"};
+                     transition:background 0.1s">
+        <span style="font-family:ui-monospace,monospace;font-size:12px;font-weight:700;
+                     color:#3D47F5;min-width:88px;flex-shrink:0">${c.cmd}</span>
+        <div style="flex:1;min-width:0">
+          <p style="font-size:13px;font-weight:600;color:#111827;margin:0;line-height:1.3">${c.label}</p>
+          <p style="font-size:11.5px;color:#6B7280;margin:0;line-height:1.3;
+                    overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.desc}</p>
+        </div>
+        <span style="font-size:11px;color:#9CA3AF;flex-shrink:0;font-family:ui-monospace,monospace">↵</span>
+      </button>
+    `).join("")
+
+    this.slashListTarget.querySelectorAll("button[data-cmd]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cmd = this._slashFiltered.find(c => c.cmd === btn.dataset.cmd)
+        if (cmd) this.#selectSlashCommand(cmd)
+      })
+      btn.addEventListener("mouseenter", () => {
+        const idx = this._slashFiltered.findIndex(c => c.cmd === btn.dataset.cmd)
+        if (idx !== -1) { this._slashIndex = idx; this.#renderSlashItems() }
+      })
+    })
+  }
+
+  #selectSlashCommand(cmd) {
+    this.#hideSlashMenu()
+    this.inputTarget.value = ""
+    this.autoResize()
+
+    if (cmd.action === "attach")  { this.attach(); return }
+    if (cmd.action === "newChat") { this.newChat(); return }
+    if (cmd.action === "help") {
+      this.hideWelcome()
+      this.appendAssistantBubble(
+        "**Available commands**\n\n" +
+        SLASH_COMMANDS.map(c => `\`${c.cmd}\` — ${c.desc}`).join("\n")
+      )
+      return
+    }
+    if (cmd.prompt) {
+      this.inputTarget.value = cmd.prompt
+      this.autoResize()
+      this.inputTarget.focus()
+      setTimeout(() => this.formTarget.requestSubmit(), 60)
+    }
+  }
+
   #globalKeydown(e) {
     if ((e.metaKey || e.ctrlKey) && e.key === "/") {
       e.preventDefault()
@@ -99,7 +214,10 @@ export default class extends Controller {
     }
   }
 
-  autoResizeInput() { this.autoResize() }
+  autoResizeInput() {
+    this.autoResize()
+    this.#checkSlash()
+  }
 
   // ── Thread sidebar ────────────────────────────────────────────────────────
 
