@@ -309,7 +309,7 @@ module Ai
             style: "border-left:1px solid #{BORDER};background:#{CARD_BG}") do
 
           div(class: "flex-1 flex flex-col items-center justify-center px-6 pt-8 pb-4") do
-            unsafe_raw(constellation_svg)
+            raw safe(constellation_svg)
           end
 
           div(class: "px-6 pb-6") do
