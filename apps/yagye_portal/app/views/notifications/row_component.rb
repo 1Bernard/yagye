@@ -8,7 +8,15 @@ module Notifications
       "warning"  => { icon: :alert_triangle, bg: "#fef3c7", fg: "#d97706" }
     }.freeze
 
-    # Maps the first segment of event_type (before the first ".") to an icon + palette.
+    # Exact event_type matches take precedence over category fallbacks below.
+    EVENT_ICON_EXACT = {
+      "payment.succeeded" => { icon: :arrow_down_circle, bg: "#dcfce7", fg: "#16a34a" },
+      "payment.received"  => { icon: :arrow_down_circle, bg: "#dcfce7", fg: "#16a34a" },
+      "payment.failed"    => { icon: :x_circle,          bg: "#fee2e2", fg: "#dc2626" },
+      "payment.refunded"  => { icon: :refresh,           bg: "#dbeafe", fg: "#2563eb" }
+    }.freeze
+
+    # Category fallback — matched on the first segment of event_type.
     EVENT_ICON = {
       "payment"  => { icon: :arrow_down_circle, bg: "#dcfce7", fg: "#16a34a" },
       "refund"   => { icon: :refresh,           bg: "#dbeafe", fg: "#2563eb" },
@@ -81,6 +89,7 @@ module Notifications
 
     def resolve_palette(n)
       URGENCY_ICON[n.urgency] ||
+        EVENT_ICON_EXACT[n.event_type.to_s] ||
         EVENT_ICON[n.event_type.to_s.split(".").first] ||
         DEFAULT_ICON
     end

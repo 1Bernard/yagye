@@ -220,8 +220,7 @@ module Layout
             data: { dropdown_target: "menu" }) do
           user_header(user)
           div(style: "height:1px;background:#{SURFACE};margin:4px 8px")
-          menu_item(:user,     t("topbar.profile"), settings_path)
-          menu_item(:settings, t("nav.settings"),   settings_path)
+          menu_item(:settings, t("nav.settings"), settings_path)
           div(style: "height:1px;background:#{SURFACE};margin:4px 8px")
           sign_out_item
         end
