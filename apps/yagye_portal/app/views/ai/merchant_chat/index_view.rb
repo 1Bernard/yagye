@@ -367,10 +367,27 @@ module Ai
           div(class: "flex flex-col h-full",
               data: { ai_page_target: "panelDefault" }) do
 
-            # Canvas particle mesh
-            div(class: "flex-1 relative overflow-hidden",
-                data: { controller: "ai-mesh" }) do
-              canvas(class: "absolute inset-0", style: "width:100%;height:100%;display:block")
+            # Isometric cube illustration
+            div(class: "flex-1 flex items-center justify-center", style: "padding:28px 20px") do
+              raw safe(<<~SVG)
+                <svg viewBox="0 0 200 170" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:188px">
+                  <style>
+                    .yc-fl { animation: yc-fl 5s ease-in-out infinite; }
+                    @keyframes yc-fl { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-7px) } }
+                  </style>
+                  <g class="yc-fl">
+                    <polygon points="100,52 131,70 100,88 69,70" fill="#3D47F5" stroke="rgba(255,255,255,0.18)" stroke-width="0.5"/>
+                    <polygon points="69,70 100,88 100,124 69,106" fill="rgba(61,71,245,0.52)" stroke="rgba(255,255,255,0.08)" stroke-width="0.5"/>
+                    <polygon points="100,88 131,70 131,106 100,124" fill="rgba(61,71,245,0.72)" stroke="rgba(255,255,255,0.12)" stroke-width="0.5"/>
+                    <polygon points="145,31 164,42 145,53 126,42" fill="#3D47F5" stroke="rgba(255,255,255,0.18)" stroke-width="0.5"/>
+                    <polygon points="126,42 145,53 145,75 126,64" fill="rgba(61,71,245,0.52)" stroke="rgba(255,255,255,0.08)" stroke-width="0.5"/>
+                    <polygon points="145,53 164,42 164,64 145,75" fill="rgba(61,71,245,0.72)" stroke="rgba(255,255,255,0.12)" stroke-width="0.5"/>
+                    <polygon points="58,110 72,118 58,126 44,118" fill="#3D47F5" stroke="rgba(255,255,255,0.18)" stroke-width="0.5"/>
+                    <polygon points="44,118 58,126 58,142 44,134" fill="rgba(61,71,245,0.52)" stroke="rgba(255,255,255,0.08)" stroke-width="0.5"/>
+                    <polygon points="58,126 72,118 72,134 58,142" fill="rgba(61,71,245,0.72)" stroke="rgba(255,255,255,0.12)" stroke-width="0.5"/>
+                  </g>
+                </svg>
+              SVG
             end
 
             # Keyboard shortcuts
