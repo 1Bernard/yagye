@@ -35,7 +35,7 @@ module Team
         "payments"         => :credit_card,
         "payouts"          => :paper_plane,
         "platform_finance" => :bar_chart,
-        "refunds"          => :rotate_ccw,
+        "refunds"          => :refresh,
         "reserves"         => :lock,
         "risk"             => :alert_triangle,
         "settlements"      => :layers,
