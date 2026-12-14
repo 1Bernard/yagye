@@ -26,6 +26,7 @@ export default class extends Controller {
 
   disconnect() {
     this.#clearTimer()
+    this.reader = null
   }
 
   // ── Drag and drop handlers ────────────────────────────────────────────────
@@ -39,8 +40,8 @@ export default class extends Controller {
     event.preventDefault()
     event.stopPropagation()
     if (this.hasDropZoneTarget) {
-      this.dropZoneTarget.style.borderColor = "#16a34a"
-      this.dropZoneTarget.style.background  = "rgba(22,163,74,0.06)"
+      this.dropZoneTarget.style.borderColor = "rgba(61,71,245,0.4)"
+      this.dropZoneTarget.style.background  = "rgba(61,71,245,0.025)"
     }
   }
 
@@ -132,7 +133,7 @@ export default class extends Controller {
     this.previewTarget.hidden     = true
     this.submitBtnTarget.disabled = true
 
-    // Animate progress to 65% while reading, then complete to 100%
+    // Animate progress while reading, then complete to 100%
     let pct = 0
     this.progressTimer = setInterval(() => {
       pct = Math.min(pct + 18, 86)
@@ -140,20 +141,22 @@ export default class extends Controller {
       this.progressPctTarget.textContent = `${pct}%`
     }, 55)
 
-    const reader = new FileReader()
-    reader.onload = (e) => {
+    // Store on this to prevent GC before onload fires
+    this.reader = new FileReader()
+    this.reader.onload = (e) => {
+      const content = e.target.result  // capture before async boundary
       setTimeout(() => {
         this.#clearTimer()
         this.progressBarTarget.style.width = "100%"
         this.progressPctTarget.textContent = "100%"
-        setTimeout(() => this.#processCSV(e.target.result, file.name), 120)
+        setTimeout(() => this.#processCSV(content, file.name), 120)
       }, 220)
     }
-    reader.onerror = () => {
+    this.reader.onerror = () => {
       this.#clearTimer()
       this.#showError("Upload Failed — Could not read file")
     }
-    reader.readAsText(file, "UTF-8")
+    this.reader.readAsText(file, "UTF-8")
   }
 
   #processCSV(text, filename) {
@@ -172,7 +175,10 @@ export default class extends Controller {
       ]
       const missing = required.filter(col => !header.includes(col))
       if (missing.length) {
-        throw new Error(`Upload Failed — Missing columns: ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? "…" : ""}`)
+        throw new Error(
+          `Wrong file format. Expected an MNO settlement report with columns: ` +
+          `SETTLEMENT_DATE, LINE_NO, CHARGE_REF, etc. Missing: ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? "…" : ""}`
+        )
       }
 
       const netIdx  = header.indexOf("NET_PESEWAS")
@@ -201,8 +207,8 @@ export default class extends Controller {
 
       // Transition card to "Completed" state
       this.progressRowTarget.classList.add("hidden")
-      this.fileStatusTarget.textContent   = "Completed"
-      this.fileStatusTarget.style.color   = "#16a34a"
+      this.fileStatusTarget.textContent   = "Ready to upload"
+      this.fileStatusTarget.style.color   = "#3D47F5"
       this.fileStatusTarget.hidden        = false
 
       this.retryBtnTarget.hidden = true
