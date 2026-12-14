@@ -77,11 +77,10 @@ module Layout
       {
         label: "ACCOUNT",
         items: [
-          { key: :activity,         icon: :clock,    label: "Activity",       path: :activity_path },
-          { key: :settings,         icon: :settings, label: "Settings",       path: :settings_path },
-          { key: :settings_pricing, icon: :tag,      label: "Pricing & Fees", path: :settings_pricing_path,
+          { key: :activity,         icon: :clock,   label: "Activity",       path: :activity_path },
+          { key: :settings_pricing, icon: :tag,     label: "Pricing & Fees", path: :settings_pricing_path,
             merchant_only: true },
-          { key: :help,             icon: :headset,  label: "Help & Support", path: :help_path }
+          { key: :help,             icon: :headset, label: "Help & Support", path: :help_path }
         ]
       }
     ].freeze

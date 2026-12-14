@@ -87,12 +87,13 @@ module Layout
       end
     end
 
-    # ── Right: help · notifications · user avatar ────────────────────────────
+    # ── Right: help · notifications · settings · user avatar ─────────────────
 
     def right_actions
       div(style: "display:flex;align-items:center;gap:8px;flex-shrink:0") do
         help_btn
         notif_btn
+        settings_btn
         user_menu
       end
     end
@@ -108,6 +109,20 @@ module Layout
              data: { controller: "ai-btn", action: "click->ai-btn#toggle" }) do
         span(style: "display:flex;width:16px;height:16px") do
           render UI::Icon.new(:help, class: "w-full h-full")
+        end
+      end
+    end
+
+    def settings_btn
+      return unless current_user
+
+      a(href: settings_path,
+        class: "topbar-icon-btn",
+        style: "width:34px;height:34px;border-radius:7px;display:flex;" \
+               "align-items:center;justify-content:center;color:#{MUTED_TEXT};text-decoration:none",
+        title: "Settings") do
+        span(style: "display:flex;width:16px;height:16px") do
+          render UI::Icon.new(:settings, class: "w-full h-full")
         end
       end
     end
@@ -219,8 +234,6 @@ module Layout
                    "box-shadow:0 8px 30px rgba(0,0,0,0.10),0 2px 8px rgba(0,0,0,0.06)",
             data: { dropdown_target: "menu" }) do
           user_header(user)
-          div(style: "height:1px;background:#{SURFACE};margin:4px 8px")
-          menu_item(:settings, t("nav.settings"), settings_path)
           div(style: "height:1px;background:#{SURFACE};margin:4px 8px")
           sign_out_item
         end
