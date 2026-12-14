@@ -219,11 +219,12 @@ module Checkout
           # Drop zone
           div(
             class: "rounded-xl border-2 border-dashed border-gray-200 py-4 px-3 " \
-                   "flex flex-col items-center gap-2 text-center " \
+                   "flex flex-col items-center gap-2 text-center cursor-pointer " \
                    "hover:border-[#3D47F5]/40 hover:bg-[#3D47F5]/[0.025] transition-colors",
             data:  {
               invoice_compose_target: "pdfDropZone",
-              action: "dragover->invoice-compose#onDragOver " \
+              action: "click->invoice-compose#browsePdf " \
+                      "dragover->invoice-compose#onDragOver " \
                       "dragleave->invoice-compose#onDragLeave " \
                       "drop->invoice-compose#onDrop"
             }
@@ -242,11 +243,7 @@ module Checkout
               p(class: "text-[12.5px] font-semibold text-gray-700 leading-tight") { plain "Import from PDF" }
               div(class: "flex items-center justify-center gap-1 mt-[3px] flex-wrap") do
                 span(class: "text-[11px] text-gray-400") { plain "Drop here or" }
-                button(
-                  type:  "button",
-                  class: "text-[11px] font-semibold text-[#3D47F5] hover:underline",
-                  data:  { action: "click->invoice-compose#browsePdf" }
-                ) { plain "browse" }
+                span(class: "text-[11px] font-semibold text-[#3D47F5]") { plain "browse" }
                 span(class: "text-[11px] text-gray-400") { plain "· PDF · Max 10 MB" }
               end
             end
@@ -396,22 +393,28 @@ module Checkout
 
       def notes_terms_section
         div(class: "px-4 pt-3 pb-4") do
-          p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-2") { plain "Notes & Terms" }
-          div(class: "flex flex-col gap-2") do
-            textarea(
-              name:        "notes",
-              rows:        2,
-              placeholder: "e.g. Thank you for your business.",
-              class:       panel_textarea_cls,
-              data:        { action: "input->invoice-compose#syncPreview" }
-            ) { plain @editing ? @invoice["notes"].to_s : (@prefill ? @prefill["notes"].to_s : "") }
-            textarea(
-              name:        "terms",
-              rows:        2,
-              placeholder: "e.g. Payment due within 30 days.",
-              class:       panel_textarea_cls,
-              data:        { action: "input->invoice-compose#syncPreview" }
-            ) { plain @editing ? @invoice["terms"].to_s : (@prefill ? @prefill["terms"].to_s : "") }
+          p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-3") { plain "Notes & Terms" }
+          div(class: "flex flex-col gap-2.5") do
+            div do
+              span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Notes" }
+              textarea(
+                name:        "notes",
+                rows:        2,
+                placeholder: "e.g. Thank you for your business.",
+                class:       panel_textarea_cls,
+                data:        { action: "input->invoice-compose#syncPreview" }
+              ) { plain @editing ? @invoice["notes"].to_s : (@prefill ? @prefill["notes"].to_s : "") }
+            end
+            div do
+              span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Terms" }
+              textarea(
+                name:        "terms",
+                rows:        2,
+                placeholder: "e.g. Payment due within 30 days.",
+                class:       panel_textarea_cls,
+                data:        { action: "input->invoice-compose#syncPreview" }
+              ) { plain @editing ? @invoice["terms"].to_s : (@prefill ? @prefill["terms"].to_s : "") }
+            end
           end
         end
       end
@@ -499,7 +502,10 @@ module Checkout
 
       def send_options_section
         div(class: "px-4 pt-3 pb-5") do
-          p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-3") { plain "Send options" }
+          p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[6px]") { plain "Collect from payer" }
+          p(class: "text-[10.5px] text-gray-400 mb-3 leading-snug") do
+            plain "Optional fields shown on the payment page."
+          end
           div(class: "flex flex-col gap-[6px]") do
             fm_collect_check("collect_email", "Email address")
             fm_collect_check("collect_phone", "Phone number")
