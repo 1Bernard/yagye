@@ -8,6 +8,7 @@ defmodule YagyeCoreWeb.Controllers.Webhooks.InternalWebhookEndpointsController d
 
   alias YagyeCore.Merchants
   alias YagyeCore.MerchantWebhooks
+  alias YagyeCore.Shared.Vault
 
   action_fallback(YagyeCoreWeb.FallbackController)
 
@@ -190,6 +191,29 @@ defmodule YagyeCoreWeb.Controllers.Webhooks.InternalWebhookEndpointsController d
     else
       {:error, :not_found} ->
         conn |> put_status(404) |> json(%{error: %{code: "not_found"}})
+    end
+  end
+
+  # GET /internal/merchants/:merchant_code/webhook-endpoints/:endpoint_id/reveal
+  def reveal(conn, %{"merchant_code" => merchant_code, "endpoint_id" => endpoint_public_id}) do
+    with {:ok, merchant} <- Merchants.get_merchant(merchant_code),
+         {:ok, endpoint} <- MerchantWebhooks.get_endpoint_by_public_id(endpoint_public_id),
+         true <- endpoint.merchant_id == merchant.id,
+         {:ok, plaintext} <- Vault.decrypt(endpoint.secret_encrypted) do
+      conn
+      |> put_status(200)
+      |> json(%{signing_secret: Base.encode16(plaintext, case: :lower)})
+    else
+      false ->
+        conn |> put_status(403) |> json(%{error: %{code: "forbidden"}})
+
+      {:error, :not_found} ->
+        conn |> put_status(404) |> json(%{error: %{code: "not_found"}})
+
+      {:error, reason} ->
+        conn
+        |> put_status(422)
+        |> json(%{error: %{code: "decryption_failed", message: inspect(reason)}})
     end
   end
 

@@ -8,6 +8,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
   alias YagyeCore.Checkout.Schemas.CheckoutSession
   alias YagyeCore.CheckoutSessions
   alias YagyeCore.Payments
+  alias YagyeCore.Pricing
   alias YagyeCore.Providers
 
   # GET /internal/checkout/sessions/by-token?token=:raw_token
@@ -72,6 +73,43 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
         Logger.error("[checkout] session_creation_failed slug=#{slug} reason=#{inspect(reason)}")
         conn |> put_status(:unprocessable_entity) |> json(%{error: "session_creation_failed"})
     end
+  end
+
+  # GET /internal/checkout/sessions/:public_id/fee?method=mobile_money
+  # Returns the processing fee the customer will pay when charge_bearer = "customer".
+  # Safe to call before payment — no records created.
+  def fee_estimate(conn, %{"public_id" => public_id, "method" => method}) do
+    case CheckoutSessions.get_session_by_public_id(public_id) do
+      {:error, :not_found} ->
+        conn |> put_status(:not_found) |> json(%{error: "not_found"})
+
+      {:ok, session} ->
+        fee_result =
+          case Pricing.compute_fee(
+                 session.merchant_id,
+                 session.total_amount,
+                 method,
+                 nil,
+                 session.currency
+               ) do
+            {:ok, r} -> %{fee_amount: r.amount, gross_amount: session.total_amount + r.amount}
+            {:error, _} -> %{fee_amount: 0, gross_amount: session.total_amount}
+          end
+
+        conn
+        |> put_status(:ok)
+        |> json(%{
+          charge_bearer: session.charge_bearer,
+          original_amount: session.total_amount,
+          fee_amount: fee_result.fee_amount,
+          gross_amount: fee_result.gross_amount,
+          currency: session.currency
+        })
+    end
+  end
+
+  def fee_estimate(conn, _params) do
+    conn |> put_status(:bad_request) |> json(%{error: "method param required"})
   end
 
   # POST /internal/checkout/sessions/:public_id/pay
@@ -234,10 +272,6 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
   end
 
   defp base_payment_attrs(session, params) do
-    # Use the client's submission_token as the reference suffix when present.
-    # This makes the merchant_reference deterministic for the same click, so a
-    # duplicate concurrent request hits the DB unique constraint instead of
-    # creating a second payment. Fall back to random bytes when absent.
     token = params["submission_token"]
 
     suffix =
@@ -245,19 +279,39 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
         do: String.slice(token, 0, 11),
         else: Base.url_encode64(:crypto.strong_rand_bytes(4), padding: false)
 
+    method = params["method"] || params["payment_method"] || "mobile_money"
+    {amount, fee_amount} = resolve_payment_amount(session, method)
+
     %{
       mode: String.to_existing_atom(session.mode),
-      method: params["method"] || params["payment_method"] || "mobile_money",
+      method: method,
       rail: "fiat_provider",
-      amount: session.total_amount,
+      amount: amount,
       currency: session.currency,
       merchant_reference: session.merchant_reference <> "-" <> suffix,
       description: session.description || "Checkout payment",
-      metadata: checkout_metadata(session, params)
+      metadata: checkout_metadata(session, params, fee_amount)
     }
   end
 
-  defp checkout_metadata(session, params) do
+  # When the customer bears the fee, inflate the payment amount so the merchant
+  # nets the original session amount after Yagye deducts its fee.
+  defp resolve_payment_amount(%{charge_bearer: "customer"} = session, method) do
+    case Pricing.compute_fee(
+           session.merchant_id,
+           session.total_amount,
+           method,
+           nil,
+           session.currency
+         ) do
+      {:ok, fee_result} -> {session.total_amount + fee_result.amount, fee_result.amount}
+      {:error, _} -> {session.total_amount, 0}
+    end
+  end
+
+  defp resolve_payment_amount(session, _method), do: {session.total_amount, 0}
+
+  defp checkout_metadata(session, params, fee_amount \\ 0) do
     %{
       "msisdn" => params["msisdn"],
       "network" => params["network"],
@@ -266,7 +320,10 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
       "customer_email" => params["customer_email"],
       "customer_phone" => params["customer_phone"],
       "customer_name" => params["customer_name"],
-      "payment_method_id" => params["payment_method_id"]
+      "payment_method_id" => params["payment_method_id"],
+      "charge_bearer" => session.charge_bearer,
+      "original_amount" => session.total_amount,
+      "processing_fee_amount" => if(fee_amount > 0, do: fee_amount, else: nil)
     }
     |> Enum.reject(fn {_, v} -> is_nil(v) or v == "" end)
     |> Map.new()
@@ -325,6 +382,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
       expires_at: s.expires_at,
       success_url: s.success_url,
       cancel_url: s.cancel_url,
+      charge_bearer: s.charge_bearer || "merchant",
       metadata: s.metadata,
       line_items:
         Enum.map(s.line_items || [], fn item ->

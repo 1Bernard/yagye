@@ -151,6 +151,7 @@ defmodule YagyeCoreWeb.Router do
     # Internal key provisioning — portal uses service token, not merchant API key
     post("/merchants/:code/keys", InternalApiKeysController, :create)
     delete("/merchants/:code/keys/:key_id", InternalApiKeysController, :delete)
+    get("/merchants/:code/keys/:key_id/reveal", InternalApiKeysController, :reveal)
 
     # Ops-initiated payouts — portal approve action calls this after maker-checker
     post("/merchants/:merchant_code/payouts", InternalPayoutsController, :create)
@@ -188,6 +189,7 @@ defmodule YagyeCoreWeb.Router do
     # P16 — Hosted checkout (called by yagye_checkout service)
     post("/checkout/sessions/from-link", CheckoutController, :create_from_link)
     get("/checkout/sessions/by-token", CheckoutController, :session_by_token)
+    get("/checkout/sessions/:public_id/fee", CheckoutController, :fee_estimate)
     post("/checkout/sessions/:public_id/pay", CheckoutController, :pay)
     get("/checkout/payments/:payment_public_id/state", CheckoutController, :payment_state)
 
@@ -411,6 +413,7 @@ defmodule YagyeCoreWeb.Router do
     get("/merchants/:merchant_code/invoices", InternalInvoicesController, :index)
     post("/invoices", InternalInvoicesController, :create)
     post("/invoices/presign-pdf", InternalInvoicesController, :presign_pdf)
+    post("/invoices/pdf-view-url", InternalInvoicesController, :pdf_view_url)
     get("/invoices/:id", InternalInvoicesController, :show)
     get("/invoices/:public_id/view", InvoiceViewController, :show)
     get("/payments/:public_id/receipt", ReceiptViewController, :show)
@@ -539,6 +542,12 @@ defmodule YagyeCoreWeb.Router do
       "/merchants/:merchant_code/webhook-endpoints/:endpoint_id/test",
       InternalWebhookEndpointsController,
       :test
+    )
+
+    get(
+      "/merchants/:merchant_code/webhook-endpoints/:endpoint_id/reveal",
+      InternalWebhookEndpointsController,
+      :reveal
     )
 
     post("/webhook-deliveries/retry", InternalWebhookEndpointsController, :retry_delivery)
