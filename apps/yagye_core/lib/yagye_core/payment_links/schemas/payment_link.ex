@@ -35,6 +35,7 @@ defmodule YagyeCore.PaymentLinks.Schemas.PaymentLink do
     field :escrow_hold_days, :integer, default: 3
     field :escrow_dispute_window_hours, :integer, default: 48
     field :escrow_auto_release_days, :integer, default: 7
+    field :charge_bearer, :string, default: "merchant"
 
     has_many :invoices, Invoice, foreign_key: :payment_link_id
 
@@ -45,7 +46,7 @@ defmodule YagyeCore.PaymentLinks.Schemas.PaymentLink do
   @optional ~w[amount image_url allowed_methods collect_email collect_phone collect_name
                reusable max_uses use_count active expires_at metadata checkout_layout
                discount_amount escrow_enabled escrow_hold_days escrow_dispute_window_hours
-               escrow_auto_release_days]a
+               escrow_auto_release_days charge_bearer]a
 
   def changeset(link, attrs) do
     link
@@ -58,6 +59,7 @@ defmodule YagyeCore.PaymentLinks.Schemas.PaymentLink do
     |> validate_number(:max_uses, greater_than: 0)
     |> validate_number(:use_count, greater_than_or_equal_to: 0)
     |> validate_number(:discount_amount, greater_than_or_equal_to: 0)
+    |> validate_inclusion(:charge_bearer, ~w[merchant customer])
     |> validate_checkout_layout()
     |> put_public_id()
     |> unique_constraint(:public_id)
@@ -66,12 +68,13 @@ defmodule YagyeCore.PaymentLinks.Schemas.PaymentLink do
   end
 
   @updatable ~w[description allowed_methods collect_email collect_phone collect_name
-                max_uses expires_at checkout_layout discount_amount]a
+                max_uses expires_at checkout_layout discount_amount charge_bearer]a
 
   def update_changeset(link, attrs) do
     link
     |> cast(attrs, @updatable)
     |> validate_number(:max_uses, greater_than: 0)
+    |> validate_inclusion(:charge_bearer, ~w[merchant customer])
     |> validate_checkout_layout()
   end
 

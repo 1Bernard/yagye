@@ -18,7 +18,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.PaymentLinksController do
 
   # PATCH /internal/payment-links/:public_id — update mutable fields
   @allowed_update_fields ~w[description allowed_methods collect_email collect_phone collect_name
-                             max_uses expires_at
+                             max_uses expires_at charge_bearer
                              escrow_enabled escrow_auto_release_days escrow_dispute_window_hours]a
 
   def update(conn, %{"public_id" => public_id, "merchant_code" => merchant_code} = params) do
@@ -74,7 +74,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.PaymentLinksController do
   # Body: { merchant_code, kind, currency, description, ... }
   @allowed_create_fields ~w[kind currency description amount reusable
                              collect_email collect_phone collect_name
-                             image_url allowed_methods max_uses expires_at metadata
+                             image_url allowed_methods max_uses expires_at metadata charge_bearer
                              escrow_enabled escrow_auto_release_days escrow_dispute_window_hours]a
 
   def create(conn, %{"merchant_code" => merchant_code} = params) do

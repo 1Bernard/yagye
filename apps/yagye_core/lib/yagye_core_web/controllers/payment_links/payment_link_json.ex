@@ -27,6 +27,10 @@ defmodule YagyeCoreWeb.Controllers.PaymentLinks.PaymentLinkJSON do
       discount_amount: link.discount_amount || 0,
       metadata: link.metadata,
       checkout_layout: link.checkout_layout,
+      escrow_enabled: link.escrow_enabled || false,
+      escrow_auto_release_days: link.escrow_auto_release_days,
+      escrow_dispute_window_hours: link.escrow_dispute_window_hours,
+      charge_bearer: link.charge_bearer || "merchant",
       inserted_at: link.inserted_at
     }
   end

@@ -419,7 +419,7 @@ defmodule YagyeCore.CheckoutSessions do
 
   # Carry through per-link display overrides from the link's checkout_layout JSONB.
   defp merge_link_overrides(base, link_layout) do
-    ~w[logo_url headline cta_text terms methods]
+    ~w[logo_url headline cta_text terms methods business_name]
     |> Enum.reduce(base, fn key, acc ->
       case Map.fetch(link_layout, key) do
         {:ok, v} when not is_nil(v) and v != "" -> Map.put(acc, key, v)
@@ -431,7 +431,10 @@ defmodule YagyeCore.CheckoutSessions do
   def update_checkout_config(merchant_id, attrs) do
     config =
       Repo.get(MerchantCheckoutConfig, merchant_id) ||
-        %MerchantCheckoutConfig{merchant_id: merchant_id}
+        %MerchantCheckoutConfig{
+          merchant_id: merchant_id,
+          allowed_methods: ["mobile_money", "card", "bank_transfer"]
+        }
 
     config
     |> MerchantCheckoutConfig.changeset(Map.put(attrs, :merchant_id, merchant_id))
@@ -445,7 +448,10 @@ defmodule YagyeCore.CheckoutSessions do
       nil ->
         name = display_name || "Merchant"
 
-        %MerchantCheckoutConfig{merchant_id: merchant_id}
+        %MerchantCheckoutConfig{
+          merchant_id: merchant_id,
+          allowed_methods: ["mobile_money", "card", "bank_transfer"]
+        }
         |> MerchantCheckoutConfig.changeset(%{
           merchant_id: merchant_id,
           display_name: name,
@@ -571,6 +577,7 @@ defmodule YagyeCore.CheckoutSessions do
       collect_name: link.collect_name,
       allowed_methods: effective_methods(link),
       payment_link_id: link.id,
+      charge_bearer: link.charge_bearer || "merchant",
       success_url: n.success_url,
       cancel_url: n.cancel_url,
       metadata: link.metadata,

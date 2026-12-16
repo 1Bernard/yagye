@@ -36,6 +36,7 @@ defmodule YagyeCore.Checkout.Schemas.CheckoutSession do
     field :template_id, Uniq.UUID
     belongs_to :payment, Payment, type: Uniq.UUID, foreign_key: :payment_id
     field :metadata, :map, default: %{}
+    field :charge_bearer, :string, default: "merchant"
     field :is_preview, :boolean, default: false
     field :expires_at, :utc_datetime_usec
     field :completed_at, :utc_datetime_usec
@@ -76,6 +77,7 @@ defmodule YagyeCore.Checkout.Schemas.CheckoutSession do
       :template_id,
       :payment_id,
       :metadata,
+      :charge_bearer,
       :is_preview,
       :expires_at,
       :completed_at
@@ -85,6 +87,7 @@ defmodule YagyeCore.Checkout.Schemas.CheckoutSession do
     |> validate_inclusion(:state, @valid_states)
     |> validate_length(:currency, is: 3)
     |> validate_number(:total_amount, greater_than: 0)
+    |> validate_inclusion(:charge_bearer, ~w[merchant customer])
     |> validate_amount_sum()
     |> put_public_id()
     |> unique_constraint(:public_id)

@@ -102,6 +102,13 @@ defmodule YagyeCoreWeb.Controllers.Internal.InvoicesController do
     end
   end
 
+  # POST /internal/invoices/pdf-view-url
+  def pdf_view_url(conn, %{"s3_key" => s3_key}) do
+    with {:ok, url} <- DocumentStore.presign_download(s3_key) do
+      Response.ok(conn, %{view_url: url})
+    end
+  end
+
   # POST /internal/invoices/:id/void
   def void(conn, %{"id" => id}) do
     with {:ok, invoice} <- Invoices.void_invoice(id) do
