@@ -53,6 +53,7 @@ defmodule YagyeCore.Merchants do
   alias YagyeCore.Repo
   alias YagyeCore.Reserves
   alias YagyeCore.Settlement
+  alias YagyeCore.Shared.Vault
 
   @max_active_keys_per_mode 20
 
@@ -279,6 +280,13 @@ defmodule YagyeCore.Merchants do
   def schedule_key_usage(api_key_id) do
     ApiKeyUsageWorker.new(%{"api_key_id" => api_key_id}) |> Oban.insert()
     :ok
+  end
+
+  def get_api_key(public_id, merchant_id) do
+    case Repo.get_by(ApiKey, public_id: public_id, merchant_id: merchant_id) do
+      nil -> {:error, :not_found}
+      key -> {:ok, key}
+    end
   end
 
   def list_api_keys(merchant_id) do
@@ -733,6 +741,7 @@ defmodule YagyeCore.Merchants do
 
   defp dispatch(%IssueApiKey{} = cmd) do
     {raw_key, key_prefix, secret_hash} = generate_key_material(cmd.kind, cmd.mode)
+    secret_encrypted = if secret_hash, do: Vault.encrypt_api_key(raw_key), else: nil
 
     Multi.new()
     |> Multi.run(:merchant, fn _repo, _changes ->
@@ -763,6 +772,7 @@ defmodule YagyeCore.Merchants do
         label: cmd.label || "",
         key_prefix: key_prefix,
         secret_hash: secret_hash,
+        secret_encrypted: secret_encrypted,
         scopes: cmd.scopes,
         expires_at: cmd.expires_at,
         created_by: cmd.created_by

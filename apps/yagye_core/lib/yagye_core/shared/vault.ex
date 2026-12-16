@@ -9,6 +9,7 @@ defmodule YagyeCore.Shared.Vault do
   # For production, replace key derivation with KMS-fetched data key.
 
   @aad "yagye_credential_v1"
+  @api_key_aad "yagye_api_key_v1"
 
   def encrypt(plaintext) when is_binary(plaintext) do
     key = encryption_key()
@@ -27,6 +28,45 @@ defmodule YagyeCore.Shared.Vault do
   end
 
   def decrypt(_), do: {:error, :invalid_ciphertext}
+
+  # ── API key encryption (base64-encoded text for storage in api_keys.secret_encrypted) ──
+
+  def encrypt_api_key(plaintext) when is_binary(plaintext) do
+    key = encryption_key()
+    iv = :crypto.strong_rand_bytes(12)
+
+    {ciphertext, tag} =
+      :crypto.crypto_one_time_aead(:aes_256_gcm, key, iv, plaintext, @api_key_aad, true)
+
+    Base.encode64(iv <> tag <> ciphertext)
+  end
+
+  def decrypt_api_key(nil), do: {:error, :no_encrypted_value}
+
+  def decrypt_api_key(b64) when is_binary(b64) do
+    with {:ok, raw} <- Base.decode64(b64),
+         <<iv::binary-12, tag::binary-16, ciphertext::binary>> <- raw do
+      key = encryption_key()
+
+      case :crypto.crypto_one_time_aead(
+             :aes_256_gcm,
+             key,
+             iv,
+             ciphertext,
+             @api_key_aad,
+             tag,
+             false
+           ) do
+        plaintext when is_binary(plaintext) -> {:ok, plaintext}
+        :error -> {:error, :decryption_failed}
+      end
+    else
+      :error -> {:error, :invalid_base64}
+      _ -> {:error, :invalid_ciphertext}
+    end
+  end
+
+  def decrypt_api_key(_), do: {:error, :invalid_ciphertext}
 
   def encrypt_map(map) when is_map(map) do
     map |> Jason.encode!() |> encrypt()

@@ -8,6 +8,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.ApiKeysController do
   use YagyeCoreWeb, :controller
 
   alias YagyeCore.Merchants
+  alias YagyeCore.Shared.Vault
   alias YagyeCoreWeb.Controllers.ApiKeys.ApiKeyJSON
 
   action_fallback(YagyeCoreWeb.FallbackController)
@@ -50,6 +51,40 @@ defmodule YagyeCoreWeb.Controllers.Internal.ApiKeysController do
         conn
         |> put_status(422)
         |> json(%{error: %{code: "unprocessable", message: inspect(reason)}})
+    end
+  end
+
+  def reveal(conn, %{"code" => merchant_code, "key_id" => key_id}) do
+    with {:ok, merchant} <- Merchants.get_merchant(merchant_code),
+         {:ok, api_key} <- Merchants.get_api_key(key_id, merchant.id),
+         true <- api_key.kind == "secret" && is_nil(api_key.revoked_at),
+         {:ok, raw_key} <- Vault.decrypt_api_key(api_key.secret_encrypted) do
+      conn
+      |> put_status(200)
+      |> json(%{key: raw_key})
+    else
+      {:error, :not_found} ->
+        conn
+        |> put_status(404)
+        |> json(%{error: %{code: "not_found", message: "API key not found"}})
+
+      false ->
+        conn
+        |> put_status(422)
+        |> json(%{
+          error: %{code: "not_revealable", message: "Only active secret keys can be revealed"}
+        })
+
+      _ ->
+        conn
+        |> put_status(422)
+        |> json(%{
+          error: %{
+            code: "decryption_failed",
+            message:
+              "Key cannot be revealed — it may have been created before reveal support was added"
+          }
+        })
     end
   end
 
