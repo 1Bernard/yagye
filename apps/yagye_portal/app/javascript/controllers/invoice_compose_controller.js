@@ -111,6 +111,7 @@ export default class extends Controller {
     "pdfFileCard", // file item row (shown after pick)
     "pdfFileName", // filename text in the file card
     "pdfFileMeta", // size / status text in the file card
+    "pdfViewLink", // "Open PDF" anchor shown after successful upload
     "editorPanel", // the floating editor card
     "panelTrigger" // reopen button shown when panel is collapsed
   ]
@@ -168,6 +169,10 @@ export default class extends Controller {
     if (this.hasPdfInputTarget)    this.pdfInputTarget.value = ""
     if (this.hasPdfFileCardTarget) this.pdfFileCardTarget.classList.add("hidden")
     if (this.hasPdfS3KeyTarget)    this.pdfS3KeyTarget.value = ""
+    if (this.hasPdfViewLinkTarget) {
+      this.pdfViewLinkTarget.href = "#"
+      this.pdfViewLinkTarget.classList.add("hidden")
+    }
     if (this.hasPdfStatusTarget) {
       this.pdfStatusTarget.textContent = ""
       this.pdfStatusTarget.classList.add("hidden")
@@ -200,6 +205,15 @@ export default class extends Controller {
       }
 
       if (this.hasPdfS3KeyTarget) this.pdfS3KeyTarget.value = data.pdf_s3_key || ""
+
+      if (this.hasPdfViewLinkTarget) {
+        if (data.pdf_view_url) {
+          this.pdfViewLinkTarget.href = data.pdf_view_url
+          this.pdfViewLinkTarget.classList.remove("hidden")
+        } else {
+          this.pdfViewLinkTarget.classList.add("hidden")
+        }
+      }
 
       const f = data.fields || {}
       this.#setField("customer_reference", f.customer_reference)

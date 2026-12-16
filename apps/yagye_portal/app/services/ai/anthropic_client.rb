@@ -15,22 +15,25 @@ module Ai
   class AnthropicClient
     PROVIDERS = {
       "groq" => {
-        url:        "https://api.groq.com/openai/v1/",
-        model:      "openai/gpt-oss-20b",
-        key_env:    "GROQ_API_KEY",
-        max_tokens: 900
+        url:              "https://api.groq.com/openai/v1/",
+        model:            "openai/gpt-oss-120b",
+        key_env:          "GROQ_API_KEY",
+        max_tokens:       2048,
+        json_mode:        false
       },
       "gemini" => {
-        url:        "https://generativelanguage.googleapis.com/v1beta/openai/",
-        model:      "gemini-2.0-flash",
-        key_env:    "GEMINI_API_KEY",
-        max_tokens: 2048
+        url:              "https://generativelanguage.googleapis.com/v1beta/openai/",
+        model:            "gemini-2.0-flash",
+        key_env:          "GEMINI_API_KEY",
+        max_tokens:       2048,
+        json_mode:        true
       },
       "anthropic" => {
-        url:        "https://api.anthropic.com/v1/",
-        model:      "claude-sonnet-5-5",
-        key_env:    "ANTHROPIC_API_KEY",
-        max_tokens: 2048
+        url:              "https://api.anthropic.com/v1/",
+        model:            "claude-sonnet-5-5",
+        key_env:          "ANTHROPIC_API_KEY",
+        max_tokens:       2048,
+        json_mode:        true
       }
     }.freeze
 
@@ -59,6 +62,10 @@ module Ai
     # on_tool: lambda called with (tool_name, input_hash) → result hash
     def supports_pdf?
       @provider[:key_env] == "ANTHROPIC_API_KEY"
+    end
+
+    def supports_json_mode?
+      @provider[:json_mode] == true
     end
 
     # Sends a PDF (raw bytes) directly to the native Anthropic Messages API as a document block.
@@ -108,12 +115,12 @@ module Ai
       Result.new(error: e.message)
     end
 
-    def chat(system:, messages:, tools: [], on_tool: nil)
+    def chat(system:, messages:, tools: [], on_tool: nil, json_mode: false)
       # Prepend system as a system-role message (OpenAI format)
       conversation = [ { role: "system", content: system } ] + messages.dup
 
       MAX_TOOL_ITERS.times do
-        response = call_api(messages: conversation, tools: tools)
+        response = call_api(messages: conversation, tools: tools, json_mode: json_mode)
         return Result.new(error: response[:error]) unless response[:ok]
 
         body        = response[:body]
@@ -174,12 +181,13 @@ module Ai
 
     private
 
-    def call_api(messages:, tools:)
+    def call_api(messages:, tools:, json_mode: false)
       body = {
         model:      @provider[:model],
         max_tokens: @provider[:max_tokens],
         messages:   messages
       }
+      body[:response_format] = { type: "json_object" } if json_mode && @provider[:json_mode] && tools.empty?
 
       if tools.any?
         # Convert Anthropic-style tool definitions to OpenAI format

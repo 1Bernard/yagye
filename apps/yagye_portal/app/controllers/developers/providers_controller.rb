@@ -26,8 +26,14 @@ module Developers
       all = result.success? ? (result.body["data"] || []) : []
       connections = all.select { |c| c["provider_kind"] == "external_psp" }
       connections = connections.select { |c| c["mode"] == "sandbox" } unless Current.mode == "live"
+
+      cc_result        = core.get_checkout_config(current_user.merchant_code)
+      checkout_allowed = cc_result.success? ? Array(cc_result.body["allowed_methods"]).presence : nil
+      checkout_allowed ||= %w[mobile_money card bank_transfer]
+
       render Developers::ProvidersIndexView.new(connections: connections, psps: SUPPORTED_PSPS,
-                                                kyb_locked: false, sandbox_mode: Current.mode != "live")
+                                                kyb_locked: false, sandbox_mode: Current.mode != "live",
+                                                checkout_allowed: checkout_allowed)
     end
 
     def new

@@ -75,11 +75,14 @@ module Ai
         return Result.new(error: "PDF appears to be empty or image-based — please enter invoice details manually.")
       end
 
-      prompt = "#{EXTRACTION_PROMPT}\n\nINVOICE TEXT:\n#{pdf_text.truncate(8_000)}"
+      client = Ai::AnthropicClient.new
+      json_suffix = client.supports_json_mode? ? "" : "\n\nOutput ONLY the JSON object. Start your response with { and end with }. No other text."
+      prompt = "#{EXTRACTION_PROMPT}#{json_suffix}\n\nINVOICE TEXT:\n#{pdf_text.truncate(8_000)}"
 
-      result = Ai::AnthropicClient.new.chat(
-        system:   SYSTEM_PROMPT,
-        messages: [ { role: "user", content: prompt } ]
+      result = client.chat(
+        system:    SYSTEM_PROMPT,
+        messages:  [ { role: "user", content: prompt } ],
+        json_mode: true
       )
 
       return Result.new(error: result.error) unless result.success?
@@ -92,7 +95,9 @@ module Ai
     private
 
     def parse_result(text)
-      raw    = text.gsub(/\A```(?:json)?\n?|\n?```\z/, "").strip
+      # Strip markdown fences and thinking tokens, then find the first JSON object
+      stripped = text.gsub(/\A```(?:json)?\n?|\n?```\z/, "").strip
+      raw = stripped[/\{.*\}/m] || stripped
       parsed = JSON.parse(raw)
       return Result.new(error: "Invoice PDF is unreadable — please enter details manually.") if parsed["error"]
       Result.new(fields: normalize(parsed))

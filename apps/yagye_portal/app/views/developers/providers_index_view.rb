@@ -11,13 +11,14 @@ module Developers
     }.freeze
 
     def initialize(connections:, psps:, kyb_locked: false, kyb_submitted: false,
-                   access_locked: false, sandbox_mode: false)
-      @connections   = connections
-      @psps          = psps
-      @kyb_locked    = kyb_locked
-      @kyb_submitted = kyb_submitted
-      @access_locked = access_locked
-      @sandbox_mode  = sandbox_mode
+                   access_locked: false, sandbox_mode: false, checkout_allowed: nil)
+      @connections      = connections
+      @psps             = psps
+      @kyb_locked       = kyb_locked
+      @kyb_submitted    = kyb_submitted
+      @access_locked    = access_locked
+      @sandbox_mode     = sandbox_mode
+      @checkout_allowed = checkout_allowed || %w[mobile_money card bank_transfer]
     end
 
     def view_template
@@ -55,123 +56,99 @@ module Developers
     private
 
     def connections_table
-      if @connections.empty?
-        empty_state
-        return
-      end
+      checkout_allowed = @checkout_allowed
+      div(class: "mt-2") do
+        render UI::Datatable.new(
+          records:       enriched_connections,
+          empty_icon:    :layers,
+          empty_title:   "No PSPs connected yet",
+          empty_message: "Connect Paystack or Stripe to enable intelligent multi-PSP routing.",
+          empty_cta:     { label: @sandbox_mode ? "Add sandbox PSP" : "Add PSP",
+                           href:  new_developers_provider_path,
+                           turbo_frame: "drawer-frame",
+                           icon:  :plus }
+        ) do |t|
+          t.column("Priority") do |c|
+            div(class: "inline-flex items-center gap-1.5") do
+              span(class: "w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[11px] font-bold text-gray-500") do
+                plain c["priority"].to_s
+              end
+              span(class: TYPE_CAPTION) { plain c["_priority_label"] }
+            end
+          end
 
-      div(class: "#{TABLE_CARD} mt-2") do
-        div(class: "overflow-x-auto") do
-          table(class: "w-full") do
-            thead do
-              tr(class: TABLE_HEADER) do
-                th(class: TABLE_TH) { plain "Priority" }
-                th(class: TABLE_TH) { plain "Provider" }
-                th(class: TABLE_TH) { plain "Mode" }
-                th(class: TABLE_TH) { plain "Methods" }
-                th(class: TABLE_TH) { plain "Status" }
-                th(class: TABLE_TH)
+          t.column("Provider") do |c|
+            p(class: TYPE_BODY_MD) { plain c["_label"] }
+            p(class: TYPE_CAPTION) { plain c["provider_code"].to_s }
+          end
+
+          t.column("Mode") do |c|
+            css = c["mode"] == "live" ? "#{BADGE_XS} #{STATUS_SUCCESS}" : "#{BADGE_XS} #{STATUS_NEUTRAL}"
+            span(class: css) { plain (c["mode"] || "").capitalize }
+          end
+
+          t.column("Methods") do |c|
+            methods = Array(c["enabled_methods"])
+            div(class: "flex items-center gap-1 flex-wrap") do
+              if methods.any?
+                methods.each do |m|
+                  live_at_checkout = checkout_allowed.include?(m)
+                  if live_at_checkout
+                    span(class: "#{BADGE_XS} #{STATUS_NEUTRAL}") do
+                      plain METHOD_LABELS.fetch(m, m.to_s.humanize)
+                    end
+                  else
+                    span(
+                      class: "#{BADGE_XS} bg-gray-50 text-gray-300 line-through",
+                      title: "#{METHOD_LABELS.fetch(m, m.humanize)} is routed here but disabled at checkout"
+                    ) do
+                      plain METHOD_LABELS.fetch(m, m.to_s.humanize)
+                    end
+                  end
+                end
+              else
+                span(class: TYPE_CAPTION) { plain "—" }
               end
             end
-            tbody do
-              sorted = @connections.sort_by { |c| [ c["priority"].to_i, c["provider_code"].to_s ] }
-              priority_counts = sorted.group_by { |c| c["priority"].to_i }.transform_values(&:count)
-              sorted.each { |c| connection_row(c, priority_counts) }
+          end
+
+          t.column("Status") do |c|
+            render UI::StatusBadge.new(c["status"] || "active")
+          end
+
+          t.actions do |c|
+            a(href: edit_developers_provider_path(c["id"]),
+              class: DROPDOWN_ITEM,
+              data: { turbo_frame: "drawer-frame" }) do
+              render UI::Icon.new(:edit, class: ICON_SM)
+              plain "Edit"
+            end
+            unless c["_disabled"]
+              div(class: DROPDOWN_SEP)
+              a(href: deactivate_modal_developers_provider_path(c["id"]),
+                class: DROPDOWN_ITEM_DANGER,
+                data: { turbo_frame: "modal-frame" }) do
+                render UI::Icon.new(:x, class: ICON_SM)
+                plain "Disable"
+              end
             end
           end
         end
       end
     end
 
-    def connection_row(conn, priority_counts = {})
-      status   = conn["status"] || "active"
-      psp_info = @psps.find { |p| p[:code] == conn["provider_code"] } || {}
-      label    = psp_info[:label] || conn["provider_name"] || conn["provider_code"].to_s.titleize
-      methods  = Array(conn["enabled_methods"])
-      priority  = conn["priority"].to_i
-      disabled  = status == "disabled"
-      shared    = (priority_counts[priority] || 1) > 1
-
-      priority_label = if shared
-        "Peer"
-      elsif priority == 1
-        "Primary"
-      else
-        "Fallback"
-      end
-
-      tr(class: "#{TABLE_ROW} group #{disabled ? 'opacity-60' : ''}") do
-        # Priority — routing order: 1 = highest
-        td(class: "#{TABLE_CELL} w-24") do
-          div(class: "inline-flex items-center gap-1.5") do
-            span(class: "w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[11px] font-bold text-gray-500") do
-              plain priority.to_s
-            end
-            span(class: TYPE_CAPTION) { plain priority_label }
-          end
-        end
-
-        # Provider name + code
-        td(class: TABLE_CELL) do
-          p(class: TYPE_BODY_MD) { plain label }
-          p(class: TYPE_CAPTION) { plain conn["provider_code"].to_s }
-        end
-
-        # Mode
-        td(class: TABLE_CELL) do
-          css = conn["mode"] == "live" ? "#{BADGE_XS} #{STATUS_SUCCESS}" : "#{BADGE_XS} #{STATUS_NEUTRAL}"
-          span(class: css) { plain (conn["mode"] || "").capitalize }
-        end
-
-        # Methods
-        td(class: TABLE_CELL) do
-          div(class: "flex items-center gap-1 flex-wrap") do
-            if methods.any?
-              methods.each do |m|
-                span(class: "#{BADGE_XS} #{STATUS_NEUTRAL}") do
-                  plain METHOD_LABELS.fetch(m, m.to_s.humanize)
-                end
-              end
-            else
-              span(class: TYPE_CAPTION) { plain "—" }
-            end
-          end
-        end
-
-        # Status
-        td(class: TABLE_CELL) do
-          render UI::StatusBadge.new(status)
-        end
-
-        # Actions
-        td(class: "#{TABLE_CELL} text-right pr-5") do
-          div(class: "relative inline-block", data_controller: "dropdown") do
-            button(type: "button", class: ROWBTN,
-                   data: { action: "click->dropdown#toggle" }) do
-              render UI::Icon.new(:dots_vertical, class: ICON_SM)
-            end
-
-            div(class: "#{DROPDOWN_MENU} top-full mt-1 right-0 min-w-[160px]",
-                data_dropdown_target: "menu") do
-              a(href: edit_developers_provider_path(conn["id"]),
-                class: DROPDOWN_ITEM,
-                data: { turbo_frame: "drawer-frame" }) do
-                render UI::Icon.new(:edit, class: ICON_SM)
-                plain "Edit"
-              end
-
-              unless disabled
-                div(class: DROPDOWN_SEP)
-                a(href: deactivate_modal_developers_provider_path(conn["id"]),
-                  class: DROPDOWN_ITEM_DANGER,
-                  data: { turbo_frame: "modal-frame" }) do
-                  render UI::Icon.new(:x, class: ICON_SM)
-                  plain "Disable"
-                end
-              end
-            end
-          end
-        end
+    def enriched_connections
+      sorted          = @connections.sort_by { |c| [ c["priority"].to_i, c["provider_code"].to_s ] }
+      priority_counts = sorted.group_by { |c| c["priority"].to_i }.transform_values(&:count)
+      sorted.map do |c|
+        priority = c["priority"].to_i
+        shared   = (priority_counts[priority] || 1) > 1
+        psp_info = @psps.find { |p| p[:code] == c["provider_code"] } || {}
+        c.merge(
+          "_priority_label" => shared ? "Peer" : priority == 1 ? "Primary" : "Fallback",
+          "_label"          => psp_info[:label] || c["provider_name"] || c["provider_code"].to_s.titleize,
+          "_disabled"       => c["status"] == "disabled"
+        )
       end
     end
 
@@ -183,10 +160,10 @@ module Developers
         div do
           p(class: "text-[12.5px] font-semibold text-gray-700") { plain "Routing vs checkout display are separate" }
           p(class: "#{TYPE_CAPTION} mt-[3px] leading-snug") do
-            plain "These connections control how payments are routed. What customers see on the checkout page is set in "
-            a(href: settings_path(tab: "payment_methods"),
-              class: "underline text-gray-500 hover:text-gray-700") { plain "Settings → Payment Methods" }
-            plain "."
+            plain "These connections control how payments are processed. Which methods appear on your checkout page is determined by your "
+            a(href: settings_path(tab: "checkout"),
+              class: "underline text-gray-500 hover:text-gray-700") { plain "verification status" }
+            plain " — a method must be enabled there before customers can select it, regardless of PSP configuration."
           end
         end
       end
