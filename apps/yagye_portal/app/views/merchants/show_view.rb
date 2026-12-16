@@ -173,7 +173,7 @@ module Merchants
             list.row("Trading name",        @app.trading_name.presence || "—")
             list.row("Country",             country_label)
             list.row("Industry",            @app.industry&.humanize || "—")
-            list.row("Employee range",      @app.employee_range || "—")
+            list.row("Company size",        @app.employee_range || "—")
             list.row("Registration number", reg_num, mono: reg_num != "—")
             list.row("Registration type",   reg_type)
             list.row("TIN",                 tin, mono: tin != "—")

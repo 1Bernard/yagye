@@ -29,26 +29,26 @@ class KybProgress
   def all_complete?   = steps.all?(&:complete)
   def percent         = (completed_count * 100.0 / total_count).round
 
-  def merchant           = @data["merchant"] || {}
-  def contact            = @data["contact"]
-  def addresses          = @data["addresses"] || {}
-  def office_address     = addresses["office"]
-  def registered_address = addresses["registered"]
-  def documents          = @data["documents"] || []
-  def settlement         = @data["settlement_controls"]
-  def agreements         = @data["service_agreements"] || []
-  def latest_agreement   = agreements.first
-  def application        = @data["application"] || {}
-  def approved?          = application["status"] == "approved"
-  def rejected?          = application["status"] == "rejected"
-  def rejection_reason   = application["rejected_reason"]
-  def resubmittable?     = rejected?
+  def merchant              = @data["merchant"] || {}
+  def contact               = @data["contact"]
+  def addresses             = @data["addresses"] || {}
+  def office_address        = addresses["office"]
+  def registered_address    = addresses["registered"]
+  def documents             = @data["documents"] || []
+  def payout_destinations   = @data["payout_destinations"] || []
+  def agreements            = @data["service_agreements"] || []
+  def latest_agreement      = agreements.first
+  def application           = @data["application"] || {}
+  def approved?             = application["status"] == "approved"
+  def rejected?             = application["status"] == "rejected"
+  def rejection_reason      = application["rejected_reason"]
+  def resubmittable?        = rejected?
 
   def step_data_for(key)
     case key
     when "profile"    then merchant
     when "contact"    then { "contact" => contact, "office" => office_address, "registered" => registered_address }
-    when "settlement" then settlement || {}
+    when "settlement" then payout_destinations
     when "documents"  then documents
     when "agreement"  then latest_agreement || {}
     end
@@ -56,9 +56,9 @@ class KybProgress
 
   private
 
-  def profile_complete?   = merchant["business_type"].present? && merchant["registration_type"].present?
-  def contact_complete?   = contact&.dig("general_email").present? || contact&.dig("phone_number").present?
-  def settlement_complete? = settlement&.dig("settlement_msisdn").present? || settlement&.dig("settlement_account_number").present?
-  def documents_complete? = documents.any? { |d| %w[uploaded approved].include?(d["status"]) }
-  def agreement_complete? = agreements.any?
+  def profile_complete?    = merchant["business_type"].present? && merchant["registration_type"].present?
+  def contact_complete?    = contact&.dig("general_email").present? || contact&.dig("phone_number").present?
+  def settlement_complete? = payout_destinations.any?
+  def documents_complete?  = documents.any? { |d| %w[uploaded approved].include?(d["status"]) }
+  def agreement_complete?  = agreements.any?
 end

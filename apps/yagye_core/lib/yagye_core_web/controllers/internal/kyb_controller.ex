@@ -6,8 +6,8 @@ defmodule YagyeCoreWeb.Controllers.Internal.KybController do
   alias YagyeCore.Compliance
   alias YagyeCore.Merchants
   alias YagyeCore.Merchants.Schemas.Merchant
+  alias YagyeCore.Payouts
   alias YagyeCore.Repo
-  alias YagyeCore.Settlement
   alias YagyeCoreWeb.Response
 
   action_fallback YagyeCoreWeb.FallbackController
@@ -23,9 +23,8 @@ defmodule YagyeCoreWeb.Controllers.Internal.KybController do
         contact = Merchants.get_contact(merchant.id)
         addresses = merchant.id |> Merchants.list_addresses() |> Map.new(&{&1.address_type, &1})
         {:ok, documents} = Compliance.list_documents(code)
-        controls = Settlement.get_settlement_controls(merchant.id)
         agreements = Compliance.list_service_agreements(merchant.id)
-
+        destinations = Payouts.list_destinations(merchant.id)
         application = Merchants.get_latest_application(merchant.id)
 
         Response.ok(conn, %{
@@ -37,7 +36,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.KybController do
               addresses |> Map.get("registered") |> then(&(&1 && serialize_address(&1)))
           },
           documents: Enum.map(documents, &serialize_document/1),
-          settlement_controls: controls && serialize_controls(controls),
+          payout_destinations: Enum.map(destinations, &serialize_destination/1),
           service_agreements: Enum.map(agreements, &serialize_agreement/1),
           application: application && serialize_application(application)
         })
@@ -48,7 +47,9 @@ defmodule YagyeCoreWeb.Controllers.Internal.KybController do
   def update_kyb_profile(conn, %{"merchant_code" => code} = params) do
     attrs =
       params
-      |> Map.take(~w[business_type registration_type category tin registration_number])
+      |> Map.take(
+        ~w[business_type registration_type category tin registration_number employee_range]
+      )
       |> Map.new(fn {k, v} -> {String.to_existing_atom(k), v} end)
 
     case Merchants.update_merchant_profile(code, attrs) do
@@ -283,6 +284,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.KybController do
       business_type: m.business_type,
       registration_type: m.registration_type,
       category: m.category,
+      employee_range: m.employee_range,
       tin: m.tin,
       registration_number: m.registration_number
     }
@@ -336,15 +338,58 @@ defmodule YagyeCoreWeb.Controllers.Internal.KybController do
     }
   end
 
-  defp serialize_controls(c) do
-    %{
-      approval_threshold: c.approval_threshold,
-      settlement_msisdn: c.settlement_msisdn,
-      settlement_bank_code: c.settlement_bank_code,
-      settlement_account_number: c.settlement_account_number,
-      settlement_account_name: c.settlement_account_name
-    }
+  defp serialize_destination(d) do
+    alias YagyeCore.Payouts.Schemas.PayoutDestination
+
+    masked =
+      case PayoutDestination.decrypt_details(d) do
+        {:ok, details} ->
+          case d.kind do
+            "mobile_money" ->
+              msisdn = details["msisdn"] || details["account_number"] || ""
+              %{masked_account: mask_msisdn(msisdn), network: details["network"]}
+
+            "bank" ->
+              number = details["account_number"] || ""
+
+              %{
+                masked_account: mask_account_number(number),
+                bank_code: details["bank_code"],
+                account_name: details["account_name"]
+              }
+
+            _ ->
+              %{}
+          end
+
+        _ ->
+          %{}
+      end
+
+    Map.merge(
+      %{
+        id: d.public_id,
+        kind: d.kind,
+        verification_state: d.verification_state,
+        is_default: d.is_default,
+        added_by: d.added_by,
+        inserted_at: DateTime.to_iso8601(d.inserted_at)
+      },
+      masked
+    )
   end
+
+  defp mask_msisdn(msisdn) when byte_size(msisdn) > 6 do
+    "#{String.slice(msisdn, 0, 3)} *** #{String.slice(msisdn, -4, 4)}"
+  end
+
+  defp mask_msisdn(msisdn), do: msisdn
+
+  defp mask_account_number(number) when byte_size(number) > 4 do
+    "••••" <> String.slice(number, -4, 4)
+  end
+
+  defp mask_account_number(number), do: number
 
   defp serialize_application(a) do
     %{status: a.status, rejected_reason: a.rejected_reason}

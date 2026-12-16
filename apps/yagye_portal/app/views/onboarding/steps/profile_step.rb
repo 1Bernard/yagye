@@ -34,6 +34,14 @@ module Onboarding
         [ "Other",                      "other" ]
       ].freeze
 
+      EMPLOYEE_RANGES = [
+        [ "1–10",    "1_10"    ],
+        [ "11–50",   "11_50"   ],
+        [ "51–200",  "51_200"  ],
+        [ "201–500", "201_500" ],
+        [ "500+",    "500_plus" ]
+      ].freeze
+
       def initialize(progress:)
         @progress = progress
         @merchant = progress.merchant
@@ -59,30 +67,33 @@ module Onboarding
                   select_input("business_type", BUSINESS_TYPES, @merchant["business_type"])
                 end
 
-                form_field(name: "registration_type", label: "Registration Authority",
-                           hint: "Where your business is registered.") do
+                form_field(name: "registration_type", label: "Registration type",
+                           hint: "The authority your business is registered with.") do
                   select_input("registration_type", REGISTRATION_TYPES, @merchant["registration_type"])
                 end
 
-                form_field(name: "category", label: "Business Category",
-                           hint: "What best describes your core business activity?") do
+                form_field(name: "category", label: "Industry",
+                           hint: "Select the industry that best describes your business.") do
                   select_input("category", CATEGORIES, @merchant["category"])
                 end
 
-                form_field(name: "tin", label: "Tax Identification Number (TIN)",
-                           hint: "Your Ghana Revenue Authority TIN.") do
+                form_field(name: "employee_range", label: "Company size",
+                           hint: "Number of full-time employees.") do
+                  select_input("employee_range", EMPLOYEE_RANGES, @merchant["employee_range"])
+                end
+
+                form_field(name: "tin", label: "Tax ID (TIN)",
+                           hint: "Your Ghana Revenue Authority Tax Identification Number.") do
                   input(type: "text", name: "tin", id: "tin",
                         value: @merchant["tin"], placeholder: "C0000000000",
                         class: INPUT_FIELD)
                 end
 
-                div(class: "sm:col-span-2") do
-                  form_field(name: "registration_number", label: "Business Registration Number",
-                             hint: "RC number from RGD or reference number from GRA.") do
-                    input(type: "text", name: "registration_number", id: "registration_number",
-                          value: @merchant["registration_number"], placeholder: "BN-12345",
-                          class: INPUT_FIELD)
-                  end
+                form_field(name: "registration_number", label: "Registration number",
+                           hint: "RC number from RGD, or reference number from GRA.") do
+                  input(type: "text", name: "registration_number", id: "registration_number",
+                        value: @merchant["registration_number"], placeholder: "BN-12345",
+                        class: INPUT_FIELD)
                 end
               end
             end

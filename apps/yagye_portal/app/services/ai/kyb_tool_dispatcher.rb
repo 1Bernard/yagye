@@ -49,10 +49,15 @@ module Ai
               category: {
                 type: "string",
                 enum: %w[ecommerce_retail food_beverage professional_services education healthcare travel_hospitality entertainment_media nonprofit other],
-                description: "Business category — must be one of: ecommerce_retail, food_beverage, professional_services, education, healthcare, travel_hospitality, entertainment_media, nonprofit, other"
+                description: "Industry — must be one of: ecommerce_retail, food_beverage, professional_services, education, healthcare, travel_hospitality, entertainment_media, nonprofit, other"
               },
-              tin:                 { type: "string", description: "Tax Identification Number (TIN)" },
-              registration_number: { type: "string", description: "Business registration certificate number (RC number from RGD or reference number from GRA)" }
+              employee_range: {
+                type: "string",
+                enum: %w[1_10 11_50 51_200 201_500 500_plus],
+                description: "Company size (number of employees) — must be one of: 1_10 (1–10), 11_50 (11–50), 51_200 (51–200), 201_500 (201–500), 500_plus (500+)"
+              },
+              tin:                 { type: "string", description: "Tax ID (TIN) — Ghana Revenue Authority Tax Identification Number" },
+              registration_number: { type: "string", description: "Registration number — RC number from RGD or reference number from GRA" }
             }
           }
         },
@@ -123,6 +128,7 @@ module Ai
           business_type:       m["business_type"],
           registration_type:   m["registration_type"],
           category:            m["category"],
+          employee_range:      m["employee_range"],
           tin:                 m["tin"],
           registration_number: m["registration_number"]
         },
@@ -152,6 +158,7 @@ module Ai
         business_type:       input["business_type"].presence,
         registration_type:   input["registration_type"].presence,
         category:            input["category"].presence,
+        employee_range:      input["employee_range"].presence,
         tin:                 input["tin"].presence,
         registration_number: input["registration_number"].presence
       }.compact

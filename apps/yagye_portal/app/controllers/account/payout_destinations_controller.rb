@@ -49,7 +49,7 @@ module Account
       authorize :payout_destinations, :destroy?
       render UI::ConfirmModal.new(
         title:          "Remove payout account",
-        body:           "This payout account will be permanently removed. This cannot be undone.",
+        body:           "This account will be removed from your payout destinations. Any settlements already scheduled to this account will still complete. Contact support if you need to restore it.",
         confirm_path:   settings_payout_destination_remove_path(params[:id]),
         confirm_method: "delete",
         confirm_label:  "Remove account",
