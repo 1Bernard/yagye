@@ -1,5 +1,11 @@
 import Config
 
+# OTLP override — dev.exs sets traces_exporter: :none. When OTEL_TRACES_ENABLED=true
+# (set in docker-compose so Alloy is reachable) this wins and enables the exporter.
+if System.get_env("OTEL_TRACES_ENABLED") == "true" do
+  config :opentelemetry, traces_exporter: :otlp
+end
+
 :logger.update_primary_config(%{
   metadata: %{
     service:     "yagye_checkout",

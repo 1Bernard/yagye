@@ -26,6 +26,12 @@ config :logger, :default_handler,
        :action
      ]}
 
+config :opentelemetry,
+  span_processor: :batch,
+  traces_exporter: :otlp,
+  propagators: [:tracecontext, :baggage],
+  resource: [service: [name: "yagye_checkout", version: "0.1.0"]]
+
 config :phoenix, :json_library, Jason
 
 import_config "#{config_env()}.exs"

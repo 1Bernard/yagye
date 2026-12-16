@@ -20,3 +20,7 @@ config :yagye_checkout,
   core_service_token: "dev_checkout_service_secret_change_in_production"
 
 config :logger, level: :debug
+
+# Disable OTLP locally — Alloy isn't reachable outside Docker and
+# the failed_connect errors every 5 s are noisy.
+config :opentelemetry, traces_exporter: :none

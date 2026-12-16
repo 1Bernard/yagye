@@ -75,7 +75,8 @@ defmodule YagyeCheckout.CoreClient do
   defp get(path) do
     case Req.get(base_url() <> path,
            headers: auth_headers(),
-           receive_timeout: 8_000
+           receive_timeout: 8_000,
+           plug: {OpentelemetryReq, []}
          ) do
       {:ok, %Req.Response{status: 200, body: body}} -> {:ok, body}
       {:ok, %Req.Response{status: 404}} -> {:error, :not_found}
@@ -89,7 +90,8 @@ defmodule YagyeCheckout.CoreClient do
     case Req.post(base_url() <> path,
            json: body,
            headers: auth_headers(),
-           receive_timeout: 8_000
+           receive_timeout: 8_000,
+           plug: {OpentelemetryReq, []}
          ) do
       {:ok, %Req.Response{status: 200, body: body}} -> {:ok, body}
       {:ok, %Req.Response{status: 404}} -> {:error, :not_found}

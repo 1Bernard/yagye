@@ -38,6 +38,12 @@ defmodule YagyeCheckout.MixProject do
       {:req, "~> 0.5"},
       {:jason, "~> 1.2"},
       {:logger_json, "~> 7.0"},
+      {:opentelemetry_api, "~> 1.5"},
+      {:opentelemetry, "~> 1.7"},
+      {:opentelemetry_exporter, "~> 1.10"},
+      {:opentelemetry_bandit, "~> 0.2"},
+      {:opentelemetry_phoenix, "~> 2.0"},
+      {:opentelemetry_req, "~> 1.0.0-beta.1"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
     ]
   end

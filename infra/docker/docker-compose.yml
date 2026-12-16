@@ -224,6 +224,9 @@ services:
       CORE_BASE_URL: http://yagye_core:4000
       CORE_CHECKOUT_SERVICE_SECRET: dev_checkout_service_secret_change_in_production
       DISABLE_FORCE_SSL: "true"
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+      OTEL_SERVICE_NAME: yagye_checkout
     ports:
       - "4010:4010"
     depends_on:
@@ -236,8 +239,9 @@ services:
       retries: 10
       start_period: 20s
     networks:
-      - core_mesh  # Calls Core to initiate / poll payments
-      - edge       # Receives traffic from the public internet (customer browser)
+      - core_mesh    # Calls Core to initiate / poll payments
+      - edge         # Receives traffic from the public internet (customer browser)
+      - observability # Sends OTLP to Alloy
     # NOT on data — checkout never touches the DB directly; all state is in Core
 
   yagye_portal:
