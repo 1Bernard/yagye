@@ -39,20 +39,17 @@ module Settings
                  enctype: "multipart/form-data") do
               input(type: "hidden", name: "_method",            value: "patch")
               input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
-              div(class: "flex items-center gap-3") do
-                label(for: "logo_file",
-                      class: "inline-flex items-center gap-2 px-4 py-2 rounded-[10px] border border-gray-200 " \
-                             "bg-white text-[13px] font-medium text-gray-700 hover:bg-gray-50 " \
-                             "transition-colors cursor-pointer",
-                      style: "line-height:1.4") do
-                  span(class: "flex w-[14px] h-[14px] text-gray-500 flex-shrink-0") do
-                    render UI::Icon.new(:upload, class: "w-full h-full")
-                  end
-                  plain "Upload logo"
+              label(class: "inline-flex items-center gap-2 px-4 py-2 rounded-[10px] border border-gray-200 " \
+                           "bg-white text-[13px] font-medium text-gray-700 hover:bg-gray-50 " \
+                           "transition-colors cursor-pointer relative overflow-hidden",
+                    style: "line-height:1.4") do
+                span(class: "flex w-[14px] h-[14px] text-gray-500 flex-shrink-0") do
+                  render UI::Icon.new(:upload, class: "w-full h-full")
                 end
-                input(id: "logo_file", type: "file", name: "logo",
+                plain "Upload logo"
+                input(type: "file", name: "logo",
                       accept: "image/png,image/jpeg,image/jpg,image/svg+xml,image/webp",
-                      class: "sr-only",
+                      class: "absolute inset-0 w-full h-full opacity-0 cursor-pointer",
                       data: { controller: "file-upload", action: "change->file-upload#submit" })
               end
             end

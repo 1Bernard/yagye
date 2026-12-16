@@ -13,7 +13,9 @@ module Payments
       ].freeze
 
       def view_template
-        turbo_frame_tag "drawer-frame", class: "flex flex-col h-full w-full overflow-hidden" do
+        turbo_frame_tag "drawer-frame",
+                        class: "flex flex-col h-full w-full overflow-hidden",
+                        data: { controller: "upload-report" } do
           render UI::Drawer::Header.new(
             title:    "Upload File",
             subtitle: "Import MNO settlement CSV report for automated reconciliation.",
@@ -27,7 +29,7 @@ module Payments
                id: "upload-report-form",
                enctype: "multipart/form-data",
                class: "flex-1 overflow-y-auto",
-               data: { controller: "upload-report", turbo_frame: "_top" }) do
+               data: { turbo_frame: "_top" }) do
             input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
             input(type: "hidden", name: "mode", value: "live")
             input(type: "hidden", name: "currency", value: "GHS")

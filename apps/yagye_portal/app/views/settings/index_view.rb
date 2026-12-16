@@ -96,7 +96,7 @@ module Settings
                 )
               end
             when "checkout"
-              render Settings::CheckoutPanel.new(psp_connections: @psp_connections, allowed_methods: @checkout_allowed) if @current_user&.merchant_user?
+              render Settings::CheckoutPanel.new(psp_connections: @psp_connections, allowed_methods: @checkout_allowed, tier: @tier) if @current_user&.merchant_user?
             when "receipt"
               render Settings::ReceiptPanel.new(settings: @receipt_settings || {}) if @current_user&.merchant_user?
             end

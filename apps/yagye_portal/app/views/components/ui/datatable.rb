@@ -42,28 +42,34 @@ module UI
       @footer_block  = nil
     end
 
+    # TABLE_CARD has overflow-hidden for rounded corners; we swap it for overflow-x-auto +
+    # overflow-y-clip. The x-auto enables horizontal scroll; the y-clip suppresses the vertical
+    # scrollbar that CSS forces when overflow-x is non-visible (spec: visible → auto coercion),
+    # without creating a new scroll container that would trap page-level vertical scrolling.
+    SCROLL_CARD = TABLE_CARD.sub("overflow-hidden", "overflow-x-auto overflow-y-clip relative z-0")
+
     def view_template(&block)
       vanish(&block)
 
       if @pagy
-        div(class: TABLE_CARD) do
+        div(class: SCROLL_CARD) do
           card_header if @header_block
           render_table
           render UI::Pagination.new(pagy: @pagy, class: PAGINATION_TFOOT)
         end
       elsif @has_more && @load_more_url
-        div(class: TABLE_CARD) do
+        div(class: SCROLL_CARD) do
           card_header if @header_block
           render_table
           cursor_footer
         end
       elsif @header_block
-        div(class: TABLE_CARD) do
+        div(class: SCROLL_CARD) do
           card_header
           render_table
         end
       else
-        div(class: TABLE_CARD) { render_table }
+        div(class: SCROLL_CARD) { render_table }
       end
     end
 
@@ -114,7 +120,7 @@ module UI
       if @records.empty?
         empty_state
       else
-        table(class: "w-full border-collapse",
+        table(class: "min-w-full border-collapse",
               data_controller: (@selectable ? "datatable" : nil)) do
           thead(class: "sticky top-0 z-10") { render_header }
           tbody { render_body }
@@ -163,10 +169,11 @@ module UI
                   data: { datatable_target: "selectAll", action: "change->datatable#selectAll" })
           end
         end
-        @columns.each do |col|
-          th(class: "#{TABLE_TH} #{col[:cls]}") { plain col[:name] }
+        @columns.each_with_index do |col, ci|
+          last_before_actions = @actions && ci == @columns.length - 1
+          th(class: "#{TABLE_TH} whitespace-nowrap #{col[:cls]} #{last_before_actions ? 'pr-16' : ''}") { plain col[:name] }
         end
-        th(class: "#{TABLE_TH} w-10") if @actions
+        th(class: "#{TABLE_TH} sticky right-0 z-20 w-14") if @actions
       end
     end
 
@@ -182,8 +189,9 @@ module UI
                     data: { action: "change->datatable#rowToggled" })
             end
           end
-          @columns.each do |col|
-            td(class: "#{TABLE_CELL} #{col[:cls]}") do
+          @columns.each_with_index do |col, ci|
+            last_before_actions = @actions && ci == @columns.length - 1
+            td(class: "#{TABLE_CELL} whitespace-nowrap #{col[:cls]} #{last_before_actions ? 'pr-16' : ''}") do
               if col[:renderer]
                 result = instance_exec(record, index, &col[:renderer])
                 plain result.to_s if result.is_a?(String) || result.is_a?(Numeric)
@@ -196,7 +204,7 @@ module UI
     end
 
     def action_cell(record)
-      td(class: "#{TABLE_CELL} text-right pr-5") do
+      td(class: "#{TABLE_CELL} text-right pr-5 sticky right-0 bg-white group-hover:bg-gray-50") do
         div(class: "relative inline-block", data_controller: "dropdown") do
           button(type: "button", class: ROWBTN,
                  data: { action: "click->dropdown#toggle" }) do

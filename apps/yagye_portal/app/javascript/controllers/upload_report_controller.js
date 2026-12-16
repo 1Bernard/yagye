@@ -233,4 +233,11 @@ export default class extends Controller {
     }
     return `${Math.max(1, Math.round(bytes / 1024))} KB`
   }
+
+  #clearTimer() {
+    if (this.reader) {
+      this.reader.abort()
+      this.reader = null
+    }
+  }
 }

@@ -10,10 +10,11 @@ module Settings
       { key: "bank_transfer", label: "Bank Transfer",  icon: :bank,         desc: "Direct bank account transfers" }
     ].freeze
 
-    def initialize(psp_connections: [], allowed_methods: nil)
+    def initialize(psp_connections: [], allowed_methods: nil, tier: 1)
       @psp_connections = Array(psp_connections)
       @has_psps        = @psp_connections.any?
       @allowed_methods = allowed_methods || %w[mobile_money card bank_transfer]
+      @tier            = tier.to_i
       @method_psps     = METHODS.each_with_object({}) do |m, h|
         h[m[:key]] = @psp_connections
           .select { |c| Array(c["enabled_methods"]).include?(m[:key]) }
@@ -32,13 +33,38 @@ module Settings
     private
 
     def methods_card
+      has_disabled = METHODS.any? { |m| !@allowed_methods.include?(m[:key]) }
+
       div(class: "bg-white border border-gray-100 rounded-2xl overflow-hidden") do
         div(class: "px-6 py-5 border-b border-gray-100") do
           p(class: TYPE_TITLE) { plain "Checkout Methods" }
+          p(class: "#{TYPE_CAPTION} mt-[3px] leading-snug") do
+            plain "Payment types visible to your customers at checkout. Enabled by Yagye based on your verification status."
+          end
         end
 
         div(class: "divide-y divide-gray-50") do
           METHODS.each { |m| method_row(m) }
+        end
+
+        if has_disabled
+          div(class: "px-6 py-3 bg-amber-50 border-t border-amber-100 flex items-start gap-2") do
+            span(class: "text-amber-500 mt-[1px] flex-shrink-0 text-[13px]") { plain "ⓘ" }
+            p(class: "text-[11px] text-amber-700 leading-snug") do
+              if @tier >= 2
+                plain "Your KYB application is under review. Additional payment methods will be enabled once Yagye approves your account. Need sandbox access in the meantime? Contact "
+                a(href: "mailto:support@yagye.com", class: "font-semibold underline") { plain "Yagye support" }
+                plain "."
+              else
+                plain "To enable additional payment methods, submit your "
+                a(href: settings_path(tab: "verification"),
+                  class: "font-semibold underline") { plain "KYB verification" }
+                plain " or contact "
+                a(href: "mailto:support@yagye.com", class: "font-semibold underline") { plain "Yagye support" }
+                plain " for sandbox access."
+              end
+            end
+          end
         end
       end
     end
@@ -95,10 +121,11 @@ module Settings
         div do
           p(class: "text-[12.5px] font-semibold text-gray-700") { plain "PSP routing is configured separately" }
           p(class: "#{TYPE_CAPTION} mt-[3px] leading-snug") do
-            plain "Which PSP processes each payment is set in "
+            plain "Your "
             a(href: developers_providers_path,
-              class: "underline text-gray-500 hover:text-gray-700") { plain "PSP Providers" }
-            plain ". Routing decisions are made automatically by Yagye."
+              class: "underline text-gray-500 hover:text-gray-700") { plain "PSP connections" }
+            plain " control how payments are processed behind the scenes. "
+            plain "They are independent of which methods are displayed above — a method must be enabled here before customers can use it, regardless of PSP configuration."
           end
         end
       end
