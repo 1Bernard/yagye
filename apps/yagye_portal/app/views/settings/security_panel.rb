@@ -130,8 +130,7 @@ module Settings
           div(hidden: @password_error.blank?, data: { inline_edit_target: "form" }) do
             form(action: settings_password_path, method: "post",
                  class: "flex flex-col gap-3 pt-1",
-                 data: { controller: "password-strength",
-                         action: "input->password-strength#check" }) do
+                 data: { controller: "password-strength" }) do
               input(type: "hidden", name: "_method",            value: "patch")
               input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
               if has_password
@@ -143,7 +142,8 @@ module Settings
               render UI::InputField.new(name: "password", label: "New password",
                                         type: "password", autocomplete: "new-password",
                                         toggle_visibility: true,
-                                        data: { password_strength_target: "password" })
+                                        data: { password_strength_target: "password",
+                                                action: "input->password-strength#check" })
               password_checklist
               render UI::InputField.new(name: "password_confirmation", label: "Confirm new password",
                                         type: "password", autocomplete: "new-password",

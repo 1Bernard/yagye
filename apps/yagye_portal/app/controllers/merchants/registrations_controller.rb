@@ -29,6 +29,12 @@ module Merchants
       @user.kind = "merchant_user"
       @user.skip_confirmation! if @user.respond_to?(:skip_confirmation!)
 
+      existing = User.find_by(email: @user.email)
+      if existing&.provider.present?
+        @user.errors.add(:email, "is already registered via #{existing.provider.humanize}. Sign in with that method instead.")
+        return render signup_view, status: :unprocessable_entity
+      end
+
       unless @user.valid?
         return render signup_view, status: :unprocessable_entity
       end

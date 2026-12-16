@@ -153,6 +153,14 @@ class User < ApplicationRecord
 
   def self.from_google_omniauth(auth)
     find_or_initialize_by(email: auth.info.email).tap do |user|
+      # Refuse to overwrite an existing email/password account via Google OAuth.
+      # Without this, anyone with a Google account sharing the same email could
+      # silently take over a portal account without knowing the password.
+      if user.persisted? && user.provider.blank?
+        user.errors.add(:base, "An account with this email already exists. Sign in with your email and password instead.")
+        next
+      end
+
       user.first_name  ||= auth.info.first_name.presence || auth.info.name.to_s.split.first
       user.last_name   ||= auth.info.last_name.presence  || auth.info.name.to_s.split.last
       user.uid           = auth.uid
