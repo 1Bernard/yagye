@@ -8,6 +8,9 @@ config :yagye_checkout, YagyeCheckoutWeb.Endpoint,
   live_view: [signing_salt: "yagye_checkout"]
 
 config :logger, :default_handler,
+  filters: [
+    safe_message: {&YagyeCheckout.Logger.SafeMessageFilter.filter/2, nil}
+  ],
   formatter:
     {LoggerJSON.Formatters.Basic,
      metadata: [

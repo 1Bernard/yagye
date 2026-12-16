@@ -129,29 +129,30 @@ module Settings
           input(type: "hidden", name: "_method", value: "patch")
           input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
 
-          div(class: "flex flex-col gap-3 mb-5") do
+          div(class: "grid grid-cols-2 gap-3 mb-5") do
             [
               ["merchant", "Merchant absorbs fee",
                "You pay the processing fee. Customers see only the original amount."],
               ["customer", "Customer pays fee",
                "The fee is added to the total. Customers see a breakdown at checkout."]
             ].each do |value, label, hint|
-              div(class: "flex items-start gap-3 px-4 py-3.5 rounded-xl border transition-colors cursor-pointer " \
-                         "#{@default_charge_bearer == value ? 'border-[#3D47F5] bg-[#3D47F5]/[0.03]' : 'border-gray-100 hover:border-gray-200'}") do
+              div(class: "relative") do
                 input(
                   type:    "radio",
                   name:    "default_charge_bearer",
                   value:   value,
                   id:      "dcb_#{value}",
                   checked: @default_charge_bearer == value || nil,
-                  class:   "mt-0.5 w-[14px] h-[14px] flex-shrink-0 accent-[#3D47F5] cursor-pointer"
+                  class:   "peer sr-only"
                 )
-                div do
-                  label(for: "dcb_#{value}",
-                        class: "block text-[13px] font-semibold text-gray-800 cursor-pointer leading-tight") do
-                    plain label
-                  end
-                  p(class: "text-[11.5px] text-gray-400 mt-0.5 leading-snug") { plain hint }
+                label(
+                  for:   "dcb_#{value}",
+                  class: "block cursor-pointer border border-gray-100 rounded-xl px-4 py-3.5 h-full " \
+                         "hover:border-gray-200 peer-checked:border-[#3D47F5] peer-checked:bg-[#3D47F5]/[0.03] " \
+                         "transition-colors"
+                ) do
+                  p(class: "text-[13px] font-semibold text-gray-800 leading-tight") { plain label }
+                  p(class: "text-[11.5px] text-gray-400 mt-1 leading-snug") { plain hint }
                 end
               end
             end
