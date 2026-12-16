@@ -289,7 +289,7 @@ module Checkout
     end
 
     def content_section
-      saved_name     = @checkout_config["display_name"].to_s
+      saved_name     = @link.dig("checkout_layout", "business_name").to_s
       saved_headline = @link.dig("checkout_layout", "headline").to_s
 
       div(class: "px-3 pt-2 pb-3 flex-shrink-0") do
@@ -391,7 +391,7 @@ module Checkout
       brand_color    = @checkout_config["brand_colour"].presence || cl["brand_color"].presence || "#3D47F5"
       saved_logo     = @checkout_config["logo_url"].presence || ""
       default_name   = @branding&.display_name.presence || "Your business"
-      merchant_name  = @checkout_config["display_name"].presence || cl["business_name"].presence || default_name
+      merchant_name  = cl["business_name"].presence || @checkout_config["display_name"].presence || default_name
       sym            = currency_symbol(@link["currency"].to_s)
       amt            = @link["amount"].to_i
       amount_display = amt > 0 ? "#{sym} #{format_amount(amt)}" : "You choose"

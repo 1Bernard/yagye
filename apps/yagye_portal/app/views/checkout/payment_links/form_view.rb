@@ -184,6 +184,8 @@ module Checkout
           section_divider
           usage_section
           section_divider
+          charge_bearer_section
+          section_divider
           escrow_section
           section_divider
           brand_section
@@ -386,6 +388,44 @@ module Checkout
               }
             )
             p(class: "text-[10.5px] text-gray-400 mt-[5px]") { plain "Optional — link stops working after this date." }
+          end
+        end
+      end
+    end
+
+    # ── Fee bearer ──────────────────────────────────────────────────────────
+
+    def charge_bearer_section
+      div(class: "px-4 pt-3 pb-5") do
+        p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[6px]") { plain "Transaction fee" }
+        p(class: "text-[10.5px] text-gray-400 mb-3 leading-snug") do
+          plain "Choose who pays Yagye's processing fee on each transaction."
+        end
+
+        div(class: "flex flex-col gap-2") do
+          [
+            ["merchant", "Merchant absorbs fee", "You pay the fee — customer sees only the original amount."],
+            ["customer", "Customer pays fee",    "Fee is added to the total — customer sees a breakdown at checkout."]
+          ].each do |value, label, hint|
+            div(
+              class: "flex items-start gap-2.5 px-3 py-2.5 rounded-[10px] border border-gray-100 " \
+                     "hover:border-gray-200 transition-colors cursor-pointer"
+            ) do
+              input(
+                type:  "radio",
+                name:  "charge_bearer",
+                value: value,
+                id:    "charge_bearer_#{value}",
+                class: "mt-0.5 w-[14px] h-[14px] flex-shrink-0 accent-[#3D47F5] cursor-pointer"
+              )
+              div do
+                label(
+                  for:   "charge_bearer_#{value}",
+                  class: "block text-[12px] font-semibold text-gray-800 cursor-pointer leading-tight"
+                ) { plain label }
+                p(class: "text-[10.5px] text-gray-400 mt-0.5") { plain hint }
+              end
+            end
           end
         end
       end

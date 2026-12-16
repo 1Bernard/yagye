@@ -281,10 +281,29 @@ module Checkout
                 data:  { invoice_compose_target: "pdfFileMeta" }
               )
             end
+            # Open uploaded PDF in a new tab to verify extraction
+            a(
+              href:   "#",
+              target: "_blank",
+              rel:    "noopener noreferrer",
+              class:  "hidden w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg " \
+                      "hover:bg-blue-50 text-gray-300 hover:text-[#3D47F5] transition-colors",
+              title:  "Open PDF",
+              data:   { invoice_compose_target: "pdfViewLink" }
+            ) do
+              raw safe(<<~SVG)
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                  <polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
+                </svg>
+              SVG
+            end
             button(
               type:  "button",
               class: "w-6 h-6 flex-shrink-0 flex items-center justify-center rounded-lg " \
                      "hover:bg-gray-100 text-gray-300 hover:text-gray-500 transition-colors",
+              title: "Remove PDF",
               data:  { action: "click->invoice-compose#clearPdf" }
             ) do
               raw safe(<<~SVG)

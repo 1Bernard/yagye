@@ -161,9 +161,13 @@ module Checkout
       pdf_bytes  = File.binread(pdf_file.path)
       extraction = Ai::InvoicePdfExtractor.new.extract_from_bytes(pdf_bytes)
 
+      view_result = core.invoice_pdf_view_url(s3_key: upload[:s3_key])
+      pdf_view_url = view_result.success? ? rewrite_presigned_url(view_result.body["view_url"]) : nil
+
       render json: {
         fields:           extraction.success? ? extraction.fields : {},
         pdf_s3_key:       upload[:s3_key],
+        pdf_view_url:     pdf_view_url,
         extraction_error: extraction.error
       }
     rescue StandardError => e
@@ -258,7 +262,7 @@ module Checkout
       result = core.presign_invoice_pdf(merchant_code: current_user.merchant_code)
       return { error: "Could not get upload URL — please try again." } unless result.success?
 
-      presigned_url = rewrite_presigned_url(result.body["presigned_url"])
+      presigned_url = rewrite_server_presigned_url(result.body["presigned_url"])
       s3_key        = result.body["s3_key"]
 
       uri  = URI.parse(presigned_url)

@@ -61,13 +61,13 @@ module Checkout
       authorize :checkout, :create?
 
       attrs = {
-        description:     params[:description].presence,
-        allowed_methods: merchant_allowed_methods,
-        collect_email:   params[:collect_email] == "1",
-        collect_phone:   params[:collect_phone] == "1",
-        collect_name:    params[:collect_name] == "1",
-        max_uses:        params[:max_uses].present? ? params[:max_uses].to_i : nil,
-        expires_at:      params[:expires_at].presence
+        description:   params[:description].presence,
+        collect_email: params[:collect_email] == "1",
+        collect_phone: params[:collect_phone] == "1",
+        collect_name:  params[:collect_name] == "1",
+        max_uses:      params[:max_uses].present? ? params[:max_uses].to_i : nil,
+        expires_at:    params[:expires_at].presence,
+        charge_bearer: params[:charge_bearer].in?(%w[merchant customer]) ? params[:charge_bearer] : nil
       }.compact
 
       result = core.update_payment_link(
@@ -136,6 +136,7 @@ module Checkout
         reusable:                   reusable,
         max_uses:                   (reusable && params[:max_uses].present?) ? params[:max_uses].to_i : nil,
         expires_at:                 params[:expires_at].presence,
+        charge_bearer:              params[:charge_bearer].in?(%w[merchant customer]) ? params[:charge_bearer] : "merchant",
         escrow_enabled:             params[:escrow_enabled] == "1",
         escrow_auto_release_days:   params[:escrow_auto_release_days].present? ? params[:escrow_auto_release_days].to_i : 7,
         escrow_dispute_window_hours: params[:escrow_dispute_window_hours].present? ? params[:escrow_dispute_window_hours].to_i : 48
@@ -162,9 +163,9 @@ module Checkout
       mode   = layout["mode"].presence || "live"
 
       # 1. Merchant-level branding → merchant_checkout_configs
+      #    business_name is intentionally excluded: it is a per-link override, not a global setting.
       branding_attrs = {}
       branding_attrs[:brand_colour] = layout["brand_color"] if layout["brand_color"].present?
-      branding_attrs[:display_name] = layout["business_name"] if layout["business_name"].present?
       core.update_checkout_config(current_user.merchant_code, **branding_attrs) if branding_attrs.any?
 
       # 2. Template theme (font, method visual config) → checkout_template (auto-publishes)
@@ -175,8 +176,9 @@ module Checkout
 
       # 3. Per-link display fields → payment_link.checkout_layout JSONB
       #    Logo is server-injected from PortalMerchantBranding (never from user input).
+      #    business_name is stored here so it overrides only this link, not the merchant globally.
       branding = current_user.merchant_user? ? PortalMerchantBranding.find_or_initialize_for(current_user.merchant_code) : nil
-      per_link = layout.slice("headline", "cta_text", "terms", "methods")
+      per_link = layout.slice("headline", "cta_text", "terms", "methods", "business_name")
       if branding&.logo&.attached?
         per_link = per_link.merge("logo_url" => branding.logo_url)
       end
