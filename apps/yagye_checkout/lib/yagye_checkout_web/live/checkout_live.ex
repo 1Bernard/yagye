@@ -39,7 +39,9 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
   end
 
   def handle_event("select_method", %{"method" => method}, socket) do
-    {:noreply, assign(socket, selected_method: method, error: nil, phone_error: nil)}
+    socket = assign(socket, selected_method: method, error: nil, phone_error: nil)
+    socket = maybe_fetch_fee(socket, method)
+    {:noreply, socket}
   end
 
   def handle_event("change_customer_name", %{"customer_name" => val}, socket) do
@@ -665,9 +667,15 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
                       <span>−{currency_symbol(@currency)}{dc_w}.{dc_c}</span>
                     </div>
                   <% end %>
+                  <%= if @fee_amount > 0 do %>
+                    <% {fee_w, fee_c} = format_amount_parts(@fee_amount) %>
+                    <div class="co-total-row"><span>Processing fee</span><span>{currency_symbol(@currency)}{fee_w}.{fee_c}</span></div>
+                  <% end %>
+                  <% grand_total = @total_amount + @fee_amount %>
+                  <% {grand_w, grand_c} = format_amount_parts(grand_total) %>
                   <div class="co-grand-row">
                     <span class="co-grand-label">Total due</span>
-                    <span class="co-grand-val">{currency_symbol(@currency)}{hero_w}.{hero_c}</span>
+                    <span class="co-grand-val">{currency_symbol(@currency)}{grand_w}.{grand_c}</span>
                   </div>
                 </div>
               <% else %>
@@ -720,9 +728,15 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
                       <span>−{currency_symbol(@currency)}{dc_w}.{dc_c}</span>
                     </div>
                   <% end %>
+                  <%= if @fee_amount > 0 do %>
+                    <% {fee_w, fee_c} = format_amount_parts(@fee_amount) %>
+                    <div class="co-total-row"><span>Processing fee</span><span>{currency_symbol(@currency)}{fee_w}.{fee_c}</span></div>
+                  <% end %>
+                  <% grand_total = @total_amount + @fee_amount %>
+                  <% {grand_w, grand_c} = format_amount_parts(grand_total) %>
                   <div class="co-grand-row">
                     <span class="co-grand-label">Total due</span>
-                    <span class="co-grand-val">{currency_symbol(@currency)}{hero_w}.{hero_c}</span>
+                    <span class="co-grand-val">{currency_symbol(@currency)}{grand_w}.{grand_c}</span>
                   </div>
                 </div>
               <% end %>
@@ -1152,6 +1166,8 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
       tax_amount: session["tax_amount"] || 0,
       shipping_amount: session["shipping_amount"] || 0,
       discount_amount: session["discount_amount"] || 0,
+      charge_bearer: session["charge_bearer"] || "merchant",
+      fee_amount: 0,
       methods: methods,
       selected_method: hd(methods)["id"],
       cancel_url: session["cancel_url"],
@@ -1183,6 +1199,10 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
       )
     end)
     |> assign_psp_context(session["psp_context"])
+    |> then(fn sock ->
+      default_method = hd(methods)["id"]
+      maybe_fetch_fee(sock, default_method)
+    end)
     |> maybe_start_poll(page_state)
   end
 
@@ -1254,6 +1274,8 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
       tax_amount: 0,
       shipping_amount: 0,
       discount_amount: 0,
+      charge_bearer: "merchant",
+      fee_amount: 0,
       poll_count: 0,
       cancel_url: nil,
       collect_email: false,
@@ -1528,6 +1550,19 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
         :ok
     end
   end
+
+  defp maybe_fetch_fee(%{assigns: %{charge_bearer: "customer", session_public_id: sid}} = socket, method)
+       when is_binary(sid) do
+    case YagyeCheckout.CoreClient.fee_estimate(sid, method) do
+      {:ok, %{"fee_amount" => fee}} when is_integer(fee) and fee > 0 ->
+        assign(socket, fee_amount: fee)
+
+      _ ->
+        assign(socket, fee_amount: 0)
+    end
+  end
+
+  defp maybe_fetch_fee(socket, _method), do: assign(socket, fee_amount: 0)
 
   defp detect_network(phone) do
     prefix = String.slice(phone, 0, 3)

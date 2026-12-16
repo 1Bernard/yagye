@@ -1054,7 +1054,7 @@ defmodule YagyeCore.Payments do
           network_source: "user_selected",
           msisdn_masked: mask_payment_msisdn(norm),
           msisdn_hash: hash_msisdn(norm),
-          charge_bearer: "merchant",
+          charge_bearer: get_in(payment.metadata, ["charge_bearer"]) || "merchant",
           prompt_sent_at: DateTime.utc_now(),
           network_reference: charge_ref
         })

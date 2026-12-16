@@ -28,6 +28,11 @@ defmodule YagyeCheckout.CoreClient do
     post("/internal/checkout/sessions/from-link", body)
   end
 
+  @doc "Fetches the processing fee for a session + method combination. Safe — no records created."
+  def fee_estimate(session_public_id, method) do
+    get("/internal/checkout/sessions/#{session_public_id}/fee?method=#{URI.encode_www_form(method)}")
+  end
+
   @doc "Submits payment details for a checkout session. Returns payment_public_id."
   def pay_session(session_public_id, attrs) do
     post("/internal/checkout/sessions/#{session_public_id}/pay", attrs)
