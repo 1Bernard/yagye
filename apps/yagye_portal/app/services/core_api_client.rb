@@ -166,6 +166,11 @@ class CoreApiClient
          { label: label, mode: mode, scopes: scopes, created_by: created_by })
   end
 
+  # GET /internal/merchants/:code/keys/:key_id/reveal
+  def reveal_api_key(merchant_code, key_id)
+    get("/internal/merchants/#{merchant_code}/keys/#{key_id}/reveal")
+  end
+
   # DELETE /internal/merchants/:code/keys/:key_id
   def revoke_api_key(key_id, revoked_by:, merchant_code: nil)
     if merchant_code.present?
@@ -176,6 +181,11 @@ class CoreApiClient
   end
 
   # ── Webhooks ───────────────────────────────────────────────────────────────
+
+  # GET /internal/merchants/:merchant_code/webhook-endpoints/:endpoint_id/reveal
+  def reveal_webhook_secret(merchant_code, endpoint_id)
+    get("/internal/merchants/#{merchant_code}/webhook-endpoints/#{endpoint_id}/reveal")
+  end
 
   # POST /internal/merchants/:merchant_code/webhook-endpoints
   def create_webhook_endpoint(merchant_code:, url:, subscribed_events:, mode:)
@@ -312,6 +322,11 @@ class CoreApiClient
   # POST /internal/invoices/presign-pdf
   def presign_invoice_pdf(merchant_code:)
     post("/internal/invoices/presign-pdf", { merchant_code: merchant_code })
+  end
+
+  # POST /internal/invoices/pdf-view-url
+  def invoice_pdf_view_url(s3_key:)
+    post("/internal/invoices/pdf-view-url", { s3_key: s3_key })
   end
 
 

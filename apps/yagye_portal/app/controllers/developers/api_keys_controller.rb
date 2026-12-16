@@ -11,6 +11,7 @@ module Developers
       pagy       = nil
       deliveries = []
       reveal_key            = flash[:reveal_key]
+      reveal_key_id         = flash[:reveal_key_id]
       reveal_webhook_secret = flash[:reveal_webhook_secret]
       spec                  = {}
 
@@ -51,9 +52,12 @@ module Developers
         []
       end
 
+      response.set_header("Cache-Control", "no-store") if reveal_key.present? || reveal_webhook_secret.present?
+
       render Developers::IndexView.new(
         tab: tab, api_keys: api_keys, webhooks: webhooks,
         deliveries: deliveries, pagy: pagy, reveal_key: reveal_key,
+        reveal_key_id: reveal_key_id,
         reveal_webhook_secret: reveal_webhook_secret,
         openapi_spec: spec,
         sandbox_enabled: sandbox_enabled,
@@ -105,6 +109,7 @@ module Developers
         merchant_code: current_user.merchant_code,
         label:         key_params[:label],
         mode:          requested_mode,
+        kind:          key_params[:kind].presence_in(%w[secret publishable]) || "secret",
         scopes:        Array(key_params[:scopes]),
         created_by:    current_user.user_code
       )
@@ -118,6 +123,25 @@ module Developers
       else
         audit(action: "api_key.created", resource_type: "api_key", outcome: "failed")
         redirect_to developers_url(tab: "api_keys"), alert: result.error_message
+      end
+    end
+
+    def reveal
+      authorize :developers, :manage_keys?
+      key = policy_scope(PortalApiKey).find_by!(key_id: params[:key_id])
+
+      result = CoreApiClient.new.reveal_api_key(current_user.merchant_code, key.key_id)
+      if result.success?
+        raw_key = result.body["key"]
+        audit(action: "api_key.revealed", resource_type: "api_key",
+              outcome: "succeeded", resource_code: key.key_id,
+              metadata: { label: key.label, mode: key.mode })
+        flash[:reveal_key] = raw_key
+        flash[:reveal_key_id] = key.key_id
+        redirect_to developers_url(tab: "api_keys")
+      else
+        redirect_to developers_url(tab: "api_keys"),
+                    alert: result.body["error"]&.dig("message") || "Could not reveal key — it may have been created before reveal support was added. Roll and regenerate it."
       end
     end
 
@@ -171,7 +195,7 @@ module Developers
     end
 
     def key_params
-      params.permit(:label, :mode, scopes: [])
+      params.permit(:label, :mode, :kind, scopes: [])
     end
 
     def upsert_api_key(body)

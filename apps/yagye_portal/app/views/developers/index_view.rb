@@ -47,13 +47,14 @@ module Developers
       "stripe"      => { label: "Stripe test mode",     region: "Global / Card",  color: "#635bff" }
     }.freeze
 
-    def initialize(tab: "api_keys", api_keys: [], webhooks: [], deliveries: nil, pagy: nil, reveal_key: nil, reveal_webhook_secret: nil, openapi_spec: {}, sandbox_enabled: false, sandbox_connections: [])
+    def initialize(tab: "api_keys", api_keys: [], webhooks: [], deliveries: nil, pagy: nil, reveal_key: nil, reveal_key_id: nil, reveal_webhook_secret: nil, openapi_spec: {}, sandbox_enabled: false, sandbox_connections: [])
       @tab          = tab
       @api_keys     = api_keys
       @webhooks     = webhooks
       @deliveries   = deliveries || []
       @pagy         = pagy
       @reveal_key            = reveal_key
+      @reveal_key_id         = reveal_key_id
       @reveal_webhook_secret = reveal_webhook_secret
       @openapi_spec          = openapi_spec || {}
       @sandbox_enabled       = sandbox_enabled
@@ -176,7 +177,7 @@ module Developers
                   td(colspan: 6, class: "px-5 py-3") do
                     div(class: "flex items-center justify-between gap-4 flex-wrap") do
                       p(class: "text-[11.5px] text-gray-500") do
-                        plain "Lost a secret key? Revoke it via the row menu and generate a replacement."
+                        plain "Need to see a key's full value? Use Reveal from the row menu. To retire a key, use Revoke."
                       end
                       a(href: developers_path(tab: "quickstart"),
                         class: "text-[11.5px] font-semibold text-[#3D47F5] hover:underline no-underline") do
@@ -205,7 +206,10 @@ module Developers
         end
       end
 
-      if keys.empty?
+      active_keys  = keys.select { |k| k.active? }
+      revoked_keys = keys.reject { |k| k.active? }
+
+      if active_keys.empty? && revoked_keys.empty?
         tr(class: "bg-white border-b border-gray-100/60") do
           td(colspan: 6, class: "px-5 py-3") do
             div(class: "flex items-center gap-1") do
@@ -217,7 +221,15 @@ module Developers
           end
         end
       else
-        keys.each { |k| api_key_row(k) }
+        active_keys.each { |k| api_key_row(k) }
+        unless revoked_keys.empty?
+          tr(class: "bg-gray-50/40 border-t border-dashed border-gray-200") do
+            td(colspan: 6, class: "px-5 py-1.5") do
+              span(class: "text-[9.5px] font-semibold uppercase tracking-widest text-gray-400") { plain "Revoked" }
+            end
+          end
+          revoked_keys.each { |k| api_key_row(k) }
+        end
       end
     end
 
@@ -238,6 +250,19 @@ module Developers
         td(class: TABLE_CELL) do
           div(class: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-50 border border-gray-200/80") do
             code(class: "#{TYPE_MONO} text-[12px]") { plain display }
+            unless is_pub
+              form(action: reveal_developers_key_path(k.key_id), method: "post",
+                   data: { controller: "submit-form" }) do
+                input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
+                button(type: "button",
+                       title: "Reveal full key",
+                       class: "flex items-center gap-[3px] px-1 h-5 rounded text-gray-400 " \
+                              "hover:text-gray-700 hover:bg-gray-200/60 transition-colors border-0 bg-transparent cursor-pointer",
+                       data: { action: "click->submit-form#submit" }) do
+                  span(class: "flex w-[11px] h-[11px] flex-shrink-0") { render UI::Icon.new(:eye, class: "w-full h-full") }
+                end
+              end
+            end
             button(type: "button",
                    title: is_pub ? "Copy publishable key" : "Copy key prefix",
                    class: "flex items-center gap-[3px] px-1 h-5 rounded text-gray-400 " \
@@ -1140,47 +1165,26 @@ module Developers
 
     def reveal_key_banner
       is_publishable = @reveal_key.to_s.start_with?("ypk_")
-      div(class: "mb-5 bg-emerald-50 border border-emerald-200 rounded-2xl overflow-hidden") do
-        div(class: "flex items-start justify-between gap-3 px-6 py-4 border-b border-emerald-100") do
-          div(class: "flex items-start gap-3") do
-            span(class: "flex w-4 h-4 text-emerald-500 flex-shrink-0 mt-[2px]") do
-              render UI::Icon.new(:check_circle, class: "w-full h-full")
-            end
-            div do
-              p(class: "text-[13px] font-semibold text-emerald-900") { plain "API key created — copy it now" }
-              p(class: "#{TYPE_CAPTION} text-emerald-700 mt-[2px]") do
-                if is_publishable
-                  plain "This publishable key is always readable — it's safe to embed in browser and mobile code. It will be visible in the Publishable key card below."
-                else
-                  plain "This is the only time your secret key is shown. Once you leave or refresh this page, it cannot be recovered."
-                end
-              end
-            end
-          end
-          a(href: developers_path(tab: "api_keys"),
-            class: "flex-shrink-0 flex items-center gap-[6px] text-[11.5px] font-semibold " \
-                   "text-emerald-700 border border-emerald-300 rounded-lg px-3 py-[6px] " \
-                   "bg-white hover:bg-emerald-50 transition-colors no-underline",
-            data: { turbo_action: "replace" }) do
-            plain "Done, dismiss"
-          end
+      is_re_reveal   = @reveal_key_id.present?
+
+      title = is_re_reveal ? "Secret key" : (is_publishable ? "Publishable key created" : "Secret key created")
+      subtitle =
+        if is_publishable
+          "Safe to embed in client-side code. This key will always be visible in the row below."
+        elsif is_re_reveal
+          "Hidden again when you dismiss. This reveal has been logged to your audit trail."
+        else
+          "Store this somewhere safe — you can reveal it again from the key menu at any time."
         end
-        div(class: "px-6 py-4 flex items-center gap-3") do
-          code(class: "flex-1 min-w-0 font-mono text-[12.5px] text-emerald-900 " \
-                      "bg-emerald-100/60 rounded-xl px-4 py-3 select-all break-all") do
-            plain @reveal_key.to_s
-          end
-          button(type: "button",
-                 class: "flex-shrink-0 flex items-center gap-[6px] text-[12px] font-semibold " \
-                        "text-emerald-700 border border-emerald-300 rounded-lg px-3 py-2 " \
-                        "bg-white hover:bg-emerald-50 transition-colors cursor-pointer",
-                 data: { controller: "clipboard", clipboard_text_value: @reveal_key.to_s,
-                         action: "click->clipboard#copy" }) do
-            render UI::Icon.new(:copy, class: "w-[13px] h-[13px]")
-            span(data: { clipboard_target: "label" }) { plain "Copy key" }
-          end
-        end
-      end
+
+      reveal_banner(
+        value:       @reveal_key.to_s,
+        title:       title,
+        subtitle:    subtitle,
+        copy_label:  "Copy key",
+        dismiss_href: developers_path(tab: "api_keys"),
+        warn:        !is_publishable
+      )
     end
 
     def sandbox_enabled?
@@ -1347,42 +1351,54 @@ module Developers
     # ── Webhooks panel ────────────────────────────────────────────────────────
 
     def reveal_webhook_secret_banner
-      div(class: "mb-5 bg-emerald-50 border border-emerald-200 rounded-2xl overflow-hidden") do
-        div(class: "flex items-start justify-between gap-3 px-6 py-4 border-b border-emerald-100") do
-          div(class: "flex items-start gap-3") do
-            span(class: "flex w-4 h-4 text-emerald-500 flex-shrink-0 mt-[2px]") do
-              render UI::Icon.new(:check_circle, class: "w-full h-full")
-            end
-            div do
-              p(class: "text-[13px] font-semibold text-emerald-900") { plain "Signing secret — copy it now" }
-              p(class: "#{TYPE_CAPTION} text-emerald-700 mt-[2px]") do
-                plain "Use this secret to verify webhook signatures (X-Yagye-Signature header). " \
-                      "It is shown only once and cannot be recovered."
+      reveal_banner(
+        value:        @reveal_webhook_secret.to_s,
+        title:        "Signing secret",
+        subtitle:     "Use this to verify the X-Yagye-Signature header on incoming webhooks. Store it securely — you can reveal it again from the endpoint menu.",
+        copy_label:   "Copy secret",
+        dismiss_href: developers_path(tab: "webhooks"),
+        warn:         true
+      )
+    end
+
+    def reveal_banner(value:, title:, subtitle:, copy_label:, dismiss_href:, warn: true)
+      div(class: "mb-5 bg-gray-100 rounded-xl overflow-hidden") do
+        div(class: "flex items-start justify-between gap-3 px-5 py-3.5") do
+          div(class: "flex items-start gap-2") do
+            if warn
+              span(class: "flex w-[14px] h-[14px] text-amber-500 flex-shrink-0 mt-[3px]") do
+                render UI::Icon.new(:alert_triangle, class: "w-full h-full")
+              end
+            else
+              span(class: "flex w-[14px] h-[14px] text-green-500 flex-shrink-0 mt-[3px]") do
+                render UI::Icon.new(:check_circle, class: "w-full h-full")
               end
             end
+            div do
+              p(class: "text-[12.5px] font-semibold text-gray-900") { plain title }
+              p(class: "#{TYPE_CAPTION} mt-[1px]") { plain subtitle }
+            end
           end
-          a(href: developers_path(tab: "webhooks"),
-            class: "flex-shrink-0 flex items-center gap-[6px] text-[11.5px] font-semibold " \
-                   "text-emerald-700 border border-emerald-300 rounded-lg px-3 py-[6px] " \
-                   "bg-white hover:bg-emerald-50 transition-colors no-underline",
+          a(href: dismiss_href,
+            class: "flex-shrink-0 text-[11px] font-medium text-gray-400 hover:text-gray-700 " \
+                   "transition-colors no-underline whitespace-nowrap mt-[3px]",
             data: { turbo_action: "replace" }) do
-            plain "Done, dismiss"
+            plain "Dismiss"
           end
         end
-        div(class: "px-6 py-4 flex items-center gap-3") do
-          code(class: "flex-1 min-w-0 font-mono text-[12.5px] text-emerald-900 " \
-                      "bg-emerald-100/60 rounded-xl px-4 py-3 select-all break-all") do
-            plain @reveal_webhook_secret.to_s
+        div(class: "px-5 pb-4 flex items-center gap-2.5") do
+          code(class: "flex-1 min-w-0 font-mono text-[12px] text-[#c9d1d9] " \
+                      "bg-[#0d1117] rounded-lg px-3.5 py-2.5 select-all break-all") do
+            plain value
           end
           button(type: "button",
-                 class: "flex-shrink-0 flex items-center gap-[6px] text-[12px] font-semibold " \
-                        "text-emerald-700 border border-emerald-300 rounded-lg px-3 py-2 " \
-                        "bg-white hover:bg-emerald-50 transition-colors cursor-pointer",
-                 data: { controller: "clipboard",
-                         clipboard_text_value: @reveal_webhook_secret.to_s,
+                 class: "flex-shrink-0 flex items-center gap-[5px] text-[11.5px] font-medium " \
+                        "text-gray-600 bg-gray-200 hover:bg-gray-300 rounded-lg px-3 py-2 " \
+                        "transition-colors cursor-pointer",
+                 data: { controller: "clipboard", clipboard_text_value: value,
                          action: "click->clipboard#copy" }) do
-            render UI::Icon.new(:copy, class: "w-[13px] h-[13px]")
-            span(data: { clipboard_target: "label" }) { plain "Copy secret" }
+            render UI::Icon.new(:copy, class: "w-[12px] h-[12px]")
+            span(data: { clipboard_target: "label" }) { plain copy_label }
           end
         end
       end
@@ -1441,6 +1457,15 @@ module Developers
               data: { turbo_frame: "drawer-frame" }) do
               render UI::Icon.new(:edit, class: ICON_SM)
               plain "Edit"
+            end
+            form(action: reveal_developers_webhook_path(wh.endpoint_id), method: "post",
+                 data: { controller: "submit-form" }) do
+              input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
+              button(type: "button", class: "#{DROPDOWN_ITEM} w-full text-left",
+                     data: { action: "click->submit-form#submit" }) do
+                render UI::Icon.new(:eye, class: ICON_SM)
+                plain "Reveal signing secret"
+              end
             end
             form(action: test_developers_webhook_path(wh.endpoint_id), method: "post") do
               input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)

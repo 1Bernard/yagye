@@ -84,7 +84,7 @@ module Merchants
           # Secret key row
           key_row(
             label:      "Secret key",
-            caption:    "Server-only · Shown once",
+            caption:    "Server-only · Keep secure",
             warn:       true,
             value:      @secret_key,
             masked:     true,

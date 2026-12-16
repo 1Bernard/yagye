@@ -38,7 +38,7 @@ module Developers
       turbo_frame_tag "drawer-frame", class: "flex flex-col h-full overflow-hidden" do
         render UI::Drawer::Header.new(
           title:    "Generate API key",
-          subtitle: "Secret keys are revealed once. Store your key immediately after creation.",
+          subtitle: "Secret keys must be stored securely server-side. Publishable keys are safe for client code.",
           category: "Developers",
           icon:     :key,
           palette:  "brand"
@@ -108,6 +108,31 @@ module Developers
                       p(class: "text-[13px] font-semibold text-gray-800 leading-tight") { plain label_text }
                       p(class: "text-[11.5px] text-gray-500 leading-snug mt-0.5") { plain hint }
                     end
+                  end
+                end
+              end
+            end
+          end
+
+          # Key type
+          render UI::Drawer::Section.new(
+            title:   "Key type",
+            icon:    :key,
+            palette: "brand",
+            hint:    "Publishable keys are safe for client-side code. Secret keys must stay server-side only.",
+            border:  true
+          ) do
+            div(class: "flex gap-2") do
+              [["secret", "Secret key", "Server-side only"], ["publishable", "Publishable key", "Client-side safe"]].each do |val, lbl, caption|
+                label(class: "flex-1 flex items-start gap-2.5 px-3.5 py-3 rounded-xl border border-gray-200 " \
+                             "cursor-pointer transition-all hover:border-gray-300 " \
+                             "has-[:checked]:border-[#3D47F5] has-[:checked]:bg-[rgba(61,71,245,0.03)]") do
+                  input(type: "radio", name: "kind", value: val, checked: val == "secret",
+                        class: "mt-[2px] w-[13px] h-[13px] flex-shrink-0 cursor-pointer",
+                        style: "accent-color:#{BRAND}")
+                  div do
+                    p(class: "text-[13px] font-semibold text-gray-800 leading-tight") { plain lbl }
+                    p(class: "text-[11px] text-gray-500 leading-snug mt-0.5") { plain caption }
                   end
                 end
               end

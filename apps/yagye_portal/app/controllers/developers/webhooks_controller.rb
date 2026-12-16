@@ -153,6 +153,25 @@ module Developers
       end
     end
 
+    def reveal
+      authorize :developers, :manage_webhooks?
+      endpoint = policy_scope(PortalWebhookEndpoint).kept.find_by!(endpoint_id: params[:endpoint_id])
+      result = CoreApiClient.new.reveal_webhook_secret(
+        current_user.merchant_code,
+        endpoint.endpoint_id
+      )
+      if result.success?
+        audit(action: "webhook.secret_revealed", resource_type: "webhook_endpoint",
+              outcome: "succeeded", resource_code: endpoint.endpoint_id,
+              metadata: { url: endpoint.url })
+        flash[:reveal_webhook_secret] = result.body["signing_secret"]
+        redirect_to developers_path(tab: "webhooks")
+      else
+        redirect_to developers_path(tab: "webhooks"),
+                    alert: "Could not reveal signing secret."
+      end
+    end
+
     private
 
     def webhook_params

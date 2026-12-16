@@ -273,8 +273,9 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
     post  "developers/merchant-routing",                 to: "merchant_routing#create"
     patch "developers/merchant-routing/:id",             to: "merchant_routing#update",  as: :update_developers_merchant_routing
     post  "developers/merchant-routing/:id/publish",     to: "merchant_routing#publish", as: :publish_developers_merchant_routing
-    post   "developers/keys",                    to: "api_keys#create",   as: :developers_keys
-    delete "developers/keys/:key_id",            to: "api_keys#destroy",  as: :developers_key
+    post   "developers/keys",                      to: "api_keys#create",      as: :developers_keys
+    delete "developers/keys/:key_id",              to: "api_keys#destroy",     as: :developers_key
+    post   "developers/keys/:key_id/reveal",       to: "api_keys#reveal",      as: :reveal_developers_key
     get    "developers/keys/:key_id/revoke-modal", to: "api_keys#revoke_modal", as: :revoke_modal_developers_key
     post   "developers/webhooks",                to: "webhooks#create",   as: :developers_webhooks
     patch  "developers/webhooks/:endpoint_id",        to: "webhooks#update",  as: :developers_webhook
@@ -285,6 +286,7 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
     patch  "developers/webhooks/:endpoint_id/toggle", to: "webhooks#toggle_active",            as: :toggle_developers_webhook
     get    "developers/webhooks/:endpoint_id/disable-modal", to: "webhooks#disable_modal", as: :disable_modal_developers_webhook
     get    "developers/webhooks/:endpoint_id/remove-modal",  to: "webhooks#remove_modal",  as: :remove_modal_developers_webhook
+    post   "developers/webhooks/:endpoint_id/reveal",        to: "webhooks#reveal",        as: :reveal_developers_webhook
   end
 
   # ── Team domain ──────────────────────────────────────────────────────────
