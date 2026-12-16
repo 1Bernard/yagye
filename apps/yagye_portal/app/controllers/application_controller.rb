@@ -252,8 +252,22 @@ class ApplicationController < ActionController::Base
     ).call
   end
 
+  # Rewrites a presigned URL host for browser-facing redirects/client-side PUTs.
+  # Uses S3_PRESIGNED_URL_HOST (must be reachable from the browser, e.g. localhost:4566).
   def rewrite_presigned_url(url)
-    override = ENV["S3_PRESIGNED_URL_HOST"].presence
+    _rewrite_s3_host(url, ENV["S3_PRESIGNED_URL_HOST"].presence)
+  end
+
+  # Rewrites a presigned URL host for server-to-server PUTs (portal → Floci/S3).
+  # Uses S3_SERVER_UPLOAD_HOST if set, falls back to S3_PRESIGNED_URL_HOST.
+  def rewrite_server_presigned_url(url)
+    override = ENV["S3_SERVER_UPLOAD_HOST"].presence || ENV["S3_PRESIGNED_URL_HOST"].presence
+    _rewrite_s3_host(url, override)
+  end
+
+  private
+
+  def _rewrite_s3_host(url, override)
     return url unless override
 
     uri          = URI.parse(url)

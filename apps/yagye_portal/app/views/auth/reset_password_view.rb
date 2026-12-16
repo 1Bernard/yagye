@@ -60,7 +60,7 @@ module Auth
 
         div class: "mt-5 text-center" do
           a href: new_user_session_path,
-            class: "text-sm #{UI::Theme::LINK_MUTED}" do
+            class: "text-[12px] #{UI::Theme::LINK_PRIMARY}" do
             plain "Back to sign in"
           end
         end

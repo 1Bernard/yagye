@@ -54,15 +54,27 @@ module Onboarding
 
     def update_settlement
       authorize :onboarding, :update?
-      result = CoreApiClient.new.update_settlement_destination(
-        merchant_code,
-        {
-          settlement_msisdn:          params[:settlement_msisdn].presence,
-          settlement_bank_code:       params[:settlement_bank_code].presence,
-          settlement_account_number:  params[:settlement_account_number].presence,
-          settlement_account_name:    params[:settlement_account_name].presence
-        }.compact
-      )
+
+      attrs = case params[:kind]
+              when "bank"
+                {
+                  kind:                       "bank",
+                  bank_code:                  params[:bank_code].presence,
+                  account_number:             params[:account_number].presence,
+                  account_number_confirmation: params[:account_number_confirmation].presence,
+                  account_name:               params[:account_name].presence,
+                  owner_attestation:          params[:owner_attestation] == "1"
+                }.compact
+              else
+                {
+                  kind:              "mobile_money",
+                  network:           params[:network].presence,
+                  msisdn:            params[:msisdn].presence,
+                  owner_attestation: params[:owner_attestation] == "1"
+                }.compact
+              end
+
+      result = CoreApiClient.new.create_payout_destination(merchant_code, attrs)
       handle_step_result(result, current_step: "settlement", next_step: "documents")
     end
 

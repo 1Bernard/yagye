@@ -4,11 +4,10 @@ module Auth
   class TotpEnrollmentView < ApplicationComponent
     include UI::Theme
 
-    # Branding colours for the three recommended apps
     APP_BADGES = [
-      { label: "Google Authenticator", init: "G",  bg: "#4285F4" },
-      { label: "Authy",                init: "A",  bg: "#ec3c44" },
-      { label: "1Password",            init: "1P", bg: "#1f2d3d" }
+      { label: "Google Authenticator", image: "google-auth.png" },
+      { label: "Authy",                image: "authy.png"       },
+      { label: "1Password",            image: "1passw.png"      }
     ].freeze
 
     def initialize(csrf_token:, otp_secret:, qr_svg:, user_email:)
@@ -68,10 +67,9 @@ module Auth
             padding: 5px 9px; font-size: 11.5px; font-weight: 500;
             color: #374151; background: #fff; white-space: nowrap;
           }
-          .app-badge-dot {
-            width: 18px; height: 18px; border-radius: 50%;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 8px; font-weight: 800; color: #fff; flex-shrink: 0;
+          .app-badge-icon {
+            width: 18px; height: 18px; border-radius: 4px;
+            object-fit: contain; flex-shrink: 0;
           }
 
           .qr-card {
@@ -173,9 +171,7 @@ module Auth
           div(class: "flex flex-wrap gap-2") do
             APP_BADGES.each do |app|
               span(class: "app-badge") do
-                span(class: "app-badge-dot", style: "background:#{app[:bg]}") do
-                  plain app[:init]
-                end
+                img(src: asset_path(app[:image]), alt: app[:label], class: "app-badge-icon")
                 plain app[:label]
               end
             end
@@ -198,19 +194,8 @@ module Auth
             plain "Open the app, tap + or Scan, then point your camera here."
           end
 
-          # QR code card — email shown as a proper account chip
           div(class: "qr-card mb-3") do
             raw safe(scalable_qr_svg)
-            # Account label beneath the QR
-            div(class: "flex items-center gap-1.5 mt-2.5 px-2 py-1.5 rounded-lg",
-                style: "background:#f9fafb;border:1px solid #f3f4f6") do
-              span(class: "flex w-[11px] h-[11px] flex-shrink-0", style: "color:#9ca3af") do
-                render UI::Icon.new(:mail, class: "w-full h-full")
-              end
-              span(class: "text-[11px] font-medium text-gray-500 truncate max-w-[150px]") do
-                plain @user_email
-              end
-            end
           end
 
           # Manual entry fallback — styled toggle with copy buttons
@@ -325,7 +310,7 @@ module Auth
 
           div(class: "mt-5 text-center") do
             a(href: new_user_session_path,
-              class: "text-[12px] #{LINK_MUTED}") do
+              class: "text-[12px] #{LINK_PRIMARY}") do
               plain "Sign in with a different account"
             end
           end

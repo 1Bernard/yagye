@@ -193,7 +193,7 @@ module Onboarding
             style: "height:44px;border-radius:11px;background:#{BRAND};color:#ffffff;" \
                    "font-size:13.5px;font-weight:600;font-family:inherit"
           ) do
-            span { plain "I've saved my recovery codes — open console" }
+            span { plain "I've saved my recovery codes — go to dashboard" }
             span(style: "width:14px;height:14px;display:flex;flex-shrink:0") do
               render UI::Icon.new(:arrow_right, class: "w-full h-full")
             end

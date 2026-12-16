@@ -138,7 +138,7 @@ module Auth
         p class: "text-center text-[12px] text-gray-500 mt-2" do
           plain "Don't have an account? "
           a(href: new_merchant_registration_path,
-            class: "font-semibold text-amber-600 hover:text-amber-700 transition-colors") do
+            class: "text-[12px] #{LINK_PRIMARY}") do
             plain "Create account"
           end
         end
