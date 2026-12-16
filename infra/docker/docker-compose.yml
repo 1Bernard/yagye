@@ -304,9 +304,12 @@ services:
       LLM_PROVIDER: "groq"
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       RECEIPT_BASE_URL: http://localhost:4010
-      # Rewrite Core's internal Floci presigned URLs (floci:4566) to the
-      # browser-accessible host so the client can PUT files directly to S3.
+      # Rewrite Core's internal Floci presigned URLs for browser-facing client PUTs
+      # (KYB documents etc.) — must be host-accessible.
       S3_PRESIGNED_URL_HOST: http://localhost:4566
+      # Rewrite for server-side PUTs from the portal process (e.g. invoice PDF upload).
+      # Uses the Docker network hostname so the portal container can reach Floci directly.
+      S3_SERVER_UPLOAD_HOST: http://floci:4566
       # CORS — origins allowed to call public portal endpoints (e.g. /leads).
       # yagye_web is mapped to host port 3001; staging/prod: set to real web domain.
       WEB_ORIGINS: "http://localhost:3001"

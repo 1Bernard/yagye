@@ -1031,6 +1031,7 @@ Table checkout_sessions [headercolor: #1F6B4A] {
   payment_link_id uuid [note: 'set when the session was opened from a link or invoice']
   payment_id uuid [note: 'NULL until the FIRST confirmed method selection']
   metadata jsonb [not null]
+  charge_bearer text [not null, default: 'merchant', note: 'merchant|customer — copied from payment_link.charge_bearer at session creation; drives fee inflation before dispatch']
   expires_at timestamptz [not null]
   completed_at timestamptz
   inserted_at timestamptz [not null]
@@ -1974,6 +1975,7 @@ Table payment_links [headercolor: #1F6B4A] {
   active boolean [not null]
   expires_at timestamptz
   metadata jsonb [not null]
+  charge_bearer text [not null, default: 'merchant', note: 'merchant|customer — copied to checkout_session at session creation']
   checkout_layout jsonb [not null, note: 'P16: drag-and-drop layout config (method order, rail visibility, tile style)']
   inserted_at timestamptz [not null]
   updated_at timestamptz [not null]
