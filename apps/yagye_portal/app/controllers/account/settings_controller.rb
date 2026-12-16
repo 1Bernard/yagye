@@ -28,8 +28,15 @@ module Account
       merchant        = tab == "verification" && is_merchant ? PortalMerchant.find_for(merchant_code) : nil
 
       sso_configs     = tab == "sso" ? SsoConfiguration.order(:name) : []
-      psp_connections     = tab == "checkout" && is_merchant ? load_active_psp_connections : []
-      checkout_allowed    = tab == "checkout" && is_merchant ? load_checkout_allowed_methods(merchant_code) : nil
+      psp_connections          = tab == "checkout" && is_merchant ? load_active_psp_connections : []
+      checkout_allowed         = nil
+      checkout_default_charge  = nil
+      if tab == "checkout" && is_merchant
+        checkout_config_res     = CoreApiClient.new.get_checkout_config(merchant_code)
+        checkout_config_body    = checkout_config_res.success? ? checkout_config_res.body : {}
+        checkout_allowed        = Array(checkout_config_body["allowed_methods"]).presence
+        checkout_default_charge = checkout_config_body["default_charge_bearer"].presence || "merchant"
+      end
 
       payout_controls, payout_destinations, next_value_date, unsettled_amount, payout_currency =
         tab == "payouts" && is_merchant ? load_payouts_data(merchant_code) : [ {}, [], nil, 0, "GHS" ]
@@ -48,6 +55,7 @@ module Account
         next_value_date: next_value_date, unsettled_amount: unsettled_amount, payout_currency: payout_currency,
         psp_connections: psp_connections,
         checkout_allowed: checkout_allowed,
+        checkout_default_charge: checkout_default_charge,
         receipt_settings: receipt_settings
       )
     end
@@ -142,11 +150,18 @@ module Account
       {}
     end
 
-    def load_checkout_allowed_methods(merchant_code)
-      result = CoreApiClient.new.get_checkout_config(merchant_code)
-      result.success? ? Array(result.body["allowed_methods"]).presence : nil
-    rescue StandardError
-      nil
+    def update_fee_policy
+      authorize :settings, :update?
+      return redirect_to settings_path(tab: "checkout"), alert: "Only available to merchants." unless current_user.merchant_user?
+
+      bearer = params[:default_charge_bearer].in?(%w[merchant customer]) ? params[:default_charge_bearer] : "merchant"
+      result = CoreApiClient.new.update_checkout_config(current_user.merchant_code, default_charge_bearer: bearer)
+
+      if result.success?
+        redirect_to settings_path(tab: "checkout"), notice: "Fee policy updated."
+      else
+        redirect_to settings_path(tab: "checkout"), alert: "Could not save fee policy."
+      end
     end
 
     def load_active_psp_connections

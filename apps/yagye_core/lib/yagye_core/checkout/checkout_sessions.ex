@@ -85,6 +85,9 @@ defmodule YagyeCore.CheckoutSessions do
       |> Map.put_new(:expires_at, expires_at)
       |> Map.put_new(:merchant_reference, generate_reference())
 
+    base_attrs =
+      Map.put_new(base_attrs, :charge_bearer, merchant_default_charge_bearer(merchant_id))
+
     with {:ok, session_attrs} <- resolve_api_session_methods(base_attrs, merchant_id) do
       line_items = Map.pop(session_attrs, :line_items) |> elem(0) || []
       session_attrs = Map.delete(session_attrs, :line_items)
@@ -577,7 +580,7 @@ defmodule YagyeCore.CheckoutSessions do
       collect_name: link.collect_name,
       allowed_methods: effective_methods(link),
       payment_link_id: link.id,
-      charge_bearer: link.charge_bearer || "merchant",
+      charge_bearer: link.charge_bearer || merchant_default_charge_bearer(link.merchant_id),
       success_url: n.success_url,
       cancel_url: n.cancel_url,
       metadata: link.metadata,
@@ -630,6 +633,13 @@ defmodule YagyeCore.CheckoutSessions do
 
   defp resolve_expires_at(_link, attrs) do
     DateTime.add(DateTime.utc_now(), attrs[:ttl_seconds] || @default_ttl_seconds, :second)
+  end
+
+  defp merchant_default_charge_bearer(merchant_id) do
+    case Repo.get(MerchantCheckoutConfig, merchant_id) do
+      %MerchantCheckoutConfig{default_charge_bearer: v} when v in ["merchant", "customer"] -> v
+      _ -> "merchant"
+    end
   end
 
   defp generate_token_pair do

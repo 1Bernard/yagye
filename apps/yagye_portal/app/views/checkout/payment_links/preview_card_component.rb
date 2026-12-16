@@ -135,6 +135,15 @@ module Checkout
 
           div(class: "h-px bg-gray-200 mb-4")
 
+          div(
+            hidden: true,
+            data:   { payment_link_compose_target: "pvFeeRow" },
+            class:  "flex items-center justify-between mb-2"
+          ) do
+            span(class: "text-[12px] text-gray-500") { plain "Processing fee" }
+            span(class: "text-[11px] text-gray-400 italic") { plain "Added at checkout" }
+          end
+
           div(class: "flex items-center justify-between") do
             span(class: "text-[12px] font-semibold text-gray-700") { plain "Total due" }
             span(

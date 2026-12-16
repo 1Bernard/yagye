@@ -10,12 +10,13 @@ module Settings
       { key: "bank_transfer", label: "Bank Transfer",  icon: :bank,         desc: "Direct bank account transfers" }
     ].freeze
 
-    def initialize(psp_connections: [], allowed_methods: nil, tier: 1)
-      @psp_connections = Array(psp_connections)
-      @has_psps        = @psp_connections.any?
-      @allowed_methods = allowed_methods || %w[mobile_money card bank_transfer]
-      @tier            = tier.to_i
-      @method_psps     = METHODS.each_with_object({}) do |m, h|
+    def initialize(psp_connections: [], allowed_methods: nil, default_charge_bearer: "merchant", tier: 1)
+      @psp_connections      = Array(psp_connections)
+      @has_psps             = @psp_connections.any?
+      @allowed_methods      = allowed_methods || %w[mobile_money card bank_transfer]
+      @default_charge_bearer = default_charge_bearer.to_s.presence_in(%w[merchant customer]) || "merchant"
+      @tier                 = tier.to_i
+      @method_psps          = METHODS.each_with_object({}) do |m, h|
         h[m[:key]] = @psp_connections
           .select { |c| Array(c["enabled_methods"]).include?(m[:key]) }
           .map    { |c| c["provider_name"] || c["provider_code"]&.to_s&.titleize }
@@ -26,6 +27,7 @@ module Settings
     def view_template
       div(class: "flex flex-col gap-5") do
         methods_card
+        fee_policy_card
         psp_panel if @has_psps
       end
     end
@@ -109,6 +111,57 @@ module Settings
           span(class: "#{BADGE_XS} #{STATUS_SUCCESS} flex-shrink-0") { plain "Enabled" }
         else
           span(class: "#{BADGE_XS} #{STATUS_NEUTRAL} flex-shrink-0") { plain "Disabled" }
+        end
+      end
+    end
+
+    def fee_policy_card
+      div(class: "bg-white border border-gray-100 rounded-2xl overflow-hidden") do
+        div(class: "px-6 py-5 border-b border-gray-100") do
+          p(class: TYPE_TITLE) { plain "Transaction fee default" }
+          p(class: "#{TYPE_CAPTION} mt-[3px] leading-snug") do
+            plain "Who absorbs Yagye's processing fee by default across all your payment links. " \
+                  "You can override this per link when creating one."
+          end
+        end
+
+        form(action: settings_fee_policy_path, method: "post", class: "px-6 py-5") do
+          input(type: "hidden", name: "_method", value: "patch")
+          input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
+
+          div(class: "flex flex-col gap-3 mb-5") do
+            [
+              ["merchant", "Merchant absorbs fee",
+               "You pay the processing fee. Customers see only the original amount."],
+              ["customer", "Customer pays fee",
+               "The fee is added to the total. Customers see a breakdown at checkout."]
+            ].each do |value, label, hint|
+              div(class: "flex items-start gap-3 px-4 py-3.5 rounded-xl border transition-colors cursor-pointer " \
+                         "#{@default_charge_bearer == value ? 'border-[#3D47F5] bg-[#3D47F5]/[0.03]' : 'border-gray-100 hover:border-gray-200'}") do
+                input(
+                  type:    "radio",
+                  name:    "default_charge_bearer",
+                  value:   value,
+                  id:      "dcb_#{value}",
+                  checked: @default_charge_bearer == value || nil,
+                  class:   "mt-0.5 w-[14px] h-[14px] flex-shrink-0 accent-[#3D47F5] cursor-pointer"
+                )
+                div do
+                  label(for: "dcb_#{value}",
+                        class: "block text-[13px] font-semibold text-gray-800 cursor-pointer leading-tight") do
+                    plain label
+                  end
+                  p(class: "text-[11.5px] text-gray-400 mt-0.5 leading-snug") { plain hint }
+                end
+              end
+            end
+          end
+
+          button(
+            type:  "submit",
+            class: "px-4 py-2 rounded-xl text-[12.5px] font-semibold bg-[#3D47F5] hover:bg-[#2e38d4] " \
+                   "text-white transition-colors cursor-pointer border-0"
+          ) { plain "Save default" }
         end
       end
     end

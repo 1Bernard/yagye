@@ -31,9 +31,10 @@ module Checkout
     ].freeze
 
     def initialize(errors: [], mode: "test", checkout_config: {})
-      @errors          = errors
-      @mode            = mode
-      @checkout_config = checkout_config
+      @errors                = errors
+      @mode                  = mode
+      @checkout_config       = checkout_config
+      @default_charge_bearer = checkout_config["default_charge_bearer"].to_s.presence_in(%w[merchant customer]) || "merchant"
     end
 
     def view_template
@@ -412,11 +413,13 @@ module Checkout
                      "hover:border-gray-200 transition-colors cursor-pointer"
             ) do
               input(
-                type:  "radio",
-                name:  "charge_bearer",
-                value: value,
-                id:    "charge_bearer_#{value}",
-                class: "mt-0.5 w-[14px] h-[14px] flex-shrink-0 accent-[#3D47F5] cursor-pointer"
+                type:    "radio",
+                name:    "charge_bearer",
+                value:   value,
+                id:      "charge_bearer_#{value}",
+                checked: (value == @default_charge_bearer) || nil,
+                class:   "mt-0.5 w-[14px] h-[14px] flex-shrink-0 accent-[#3D47F5] cursor-pointer",
+                data:    { action: "change->payment-link-compose#syncFeePreview" }
               )
               div do
                 label(

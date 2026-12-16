@@ -15,6 +15,7 @@ export default class extends Controller {
     "pvPayButton",        // preview: CTA button text
     "pvCustomerSection",  // preview: wraps all collect fields; hidden when none checked
     "pvEscrowBadge",      // preview: trust hold badge shown when escrow enabled
+    "pvFeeRow",           // preview: processing fee row (shown when charge_bearer=customer)
     "brandHex",           // editor: hex text input paired with the colour picker
     "editorPanel",        // the floating editor card
     "panelTrigger",       // reopen button shown when panel is collapsed
@@ -242,6 +243,11 @@ export default class extends Controller {
         this.syncPreview()
       }
     }
+  }
+
+  syncFeePreview(event) {
+    const isCustomer = event.currentTarget.value === "customer"
+    if (this.hasPvFeeRowTarget) this.pvFeeRowTarget.hidden = !isCustomer
   }
 
   syncTermsLabelPreview(event) {

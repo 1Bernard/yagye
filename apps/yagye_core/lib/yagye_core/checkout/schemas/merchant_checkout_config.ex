@@ -19,6 +19,7 @@ defmodule YagyeCore.Checkout.Schemas.MerchantCheckoutConfig do
     field :refund_policy_url, :string
     field :default_locale, :string, default: "en"
     field :allowed_methods, {:array, :string}, default: ["mobile_money"]
+    field :default_charge_bearer, :string, default: "merchant"
 
     # Refund policy
     field :refund_window_days, :integer, default: 180
@@ -46,10 +47,12 @@ defmodule YagyeCore.Checkout.Schemas.MerchantCheckoutConfig do
       :refund_policy_url,
       :default_locale,
       :allowed_methods,
+      :default_charge_bearer,
       :refund_window_days,
       :partial_refunds_enabled,
       :requires_approval_above_pesewas
     ])
+    |> validate_inclusion(:default_charge_bearer, ~w[merchant customer])
     |> validate_number(:refund_window_days, greater_than: 0, less_than_or_equal_to: 365)
     |> validate_number(:requires_approval_above_pesewas, greater_than: 0)
     |> validate_subset(:allowed_methods, @valid_methods)

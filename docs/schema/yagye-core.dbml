@@ -187,6 +187,7 @@ Table merchant_checkout_configs [headercolor: #1F6B4A] {
   refund_policy_url text
   allowed_methods "text[]" [not null, note: 'payment methods enabled for this merchant, e.g. [mobile_money, card, bank_transfer]. Drives checkout UI and routing validation.']
   default_locale text [not null]
+  default_charge_bearer text [not null, default: 'merchant', note: 'merchant|customer — fallback for payment links and API sessions that do not set charge_bearer explicitly. Overridden per link or per session.']
 
   // Refund policy (set at merchant onboarding; governs all payment refunds)
   refund_window_days integer [not null, default: 180, note: 'max days after payment creation a refund is allowed. 30|60|90|180|365. Default 180 (conservative). CONSTRAINT: 1–365.']
