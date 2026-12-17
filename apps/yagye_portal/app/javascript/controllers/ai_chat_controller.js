@@ -11,11 +11,17 @@ export default class extends Controller {
     this.threadId   = null
     this.pendingCsv = null
     this.ensureStyles()
-    this._onTurboLoad = () => { if (this.isOpen) this._pushShell(true) }
+    this._onTurboLoad = () => {
+      if (this.isOpen && this._onChatPage()) {
+        this.close()
+      } else if (this.isOpen) {
+        this._pushShell(true)
+      }
+    }
     document.addEventListener("turbo:load", this._onTurboLoad)
     const modalFrame = document.getElementById("modal-frame")
     const modalPending = modalFrame && modalFrame.getAttribute("src")
-    if (localStorage.getItem("ai_panel_open") === "1" && !modalPending) this.open()
+    if (localStorage.getItem("ai_panel_open") === "1" && !modalPending && !this._onChatPage()) this.open()
   }
 
   disconnect() {
@@ -577,5 +583,9 @@ export default class extends Controller {
 
   csrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.content || ""
+  }
+
+  _onChatPage() {
+    return window.location.pathname.startsWith(this.chatUrlValue)
   }
 }
