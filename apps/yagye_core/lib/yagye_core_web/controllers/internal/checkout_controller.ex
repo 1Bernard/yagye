@@ -304,8 +304,16 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
            nil,
            session.currency
          ) do
-      {:ok, fee_result} -> {session.total_amount + fee_result.amount, fee_result.amount}
-      {:error, _} -> {session.total_amount, 0}
+      {:ok, fee_result} ->
+        {session.total_amount + fee_result.amount, fee_result.amount}
+
+      {:error, reason} ->
+        Logger.warning(
+          "fee_compute_failed_at_dispatch session=#{session.public_id} reason=#{inspect(reason)} " <>
+            "charge_bearer=customer — customer charged original amount without fee"
+        )
+
+        {session.total_amount, 0}
     end
   end
 

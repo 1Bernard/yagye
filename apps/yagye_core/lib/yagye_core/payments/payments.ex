@@ -947,9 +947,21 @@ defmodule YagyeCore.Payments do
   end
 
   defp fetch_payment_fee(payment, provider_code) do
+    # When the customer bears the fee, payment.amount = original + fee.
+    # Computing the fee on the gross would inflate the fee record ("fee on fee").
+    # Use original_amount from metadata when available.
+    base_amount =
+      case get_in(payment.metadata, ["charge_bearer"]) do
+        "customer" ->
+          get_in(payment.metadata, ["original_amount"]) || payment.amount
+
+        _ ->
+          payment.amount
+      end
+
     case Pricing.compute_fee(
            payment.merchant_id,
-           payment.amount,
+           base_amount,
            payment.method,
            provider_code,
            payment.currency
