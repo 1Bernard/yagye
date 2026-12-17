@@ -75,9 +75,16 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
     end
   end
 
-  # GET /internal/checkout/sessions/:public_id/fee?method=mobile_money
+  # GET /internal/checkout/sessions/:public_id/fee?method=mobile_money[&network=MTN]
   # Returns the processing fee the customer will pay when charge_bearer = "customer".
   # Safe to call before payment — no records created.
+  #
+  # NOTE: provider_code is intentionally nil here — the customer has not yet selected
+  # a network when the fee is first fetched (method tab selected, network chosen later).
+  # This is consistent with fee display but diverges from the fee record if provider-specific
+  # pricing rules exist. If ops creates such rules, re-fetch the fee after network selection
+  # by passing ?network=MTN (and derive provider_code via network_to_provider/1 here) so the
+  # displayed amount matches what gets recorded.
   def fee_estimate(conn, %{"public_id" => public_id, "method" => method}) do
     case CheckoutSessions.get_session_by_public_id(public_id) do
       {:error, :not_found} ->
