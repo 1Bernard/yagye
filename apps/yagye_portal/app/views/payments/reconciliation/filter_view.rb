@@ -109,7 +109,7 @@ module Payments
                 class: "text-[12.5px] text-gray-400 hover:text-gray-700 transition-colors no-underline") do
                 plain "Clear all"
               end
-              button(type: "submit", class: BTN_PRIMARY) { plain "Apply filters" }
+              render UI::Button.new(:primary, type: "submit") { plain "Apply filters" }
             end
           end
         end

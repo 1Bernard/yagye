@@ -72,8 +72,8 @@ module Payments
 
           div(class: MODAL_FOOT) do
             input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
-            button(type: "button", class: BTN_SECONDARY,
-                   data: { action: "click->modal#close" }) { plain "Cancel" }
+            render UI::Button.new(:secondary, type: "button",
+                                   data: { action: "click->modal#close" }) { plain "Cancel" }
             button(type: "submit", class: "#{BTN_SECONDARY} border-amber-300 text-amber-700 hover:bg-amber-50") do
               render UI::Icon.new(:flag, class: ICON_SM)
               plain "Raise dispute"

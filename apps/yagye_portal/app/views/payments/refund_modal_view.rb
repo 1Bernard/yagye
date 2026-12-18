@@ -51,9 +51,9 @@ module Payments
 
           div(class: MODAL_FOOT) do
             input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
-            button(type: "button", class: BTN_SECONDARY,
-                   data: { action: "click->modal#close" }) { plain "Cancel" }
-            button(type: "submit", class: BTN_DANGER) do
+            render UI::Button.new(:secondary, type: "button",
+                                   data: { action: "click->modal#close" }) { plain "Cancel" }
+            render UI::Button.new(:danger, type: "submit") do
               render UI::Icon.new(:refresh, class: ICON_SM)
               plain "Confirm refund"
             end
