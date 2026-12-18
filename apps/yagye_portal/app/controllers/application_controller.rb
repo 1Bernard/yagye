@@ -17,6 +17,7 @@ class ApplicationController < ActionController::Base
   before_action :set_paper_trail_whodunnit
   before_action :load_kyb_banner_progress
   before_action :load_setup_guide_progress
+  before_action :enforce_ip_rules
 
   helper_method :kyb_banner_progress
   helper_method :setup_guide_progress
@@ -226,6 +227,33 @@ class ApplicationController < ActionController::Base
   end
 
   def setup_guide_progress = @_setup_guide_progress
+
+  def enforce_ip_rules
+    return unless user_signed_in? && !devise_controller?
+    return unless current_user.merchant_user?
+
+    code = current_user.merchant_code
+    return if code.blank?
+
+    ip = request.remote_ip
+
+    if PortalIpBlocklist.kept.for_merchant(code).any? { |r| ip_in_cidr?(ip, r.cidr) }
+      sign_out current_user
+      redirect_to new_user_session_path, alert: "Access denied.", status: :see_other and return
+    end
+
+    allowlist = PortalIpAllowlist.kept.for_merchant(code)
+    if allowlist.any? && allowlist.none? { |r| ip_in_cidr?(ip, r.cidr) }
+      sign_out current_user
+      redirect_to new_user_session_path, alert: "Access denied.", status: :see_other
+    end
+  end
+
+  def ip_in_cidr?(ip, cidr)
+    IPAddr.new(cidr).include?(IPAddr.new(ip))
+  rescue IPAddr::InvalidAddressError, IPAddr::AddressFamilyError
+    false
+  end
 
   def invalidate_kyb_banner_cache
     session.delete(:kyb_progress_cache)

@@ -96,7 +96,8 @@ defmodule YagyeCore do
       Splits.Schemas.SplitRecord,
       Repo,
       Sales,
-      Sales.Schemas.SalesLead
+      Sales.Schemas.SalesLead,
+      Portal.AllowlistGuard
     ]
 
   @moduledoc """

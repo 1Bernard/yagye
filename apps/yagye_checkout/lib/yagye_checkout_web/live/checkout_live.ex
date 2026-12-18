@@ -22,9 +22,12 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
   @impl true
   def mount(%{"token" => token}, _session, socket) do
     ua_hash = capture_ua_hash(socket)
+    client_ip = capture_peer_ip(socket)
 
     case CoreClient.get_session(token) do
-      {:ok, session} -> {:ok, init_from_session(socket, session) |> assign(user_agent_hash: ua_hash)}
+      {:ok, session} ->
+        {:ok, init_from_session(socket, session) |> assign(user_agent_hash: ua_hash, client_ip: client_ip)}
+
       {:error, :not_found} -> {:ok, base_assigns(socket, :not_found)}
       {:error, _} -> {:ok, base_assigns(socket, :error)}
     end
@@ -1353,6 +1356,23 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
     end
   end
 
+  defp capture_peer_ip(socket) do
+    forwarded =
+      with headers when is_list(headers) <- get_connect_info(socket, :x_headers),
+           {_, fwd} <- List.keyfind(headers, "x-forwarded-for", 0),
+           [first | _] <- String.split(fwd, ",") do
+        String.trim(first)
+      else
+        _ -> nil
+      end
+
+    forwarded ||
+      case get_connect_info(socket, :peer_data) do
+        %{address: addr} -> addr |> :inet.ntoa() |> List.to_string()
+        _ -> nil
+      end
+  end
+
   defp resolve_state("completed", _e, _n), do: :done
   defp resolve_state("cancelled", _e, _n), do: :cancelled
   defp resolve_state("expired",   _e, _n), do: :expired
@@ -1381,6 +1401,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
       |> maybe_put(:customer_phone, cph)
       |> maybe_put(:customer_name, name)
       |> maybe_put(:user_agent_hash, ua_hash)
+      |> maybe_put(:client_ip, socket.assigns[:client_ip])
 
     case CoreClient.pay_session(sid, attrs) do
       {:ok, %{"payment_public_id" => pay_id}} ->
@@ -1404,6 +1425,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
       |> maybe_put(:customer_phone, cph)
       |> maybe_put(:customer_name, name)
       |> maybe_put(:user_agent_hash, ua_hash)
+      |> maybe_put(:client_ip, socket.assigns[:client_ip])
 
     case CoreClient.pay_session(sid, attrs) do
       {:ok, %{"payment_public_id" => pay_id}} ->
@@ -1426,6 +1448,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
       |> maybe_put(:customer_phone, cph)
       |> maybe_put(:customer_name, name)
       |> maybe_put(:user_agent_hash, ua_hash)
+      |> maybe_put(:client_ip, socket.assigns[:client_ip])
 
     case CoreClient.pay_session(sid, attrs) do
       {:ok, %{"payment_public_id" => pay_id}} ->
@@ -1448,6 +1471,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
       |> maybe_put(:customer_phone, cph)
       |> maybe_put(:customer_name, name)
       |> maybe_put(:user_agent_hash, ua_hash)
+      |> maybe_put(:client_ip, socket.assigns[:client_ip])
 
     case CoreClient.pay_session(sid, attrs) do
       {:ok, %{"payment_public_id" => pay_id}} ->

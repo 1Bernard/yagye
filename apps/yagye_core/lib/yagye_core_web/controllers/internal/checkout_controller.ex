@@ -8,6 +8,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
   alias YagyeCore.Checkout.Schemas.CheckoutSession
   alias YagyeCore.CheckoutSessions
   alias YagyeCore.Payments
+  alias YagyeCore.Portal.AllowlistGuard
   alias YagyeCore.Pricing
   alias YagyeCore.Providers
 
@@ -127,6 +128,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
 
     with {:ok, session} <- CheckoutSessions.get_session_by_public_id(public_id),
          {:ok, session} <- ensure_session_retriable(session),
+         :ok <- AllowlistGuard.check_ip_by_merchant_id(session.merchant_id, params["client_ip"]),
          {:ok, {payment, _event}} <- create_payment(session, params),
          {:ok, _updated} <- CheckoutSessions.begin_processing(session, payment.id, ua_hash) do
       CheckoutSessions.record_method_selected(session, method)

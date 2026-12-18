@@ -29,6 +29,7 @@ defmodule YagyeCore.Payments do
     PaymentTimeoutWorker
   }
 
+  alias YagyeCore.Portal.AllowlistGuard
   alias YagyeCore.Pricing
   alias YagyeCore.Repo
   alias YagyeCore.Reserves
@@ -57,6 +58,8 @@ defmodule YagyeCore.Payments do
          :ok <- check_velocity(merchant_id, customer_id, attrs),
          {:ok, merchant} <- resolve_merchant(merchant_id),
          :ok <- ensure_merchant_active(merchant),
+         :ok <- AllowlistGuard.check_msisdn_rules(merchant.public_id, customer_attrs.phone),
+         :ok <- AllowlistGuard.check_email_rules(merchant.public_id, customer_attrs.email),
          risk_attrs <- score_risk_inline(attrs, merchant),
          :ok <- enforce_risk_block(risk_attrs),
          {:ok, {payment, event}} <-
