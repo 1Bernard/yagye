@@ -3,6 +3,8 @@
 module Payments
   module Payouts
     class StatementView < ApplicationComponent
+      include UI::Theme
+
       def initialize(payout:)
         @payout = payout
       end
@@ -21,10 +23,10 @@ module Payments
                        font-size: 13px; color: #111827; background: #fff; padding: 40px; }
                 .header { display: flex; justify-content: space-between; align-items: flex-start;
                           padding-bottom: 24px; border-bottom: 2px solid #111827; margin-bottom: 28px; }
-                .brand { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; color: #3D47F5; }
-                .doc-title { font-size: 11px; font-weight: 600; color: #6b7280; text-transform: uppercase;
+                .brand { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; color: #{BRAND}; }
+                .doc-title { font-size: 11px; font-weight: 600; color: #{GRAY}; text-transform: uppercase;
                              letter-spacing: 0.06em; margin-top: 2px; }
-                .meta { text-align: right; font-size: 11.5px; color: #6b7280; line-height: 1.6; }
+                .meta { text-align: right; font-size: 11.5px; color: #{GRAY}; line-height: 1.6; }
                 .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
                              background: #e5e7eb; border-radius: 12px; overflow: hidden; margin-bottom: 28px; }
                 .stat-cell { background: #f9fafb; padding: 14px 16px; }
@@ -33,7 +35,7 @@ module Payments
                 .stat-value { font-size: 13.5px; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums; }
                 table { width: 100%; border-collapse: collapse; margin-bottom: 28px; }
                 th { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
-                     color: #6b7280; padding: 8px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+                     color: #{GRAY}; padding: 8px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; }
                 td { font-size: 12.5px; color: #374151; padding: 10px 12px; border-bottom: 1px solid #f3f4f6; }
                 .mono { font-family: "SF Mono", "Fira Code", ui-monospace, monospace; font-size: 12px; }
                 .footer { border-top: 1px solid #e5e7eb; padding-top: 16px; font-size: 11px;

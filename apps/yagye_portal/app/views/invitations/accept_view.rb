@@ -71,7 +71,7 @@ module Invitations
             type:  :submit,
             class: "w-full inline-flex items-center justify-center rounded-xl px-4 py-3.5 " \
                    "text-sm font-semibold text-white transition-opacity hover:opacity-90 shadow-lg",
-            style: "background-color: #3D47F5",
+            style: "background-color:#{BRAND}",
             data: {
               controller: "loading-button",
               action: "click->loading-button#start",

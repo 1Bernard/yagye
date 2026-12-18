@@ -34,8 +34,8 @@ module Dashboard
           style: "border-bottom:1px solid #{BORDER}") do
         div(class: "flex items-center gap-3 min-w-0") do
           div(class: "w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0",
-              style: "background:rgba(61,71,245,0.09)") do
-            span(class: "flex w-[16px] h-[16px]", style: "color:#3D47F5") do
+              style: "background:#{TINT_BRAND}") do
+            span(class: "flex w-[16px] h-[16px]", style: "color:#{BRAND}") do
               render UI::Icon.new(:shield, class: "w-full h-full")
             end
           end
@@ -79,7 +79,7 @@ module Dashboard
                    style: "border:1px solid #{BORDER};background:#{SURFACE}",
                    data:  { action: "click->ai-page#suggest", ai_page_text_param: s[:text] }) do
               div(class: "w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0",
-                  style: "background:#{CARD_BG};border:1px solid #{BORDER};color:#3D47F5") do
+                  style: "background:#{CARD_BG};border:1px solid #{BORDER};color:#{BRAND}") do
                 span(class: "flex w-[12px] h-[12px]") do
                   render UI::Icon.new(s[:icon], class: "w-full h-full")
                 end
@@ -110,7 +110,7 @@ module Dashboard
             button(type: "submit",
                    class: "w-7 h-7 rounded-lg flex items-center justify-center transition-all cursor-pointer " \
                           "disabled:opacity-30 disabled:cursor-not-allowed flex-shrink-0",
-                   style: "background:#3D47F5;color:#fff;border:0",
+                   style: "background:#{BRAND};color:#fff;border:0",
                    data:  { ai_page_target: "submit" }) do
               span(class: "flex w-[13px] h-[13px]") { render UI::Icon.new(:arrow_up, class: "w-full h-full") }
             end

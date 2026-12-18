@@ -85,10 +85,10 @@ module Developers
             cursor:crosshair; flex-shrink:0; }
           #routing-canvas .drawflow .drawflow-node .output:hover,
           #routing-canvas .drawflow .drawflow-node .input:hover {
-            border-color:#3D47F5!important; background:#eff0fe!important;
+            border-color:#{BRAND}!important; background:#eff0fe!important;
             transform:scale(1.35)!important; box-shadow:0 0 0 4px rgba(61,71,245,.12)!important; }
           #routing-canvas .drawflow .connection .main-path { stroke:#a5b4fc; stroke-width:2px; stroke-linecap:round; }
-          #routing-canvas .drawflow .connection.selected .main-path { stroke:#3D47F5; stroke-width:2.5px; }
+          #routing-canvas .drawflow .connection.selected .main-path { stroke:#{BRAND}; stroke-width:2.5px; }
           #routing-canvas .drawflow .drawflow-delete { display:none!important; }
           #routing-canvas .drawflow .drawflow-node.selected .rg-card {
             border-color:rgba(61,71,245,.18)!important;
@@ -194,9 +194,9 @@ module Developers
           end
           div(class: "h-px bg-gray-100 my-[5px] mx-1")
           picker_section("Logic")
-          picker_node("ConditionNode", :filter,  "#d97706", "rgba(217,119,6,0.10)",   "Condition", "Branch on a field value")
-          picker_node("FallbackNode",  :refresh, "#6b7280", "rgba(107,114,128,0.10)", "Fallback",  "Retry with another PSP on failure")
-          picker_node("SplitNode",     :swap,    "#3D47F5", "rgba(61,71,245,0.10)",   "Split",     "Weighted split between two of your connected PSPs")
+          picker_node("ConditionNode", :filter,  AMBER, TINT_AMBER, "Condition", "Branch on a field value")
+          picker_node("FallbackNode",  :refresh, GRAY,  TINT_GRAY,  "Fallback",  "Retry with another PSP on failure")
+          picker_node("SplitNode",     :swap,    BRAND, TINT_BRAND, "Split",     "Weighted split between two of your connected PSPs")
         end
       end
     end
@@ -284,9 +284,9 @@ module Developers
 
         if @providers.any?
           div(class: "grid grid-cols-2 gap-[10px] w-full") do
-            template_card("method_routing", :filter, "#3D47F5", "Method routing",
+            template_card("method_routing", :filter, BRAND, "Method routing",
                           "Route MoMo to one PSP, card to another — select your providers after loading")
-            template_card("traffic_split",  :swap,   "#6b7280", "Traffic split",
+            template_card("traffic_split",  :swap,   GRAY,  "Traffic split",
                           "Weighted split between two PSPs — 70% to primary, 30% to secondary")
           end
         end

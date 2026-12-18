@@ -46,7 +46,7 @@ module Team
           plain <<~CSS
             .role-opt { transition: border-color 0.12s, background 0.12s; }
             .role-opt:has(input:checked) { border-color: rgba(61,71,245,0.5); background: rgba(61,71,245,0.04); }
-            .role-opt:has(input:checked) .role-chk-box { background: #3D47F5; border-color: #3D47F5; }
+            .role-opt:has(input:checked) .role-chk-box { background: #{BRAND}; border-color: #{BRAND}; }
             .role-opt:has(input:checked) .role-chk-dot { display: block; }
             .role-chk-dot { display: none; }
             .no-role-warn { display: none; }

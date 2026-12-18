@@ -55,10 +55,10 @@ module Auth
             -webkit-appearance: none;
           }
           .otp-box:focus {
-            border-color: #3D47F5; background: #fff;
+            border-color: #{BRAND}; background: #fff;
             box-shadow: 0 0 0 3px rgba(61,71,245,0.12);
           }
-          .otp-box.otp-filled { border-color: #3D47F5; background: #fff; }
+          .otp-box.otp-filled { border-color: #{BRAND}; background: #fff; }
           .otp-box.otp-error  {
             border-color: #ef4444; background: #fef2f2;
             animation: otp-shake 0.35s ease;
@@ -91,7 +91,7 @@ module Auth
             text-decoration: none;
           }
           .otp-alt-btn:hover {
-            border-color: #c7d2fe; background: #f5f7ff; color: #3D47F5;
+            border-color: #c7d2fe; background: #f5f7ff; color: #{BRAND};
           }
           .otp-alt-btn .btn-icon { flex-shrink: 0; width: 14px; height: 14px; }
 
@@ -144,7 +144,7 @@ module Auth
           hidden:  true,
           class:   "w-full inline-flex items-center justify-center rounded-xl px-4 py-3.5 " \
                    "text-sm font-semibold text-white shadow-lg",
-          style:   "background-color:#3D47F5",
+          style:   "background-color:#{BRAND}",
           data: {
             controller:                        "loading-button",
             action:                            "click->loading-button#start",
@@ -187,7 +187,7 @@ module Auth
           input(type: "hidden", name: "authenticity_token", value: @csrf_token)
           button(type: :submit, id: "resend-btn",
                  class: "text-[12.5px] font-semibold bg-transparent border-0 cursor-pointer p-0",
-                 style: "color:#3D47F5") do
+                 style: "color:#{BRAND}") do
             plain "Resend"
           end
         end

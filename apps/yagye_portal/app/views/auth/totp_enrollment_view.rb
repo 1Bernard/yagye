@@ -48,10 +48,10 @@ module Auth
             width: 28px; height: 28px; border-radius: 50%;
             display: flex; align-items: center; justify-content: center;
             font-size: 11px; font-weight: 700; flex-shrink: 0;
-            background: rgba(61,71,245,0.10); color: #3D47F5;
+            background: #{TINT_BRAND}; color: #{BRAND};
           }
           .step-dot.done {
-            background: rgba(61,71,245,0.10); color: #3D47F5;
+            background: #{TINT_BRAND}; color: #{BRAND};
           }
           .step-line {
             width: 1.5px; flex: 1; min-height: 14px;
@@ -90,7 +90,7 @@ module Auth
           details.secret-reveal summary {
             list-style: none; user-select: none; cursor: pointer;
             display: flex; align-items: center; gap: 5px;
-            font-size: 11.5px; font-weight: 500; color: #6b7280;
+            font-size: 11.5px; font-weight: 500; color: #{GRAY};
             transition: color .15s;
           }
           details.secret-reveal summary:hover { color: #374151; }
@@ -123,8 +123,8 @@ module Auth
             background: #fff; cursor: pointer; flex-shrink: 0; color: #9ca3af;
             transition: color .15s, background .15s, border-color .15s;
           }
-          .copy-btn:hover { color: #3D47F5; border-color: #c7d2fe; background: #eef2ff; }
-          .copy-btn.copied { color: #16a34a; border-color: #bbf7d0; background: #f0fdf4; }
+          .copy-btn:hover { color: #{BRAND}; border-color: #c7d2fe; background: #eef2ff; }
+          .copy-btn.copied { color: #{GREEN}; border-color: #bbf7d0; background: #f0fdf4; }
 
           .otp-box {
             width: 44px; height: 52px;
@@ -136,10 +136,10 @@ module Auth
             outline: none; caret-color: transparent;
           }
           .otp-box:focus {
-            border-color: #3D47F5; background: #fff;
+            border-color: #{BRAND}; background: #fff;
             box-shadow: 0 0 0 3px rgba(61,71,245,0.12);
           }
-          .otp-box.otp-filled { border-color: #3D47F5; background: #fff; }
+          .otp-box.otp-filled { border-color: #{BRAND}; background: #fff; }
           #enroll-submit { transition: opacity .2s; }
           #enroll-submit:disabled { opacity: .38; cursor: not-allowed; }
         CSS
@@ -287,7 +287,7 @@ module Auth
               disabled: true,
               class:    "w-full inline-flex items-center justify-center rounded-xl px-4 py-3.5 " \
                         "text-sm font-semibold text-white shadow-lg",
-              style:    "background-color:#3D47F5",
+              style:    "background-color:#{BRAND}",
               data: {
                 controller:                        "loading-button",
                 action:                            "click->loading-button#start",

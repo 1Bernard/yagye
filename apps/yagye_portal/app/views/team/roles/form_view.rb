@@ -81,7 +81,7 @@ module Team
             .perm-row:has(input:checked) { background: rgba(61,71,245,0.04); }
             .perm-dot { display: none; }
             .perm-row:has(input:checked) .perm-dot { display: flex; }
-            .perm-row:has(input:checked) .perm-ring { background:#3D47F5; border-color:#3D47F5; }
+            .perm-row:has(input:checked) .perm-ring { background:#{BRAND}; border-color:#{BRAND}; }
             .perm-row:has(input:checked) .perm-label { color:var(--ink); font-weight:600; }
           CSS
         end

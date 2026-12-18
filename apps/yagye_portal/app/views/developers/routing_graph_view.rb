@@ -115,7 +115,7 @@ module Developers
           }
           #routing-canvas .drawflow .drawflow-node .output:hover,
           #routing-canvas .drawflow .drawflow-node .input:hover {
-            border-color: #3D47F5 !important;
+            border-color: #{BRAND} !important;
             background: #eff0fe !important;
             transform: scale(1.35) !important;
             box-shadow: 0 0 0 4px rgba(61,71,245,0.12) !important;
@@ -127,7 +127,7 @@ module Developers
             stroke-linecap: round;
           }
           #routing-canvas .drawflow .connection.selected .main-path {
-            stroke: #3D47F5;
+            stroke: #{BRAND};
             stroke-width: 2.5px;
           }
           /* Hide Drawflow's native delete badge */
@@ -243,12 +243,12 @@ module Developers
           data: { routing_graph_target: "picker" }
         ) do
           picker_section("Native Rails")
-          picker_node("ProviderNode",  :bank,    "#16a34a", "rgba(22,163,74,0.10)",   "Provider",  "Route to a live payment rail")
-          picker_node("FallbackNode",  :refresh, "#6b7280", "rgba(107,114,128,0.10)", "Fallback",  "Retry with same-method provider on failure (cards/bank only — not between mobile networks)")
+          picker_node("ProviderNode",  :bank,    GREEN, TINT_GREEN, "Provider",  "Route to a live payment rail")
+          picker_node("FallbackNode",  :refresh, GRAY,  TINT_GRAY,  "Fallback",  "Retry with same-method provider on failure (cards/bank only — not between mobile networks)")
           div(class: "h-px bg-gray-100 my-[5px] mx-1")
           picker_section("Logic")
-          picker_node("ConditionNode", :filter,  "#d97706", "rgba(217,119,6,0.10)",   "Condition", "Branch on a field value")
-          picker_node("SplitNode",     :swap,    "#3D47F5", "rgba(61,71,245,0.10)",   "Split",     "Weighted split between two rails — card or bank only, not mobile money")
+          picker_node("ConditionNode", :filter,  AMBER, TINT_AMBER, "Condition", "Branch on a field value")
+          picker_node("SplitNode",     :swap,    BRAND, TINT_BRAND, "Split",     "Weighted split between two rails — card or bank only, not mobile money")
           div(class: "h-px bg-gray-100 my-[5px] mx-1")
           picker_section("Development")
           div(class: "px-2 pb-[5px]") do
@@ -257,7 +257,7 @@ module Developers
                     "This node is only for verifying graph logic in a dev environment."
             end
           end
-          picker_node("SimulatorNode", :smartphone, "#6b7280", "rgba(107,114,128,0.08)", "Simulator", "Cannot be published — dev/staging only", test_only: true)
+          picker_node("SimulatorNode", :smartphone, GRAY, TINT_GRAY, "Simulator", "Cannot be published — dev/staging only", test_only: true)
         end
       end
     end
@@ -352,9 +352,9 @@ module Developers
         end
 
         div(class: "grid grid-cols-3 gap-[10px] w-full") do
-          template_card("network_routing", :swap,    "#3D47F5", "Network routing",  "Explicit condition per network — MTN, Telecel, AirtelTigo")
-          template_card("traffic_split",  :swap,    "#6b7280", "Traffic split",    "Weighted split between two rails — 70/30 by default, card or bank only")
-          template_card("network_filter", :filter,  "#d97706", "Network filter",   "One condition, match-only — duplicate for each network")
+          template_card("network_routing", :swap,   BRAND, "Network routing",  "Explicit condition per network — MTN, Telecel, AirtelTigo")
+          template_card("traffic_split",  :swap,   GRAY,  "Traffic split",    "Weighted split between two rails — 70/30 by default, card or bank only")
+          template_card("network_filter", :filter, AMBER, "Network filter",   "One condition, match-only — duplicate for each network")
         end
       end
     end

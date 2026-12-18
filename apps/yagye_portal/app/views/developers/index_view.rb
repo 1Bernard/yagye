@@ -1132,7 +1132,7 @@ module Developers
         code(class: "flex-shrink-0 text-[12px] font-mono text-gray-700 mt-[2px] hidden sm:block w-[280px] truncate") do
           path.split("/").each_with_index do |segment, i|
             if segment.start_with?("{")
-              span(style: "color: #d97706") { plain "/#{segment}" }
+              span(style: "color: #{AMBER}") { plain "/#{segment}" }
             elsif i > 0
               plain "/#{segment}"
             else
@@ -1151,7 +1151,7 @@ module Developers
         if op["security"].present?
           span(class: "flex-shrink-0 mt-[2px] text-[9.5px] font-semibold px-[6px] py-[2px] " \
                       "rounded-full hidden lg:inline-flex items-center gap-1",
-               style: "background: rgba(61,71,245,0.07); color: #3D47F5") do
+               style: "background: #{TINT_BRAND}; color: #{BRAND}") do
             span(class: "flex w-[9px] h-[9px]") { render UI::Icon.new(:lock, class: "w-full h-full") }
             plain "Bearer"
           end
@@ -1316,7 +1316,7 @@ module Developers
               meta  = SANDBOX_PSP_META[conn["provider_code"]] || {}
               label = meta[:label] || conn["provider_name"] || conn["provider_code"].to_s.titleize
               region = meta[:region] || conn["enabled_methods"]&.map(&:humanize)&.join(" / ") || "—"
-              color = meta[:color] || "#6b7280"
+              color = meta[:color] || GRAY
               sandbox_provider_row(label, region, color, last: i == @sandbox_connections.size - 1)
             end
           end

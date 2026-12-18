@@ -232,7 +232,7 @@ module Team
           tr(class: "border-b border-gray-100 bg-gray-50/80") do
             th(class: "#{TABLE_TH} pl-6 py-3 text-left w-[230px]") { plain "Permission" }
             @roles.each do |role|
-              pip = SCOPE_PIP.fetch(role.scope.to_s, "#6b7280")
+              pip = SCOPE_PIP.fetch(role.scope.to_s, GRAY)
               th(class: "#{TABLE_TH} py-3 text-center px-3 min-w-[90px]") do
                 div(style: "display:flex;flex-direction:column;align-items:center;gap:5px") do
                   span(style: "width:7px;height:7px;border-radius:50%;background:#{pip};flex-shrink:0")
