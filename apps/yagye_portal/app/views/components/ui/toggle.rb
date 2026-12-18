@@ -8,12 +8,13 @@ module UI
   class Toggle < ApplicationComponent
     include UI::Theme
 
-    def initialize(name:, checked: false, disabled: false, href: nil, **attrs)
-      @name     = name
-      @checked  = checked
-      @disabled = disabled
-      @href     = href
-      @attrs    = attrs
+    def initialize(name:, checked: false, disabled: false, href: nil, include_hidden: false, **attrs)
+      @name           = name
+      @checked        = checked
+      @disabled       = disabled
+      @href           = href
+      @include_hidden = include_hidden
+      @attrs          = attrs
     end
 
     def view_template
@@ -26,6 +27,7 @@ module UI
         label(class: "#{wrapper} cursor-pointer",
               data: { controller: "toggle", toggle_on_value: BRAND, toggle_off_value: BORDER_MED },
               **@attrs) do
+          input(type: "hidden", name: @name, value: "0") if @include_hidden
           input(type: "checkbox", name: @name, value: "1", class: "sr-only",
                 checked: @checked, disabled: @disabled)
           track(bg)

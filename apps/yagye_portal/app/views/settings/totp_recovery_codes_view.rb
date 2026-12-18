@@ -158,7 +158,7 @@ module Settings
         input(
           type: "checkbox", id: "confirm-saved",
           class: "mt-[2px] h-4 w-4 rounded border-gray-300 flex-shrink-0 cursor-pointer",
-          style: "accent-color:#3D47F5"
+          style: "accent-color:#{BRAND}"
         )
         span(class: "text-[13px] text-gray-600 leading-snug group-hover:text-gray-800 transition-colors") do
           plain "I have saved these recovery codes in a secure location (password manager, printed copy, or encrypted file)."
@@ -175,7 +175,7 @@ module Settings
           disabled: true,
           class: "w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3.5 " \
                  "text-[13.5px] font-semibold text-white",
-          style: "background:#3D47F5",
+          style: "background:#{BRAND}",
           aria: { disabled: "true" }
         ) do
           span(class: "flex w-[15px] h-[15px]") { render UI::Icon.new(:check_circle, class: "w-full h-full") }

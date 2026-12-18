@@ -261,9 +261,9 @@ module Settings
 
             div(class: "flex items-center gap-3 #{last ? 'py-[12px]' : 'py-[12px] border-b border-gray-50'}") do
               div(class: "w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0",
-                  style: "background:#{active ? cfg[:icon_bg] : (done ? 'rgba(22,163,74,0.08)' : '#F9FAFB')};border:#{active ? "1.5px solid #{cfg[:accent]}" : '1px solid #E5E7EB'}") do
+                  style: "background:#{active ? cfg[:icon_bg] : (done ? TINT_GREEN : '#F9FAFB')};border:#{active ? "1.5px solid #{cfg[:accent]}" : '1px solid #E5E7EB'}") do
                 span(class: "flex w-[14px] h-[14px]",
-                     style: "color:#{active ? cfg[:accent] : (done ? '#16a34a' : '#D1D5DB')}") do
+                     style: "color:#{active ? cfg[:accent] : (done ? GREEN : '#D1D5DB')}") do
                   render UI::Icon.new(step[:icon], class: "w-full h-full")
                 end
               end

@@ -72,7 +72,7 @@ module Settings
             end
           end
           if @destinations.any?
-            span(class: "text-[11px] font-semibold px-2.5 py-1 rounded-full bg-green-50 text-green-700") do
+            span(class: "#{BADGE} #{STATUS_SUCCESS}") do
               plain "#{@destinations.count} #{@destinations.count == 1 ? 'account' : 'accounts'}"
             end
           end
@@ -138,8 +138,7 @@ module Settings
               plain destination_label(dest)
             end
             if is_default
-              span(class: "text-[10px] font-bold px-[6px] py-[2px] rounded-full",
-                   style: "color:#{BRAND};background:#{TINT_BRAND}") { plain "Default" }
+              span(class: "#{BADGE_XS} #{STATUS_INFO}") { plain "Default" }
             end
             verification_badge(verify_state)
           end
@@ -174,20 +173,16 @@ module Settings
           end
 
           if @current_user&.internal_staff? && verify_state == "unverified"
-            a(href: verify_modal_settings_payout_destination_path(dest["id"],
-                     merchant_code: @merchant_code),
-              class: "text-[12px] font-medium px-3 py-1.5 rounded-[8px] border " \
-                     "border-green-200 bg-green-50 text-green-700 hover:bg-green-100 " \
-                     "transition-colors no-underline",
-              data: { turbo_frame: "modal-frame" }) do
+            render UI::Button.new(variant: :success,
+                   href: verify_modal_settings_payout_destination_path(dest["id"],
+                           merchant_code: @merchant_code),
+                   data: { turbo_frame: "modal-frame" }) do
               plain "Verify"
             end
-            a(href: reject_modal_settings_payout_destination_path(dest["id"],
-                     merchant_code: @merchant_code),
-              class: "text-[12px] font-medium px-3 py-1.5 rounded-[8px] border " \
-                     "border-red-200 bg-red-50 text-red-700 hover:bg-red-100 " \
-                     "transition-colors no-underline",
-              data: { turbo_frame: "modal-frame" }) do
+            render UI::Button.new(variant: :danger,
+                   href: reject_modal_settings_payout_destination_path(dest["id"],
+                           merchant_code: @merchant_code),
+                   data: { turbo_frame: "modal-frame" }) do
               plain "Reject"
             end
           end
@@ -287,14 +282,13 @@ module Settings
     end
 
     def verification_badge(state)
-      color, bg, label = case state
-      when "verified"           then [ GREEN, TINT_GREEN, "Verified" ]
-      when "micro_deposit_sent" then [ AMBER, TINT_AMBER, "Pending verification" ]
-      when "failed"             then [ RED,   TINT_RED,   "Verification failed" ]
-      else                           [ AMBER, TINT_AMBER, "Unverified" ]
+      css, label = case state
+      when "verified"           then [ "#{BADGE_XS} #{STATUS_SUCCESS}", "Verified" ]
+      when "micro_deposit_sent" then [ "#{BADGE_XS} #{STATUS_WARNING}", "Pending verification" ]
+      when "failed"             then [ "#{BADGE_XS} #{STATUS_FAILED}",  "Verification failed" ]
+      else                           [ "#{BADGE_XS} #{STATUS_WARNING}", "Unverified" ]
       end
-      span(class: "text-[10px] font-bold px-[6px] py-[2px] rounded-full",
-           style: "color:#{color};background:#{bg}") { plain label }
+      span(class: css) { plain label }
     end
 
     def destination_label(dest)

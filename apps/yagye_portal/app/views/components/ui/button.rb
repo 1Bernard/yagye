@@ -6,6 +6,7 @@ module UI
 
     VARIANTS = {
       primary:   BTN_PRIMARY,
+      success:   BTN_SUCCESS,
       secondary: BTN_SECONDARY,
       danger:    BTN_DANGER,
       ghost:     BTN_GHOST,

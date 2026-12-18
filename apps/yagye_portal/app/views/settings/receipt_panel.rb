@@ -72,30 +72,10 @@ module Settings
       checked = @settings.key?(toggle[:key]) ? @settings[toggle[:key]] : true
       div(class: "flex items-start justify-between gap-6 py-[14px] border-b border-gray-50 last:border-0") do
         div(class: "flex flex-col gap-[3px]") do
-          p(class: "text-[13.5px] font-medium text-gray-800") { plain toggle[:label] }
-          p(class: "text-[12px] text-gray-400 leading-snug") { plain toggle[:desc] }
+          p(class: TYPE_BODY_MD) { plain toggle[:label] }
+          p(class: TYPE_CAPTION) { plain toggle[:desc] }
         end
-        label(class: "relative inline-flex items-center cursor-pointer flex-shrink-0") do
-          input(
-            type:    "hidden",
-            name:    toggle[:key],
-            value:   "0"
-          )
-          input(
-            type:    "checkbox",
-            name:    toggle[:key],
-            id:      toggle[:key],
-            value:   "1",
-            checked: checked,
-            class:   "sr-only peer"
-          )
-          div(
-            class: "w-10 h-[22px] bg-gray-200 peer-focus:outline-none rounded-full peer " \
-                   "peer-checked:after:translate-x-[18px] after:content-[''] after:absolute " \
-                   "after:top-[2px] after:left-[2px] after:bg-white after:rounded-full " \
-                   "after:h-[18px] after:w-[18px] after:transition-all peer-checked:bg-[#3D47F5]"
-          )
-        end
+        render UI::Toggle.new(name: toggle[:key], checked: checked, include_hidden: true)
       end
     end
   end

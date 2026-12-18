@@ -249,8 +249,8 @@ module Settings
       elsif totp             then 85
       else                        50
       end
-      color  = totp ? "#16a34a" : "#d97706"
-      bg     = totp ? "rgba(22,163,74,0.07)" : "rgba(217,119,6,0.07)"
+      color  = totp ? GREEN : AMBER
+      bg     = totp ? TINT_GREEN : TINT_AMBER
       border = totp ? "rgba(22,163,74,0.28)" : "rgba(217,119,6,0.28)"
 
       div(class: "bg-white border border-gray-100 rounded-2xl overflow-hidden") do
