@@ -6,10 +6,14 @@ defmodule YagyeCore.Settlement.Workers.SettlementProcessorWorker do
   require Logger
   require OpenTelemetry.Tracer
 
+  import Ecto.Query, only: [from: 2]
+
   alias Ecto.Multi
   alias YagyeCore.Ledger
   alias YagyeCore.Merchants.Schemas.Merchant
   alias YagyeCore.Outbox
+  alias YagyeCore.Payouts.Schemas.Payout
+  alias YagyeCore.Payouts.Workers.PayoutFundsScanWorker
   alias YagyeCore.Pricing
   alias YagyeCore.Providers.Schemas.Provider
   alias YagyeCore.Repo
@@ -32,7 +36,16 @@ defmodule YagyeCore.Settlement.Workers.SettlementProcessorWorker do
     fee_totals = compute_fee_totals(batch)
     maybe_warn_missing_reserve(batch, fee_totals)
     cross_net_amount = compute_cross_net_amount(batch)
-    net_after_cross_net = fee_totals.expected_net - cross_net_amount
+    rolling_reserve = Map.get(fee_totals, :reserved_amount, 0)
+
+    disbursement_hold =
+      compute_disbursement_hold(
+        batch,
+        fee_totals.expected_net - cross_net_amount - rolling_reserve
+      )
+
+    net_after_cross_net = fee_totals.expected_net - cross_net_amount - disbursement_hold
+    total_reserved = rolling_reserve + disbursement_hold
 
     result =
       Multi.new()
@@ -42,7 +55,7 @@ defmodule YagyeCore.Settlement.Workers.SettlementProcessorWorker do
         |> SettlementBatch.transition_changeset("processing")
         |> Ecto.Changeset.put_change(:platform_fees, fee_totals.expected_platform_fees)
         |> Ecto.Changeset.put_change(:net_amount, net_after_cross_net)
-        |> Ecto.Changeset.put_change(:reserved_amount, Map.get(fee_totals, :reserved_amount, 0))
+        |> Ecto.Changeset.put_change(:reserved_amount, total_reserved)
       )
       |> Multi.run(:ledger, fn _repo, %{processing: b} ->
         Ledger.post_batch_approved(b)
@@ -85,6 +98,18 @@ defmodule YagyeCore.Settlement.Workers.SettlementProcessorWorker do
           ]
         )
         |> Oban.insert()
+      end)
+      |> Multi.run(:payout_scan_job, fn _repo, %{settled: b} ->
+        if disbursement_hold > 0 do
+          PayoutFundsScanWorker.new(%{
+            merchant_id: b.merchant_id,
+            currency: b.currency,
+            mode: b.mode
+          })
+          |> Oban.insert()
+        else
+          {:ok, :skipped}
+        end
       end)
       |> Repo.transaction()
 
@@ -156,6 +181,25 @@ defmodule YagyeCore.Settlement.Workers.SettlementProcessorWorker do
       {:error, reason} ->
         {:warning, "settlement record creation failed: #{inspect(reason)}"}
     end
+  end
+
+  # Sum of awaiting_funds disbursements for this merchant+currency+mode,
+  # capped so the hold never exceeds what would otherwise be swept to the bank.
+  defp compute_disbursement_hold(%SettlementBatch{} = batch, available_net) do
+    total =
+      Repo.one(
+        from(p in Payout,
+          where:
+            p.merchant_id == ^batch.merchant_id and
+              p.currency == ^batch.currency and
+              p.mode == ^batch.mode and
+              p.state == "awaiting_funds" and
+              p.is_disbursement == true,
+          select: fragment("COALESCE(SUM(?)::bigint, 0)", p.amount)
+        )
+      ) || 0
+
+    max(0, min(total, max(0, available_net)))
   end
 
   defp mark_failed(%SettlementBatch{} = batch, reason) do

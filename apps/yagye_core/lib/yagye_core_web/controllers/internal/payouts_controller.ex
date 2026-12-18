@@ -29,6 +29,8 @@ defmodule YagyeCoreWeb.Controllers.Internal.PayoutsController do
         currency: payout.currency,
         mode: payout.mode,
         destination_type: payout.destination_type,
+        destination_fingerprint: payout.destination_fingerprint,
+        scheduled_for: payout.scheduled_for && Date.to_iso8601(payout.scheduled_for),
         is_disbursement: payout.is_disbursement
       })
     else

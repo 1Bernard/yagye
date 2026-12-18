@@ -147,4 +147,21 @@ class PayoutEventsConsumerTest < ActiveSupport::TestCase
     assert_equal "failed",        payout.state
     assert_equal "bank_rejected", payout.failure_code
   end
+
+  # ── Disbursement fee ─────────────────────────────────────────────────────
+
+  test "persists fee_amount when present in a paid disbursement event" do
+    payload = base_payload("state" => "paid", "is_disbursement" => true,
+                           "fee_amount" => 100, "event_id" => SecureRandom.uuid)
+    consume(payload)
+    p = PortalPayout.find_by!(payout_code: payload["payout_code"])
+    assert_equal 100, p.fee_amount
+  end
+
+  test "fee_amount defaults to 0 when absent" do
+    payload = base_payload
+    consume(payload)
+    p = PortalPayout.find_by!(payout_code: payload["payout_code"])
+    assert_equal 0, p.fee_amount
+  end
 end

@@ -398,6 +398,35 @@ defmodule YagyeCore.Ledger do
   end
 
   @doc """
+  Posts the "fee_deduction" journal entry when a disbursement fee is computed.
+
+  Same double-entry as `post_fee_deduction/2` for payments:
+    Debit  : merchant_payable    — reduce what we owe the merchant by the fee
+    Credit : processing_revenue  — Yagye earns the disbursement fee (platform-scoped)
+  """
+  def post_disbursement_fee_deduction(%Payout{} = payout, %FeeRecord{} = fee_record) do
+    OpenTelemetry.Tracer.with_span "ledger.post_disbursement_fee_deduction" do
+      post_double_entry(%{
+        entry: %{
+          mode: payout.mode,
+          currency: fee_record.currency,
+          entry_type: "fee_deduction",
+          source_type: "fee_record",
+          source_id: fee_record.id,
+          description:
+            "Disbursement fee: #{fee_record.amount} #{fee_record.currency} for #{payout.public_id}",
+          correlation_id: payout.public_id
+        },
+        debit_account: merchant_payable_spec(payout.merchant_id, payout.currency, payout.mode),
+        credit_account: processing_revenue_spec(fee_record.currency, payout.mode),
+        amount: fee_record.amount,
+        debit_merchant_id: payout.merchant_id,
+        credit_merchant_id: payout.merchant_id
+      })
+    end
+  end
+
+  @doc """
   Posts the "fee_reversal" journal entry when a refund reverses a platform fee.
 
   Reverses `post_fee_deduction/2`:
@@ -523,7 +552,7 @@ defmodule YagyeCore.Ledger do
         credit_account: %{
           account_type: "yagye_float",
           normal_balance: "debit",
-          scope_type: nil,
+          scope_type: "platform",
           scope_id: nil,
           currency: payout.currency,
           mode: payout.mode,

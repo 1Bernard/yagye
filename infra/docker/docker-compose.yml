@@ -489,6 +489,10 @@ services:
         aws --endpoint-url http://floci:4566 s3 mb s3://tempo-traces --region us-east-1 2>/dev/null || true
         aws --endpoint-url http://floci:4566 s3 mb s3://yagye-kyb-documents --region us-east-1 2>/dev/null || true
         aws --endpoint-url http://floci:4566 s3api put-bucket-cors --bucket yagye-kyb-documents --region us-east-1 --cors-configuration '{"CORSRules":[{"AllowedOrigins":["*"],"AllowedMethods":["PUT","GET","HEAD"],"AllowedHeaders":["*"],"ExposeHeaders":["ETag"],"MaxAgeSeconds":3000}]}' || true
+        aws --endpoint-url http://floci:4566 s3 mb s3://yagye-lake-raw --region us-east-1 2>/dev/null || true
+        aws --endpoint-url http://floci:4566 s3 mb s3://yagye-lake-silver --region us-east-1 2>/dev/null || true
+        aws --endpoint-url http://floci:4566 s3 mb s3://yagye-lake-gold --region us-east-1 2>/dev/null || true
+        aws --endpoint-url http://floci:4566 s3 mb s3://yagye-ml-models --region us-east-1 2>/dev/null || true
         if ! aws --endpoint-url http://floci:4566 kms list-aliases --region us-east-1 --query "Aliases[?AliasName=='alias/yagye-kyb-dev'].AliasName" --output text 2>/dev/null | grep -q yagye-kyb-dev; then
           KEY=$$(aws --endpoint-url http://floci:4566 kms create-key --region us-east-1 --description 'Yagye KYB dev key' --query 'KeyMetadata.KeyId' --output text 2>/dev/null)
           if [ -n "$$KEY" ]; then

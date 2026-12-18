@@ -36,10 +36,19 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
         end
 
       {:error, :insufficient_balance} ->
-        Payouts.mark_failed(payout, "insufficient_payable_balance")
+        if payout.is_disbursement do
+          Payouts.mark_awaiting_funds(payout)
+        else
+          Payouts.mark_failed(payout, "insufficient_payable_balance")
+        end
+
         :ok
     end
   end
+
+  # Waiting for the next settlement to fund this payout — no-op here.
+  # PayoutFundsScanWorker re-enqueues the saga after each settlement sweep.
+  defp advance(%Payout{state: "awaiting_funds"}), do: :ok
 
   defp advance(%Payout{state: "reserving"} = payout) do
     case reserve_payout_funds(payout) do

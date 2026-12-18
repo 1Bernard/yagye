@@ -384,4 +384,179 @@ defmodule YagyeCore.Payouts.PayoutsTest do
       assert {:ok, 0} = YagyeCore.Ledger.get_balance(transit_acct.id)
     end
   end
+
+  describe "mark_paid/2 — disbursement fee recording" do
+    setup %{merchant: merchant} do
+      dest = destination_fixture(merchant)
+      payout = payout_fixture(merchant, dest, %{amount: 50_000, is_disbursement: true})
+
+      # Set payout into submitted state and commit ledger so post_payout_completed succeeds
+      {:ok, submitted} =
+        Payouts.transition(payout, "submitted", %{submitted_at: DateTime.utc_now()})
+
+      {:ok, _} = YagyeCore.Ledger.post_payout_committed(payout)
+
+      # Create a default active pricing plan for fee computation
+      plan = insert_default_plan(merchant)
+      insert_disbursement_rule(plan)
+
+      %{payout: submitted, merchant: merchant, plan: plan}
+    end
+
+    test "records a disbursement_fee record on mark_paid for disbursement payouts", %{
+      payout: payout,
+      merchant: merchant
+    } do
+      assert {:ok, paid} = Payouts.mark_paid(payout, "momo-ref-001")
+      assert paid.state == "paid"
+      assert paid.fee_amount == 100
+
+      fr =
+        YagyeCore.Repo.get_by(YagyeCore.Pricing.Schemas.FeeRecord,
+          source_type: "payout",
+          source_id: payout.id,
+          party: "platform"
+        )
+
+      assert fr
+      assert fr.fee_kind == "disbursement_fee"
+      assert fr.amount == 100
+      assert fr.merchant_id == merchant.id
+    end
+
+    test "mark_paid is idempotent — repeated fee record insert is a no-op", %{payout: payout} do
+      assert {:ok, _} = Payouts.mark_paid(payout, "momo-ref-002")
+      count_before = YagyeCore.Repo.aggregate(YagyeCore.Pricing.Schemas.FeeRecord, :count)
+
+      payout_reloaded = YagyeCore.Repo.get!(YagyeCore.Payouts.Schemas.Payout, payout.id)
+      {:ok, _} = Payouts.mark_paid(payout_reloaded, "momo-ref-002")
+      count_after = YagyeCore.Repo.aggregate(YagyeCore.Pricing.Schemas.FeeRecord, :count)
+
+      assert count_before == count_after
+    end
+
+    test "picks MTN-specific disbursement rule when MSISDN maps to MTN", %{
+      payout: _generic_payout,
+      merchant: merchant,
+      plan: plan
+    } do
+      # Seed an MTN MomoNetworkConfig with prefix "024" (upsert — may already exist)
+      YagyeCore.Repo.insert!(
+        %YagyeCore.Payments.Schemas.MomoNetworkConfig{
+          network: "MTN",
+          display_name: "MTN Ghana",
+          msisdn_prefixes: ["024", "054", "055", "059"],
+          prompt_timeout_seconds: 90,
+          callback_reliability: "primary",
+          poll_interval_seconds: 5
+        },
+        on_conflict: {:replace, [:msisdn_prefixes]},
+        conflict_target: :network
+      )
+
+      # MTN-specific rule (specificity 3 beats the generic rule's specificity 1)
+      %YagyeCore.Pricing.Schemas.PricingRule{}
+      |> Ecto.Changeset.change(%{
+        plan_id: plan.id,
+        method: "disbursement",
+        provider_code: "mtn_momo_gh",
+        percentage_bps: 0,
+        fixed_amount: 200,
+        minimum_fee: 200,
+        maximum_fee: 200,
+        fee_kind: "disbursement_fee",
+        rounding: "half_up",
+        specificity: 3,
+        inserted_at: DateTime.utc_now()
+      })
+      |> YagyeCore.Repo.insert!()
+
+      dest =
+        destination_fixture(merchant, %{
+          account_details: %{"msisdn" => "0244000001", "network" => "MTN"}
+        })
+
+      payout =
+        payout_fixture(merchant, dest, %{
+          amount: 50_000,
+          is_disbursement: true,
+          destination_fingerprint: "0244000001",
+          destination_type: "mobile_money"
+        })
+
+      {:ok, submitted} =
+        Payouts.transition(payout, "submitted", %{submitted_at: DateTime.utc_now()})
+
+      {:ok, _} = YagyeCore.Ledger.post_payout_committed(payout)
+
+      {:ok, paid} = Payouts.mark_paid(submitted, "momo-ref-mtn-001")
+      # MTN-specific flat fee of 200 (not generic 100) is applied
+      assert paid.fee_amount == 200
+    end
+
+    test "fee_amount stays 0 for non-disbursement payouts", %{merchant: merchant} do
+      dest =
+        destination_fixture(merchant, %{
+          account_details: %{"msisdn" => "0559999001", "network" => "TELECEL"}
+        })
+
+      non_disbursement = payout_fixture(merchant, dest, %{amount: 10_000, is_disbursement: false})
+
+      {:ok, submitted} =
+        Payouts.transition(non_disbursement, "submitted", %{submitted_at: DateTime.utc_now()})
+
+      {:ok, _} = YagyeCore.Ledger.post_payout_committed(non_disbursement)
+
+      assert {:ok, paid} = Payouts.mark_paid(submitted, "momo-ref-003")
+      assert paid.state == "paid"
+      assert paid.fee_amount == 0
+    end
+  end
+
+  defp insert_default_plan(merchant) do
+    alias YagyeCore.Pricing.Schemas.{PricingPlan, PricingRule}
+
+    {:ok, plan} =
+      %PricingPlan{}
+      |> Ecto.Changeset.change(%{
+        public_id: "plan_test_#{System.unique_integer()}",
+        name: "Test Plan #{System.unique_integer()}",
+        version: 1,
+        currency: "GHS",
+        fee_mode: "deducted",
+        monthly_fee: 0,
+        status: "active",
+        is_default: true,
+        effective_from: ~U[2026-01-01 00:00:00.000000Z],
+        inserted_at: DateTime.utc_now()
+      })
+      |> YagyeCore.Repo.insert()
+
+    # Assign plan to merchant so compute_fee resolves it
+    YagyeCore.Repo.get!(YagyeCore.Merchants.Schemas.Merchant, merchant.id)
+    |> Ecto.Changeset.change(pricing_plan_id: plan.id)
+    |> YagyeCore.Repo.update!()
+
+    plan
+  end
+
+  defp insert_disbursement_rule(plan) do
+    alias YagyeCore.Pricing.Schemas.PricingRule
+
+    %PricingRule{}
+    |> Ecto.Changeset.change(%{
+      plan_id: plan.id,
+      method: "disbursement",
+      provider_code: nil,
+      percentage_bps: 0,
+      fixed_amount: 100,
+      minimum_fee: 100,
+      maximum_fee: 100,
+      fee_kind: "disbursement_fee",
+      rounding: "half_up",
+      specificity: 1,
+      inserted_at: DateTime.utc_now()
+    })
+    |> YagyeCore.Repo.insert!()
+  end
 end

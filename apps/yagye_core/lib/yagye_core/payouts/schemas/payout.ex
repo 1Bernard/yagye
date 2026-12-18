@@ -8,7 +8,7 @@ defmodule YagyeCore.Payouts.Schemas.Payout do
   alias YagyeCore.Payouts.Schemas.PayoutDestination
   alias YagyeCore.Payouts.Schemas.PayoutRecipient
 
-  @valid_states ~w[scheduled validating reserving submitted paid returned failed cancelled]
+  @valid_states ~w[scheduled validating reserving submitted paid returned failed cancelled awaiting_funds]
   @valid_destination_types ~w[bank mobile_money]
   @public_id_prefix "pot_"
 
@@ -34,6 +34,7 @@ defmodule YagyeCore.Payouts.Schemas.Payout do
 
     field :recipient_name, :string
     field :is_disbursement, :boolean, default: false
+    field :fee_amount, :integer, default: 0
 
     belongs_to :merchant, Merchant
     belongs_to :destination, PayoutDestination
@@ -106,7 +107,8 @@ defmodule YagyeCore.Payouts.Schemas.Payout do
       :completed_at,
       :failure_code,
       :returned_at,
-      :saga_state
+      :saga_state,
+      :fee_amount
     ])
     |> put_change(:state, to_state)
   end

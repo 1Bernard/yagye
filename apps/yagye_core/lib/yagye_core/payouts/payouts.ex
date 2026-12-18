@@ -3,14 +3,25 @@ defmodule YagyeCore.Payouts do
 
   import Ecto.Query
 
+  require Logger
+
   alias Ecto.Multi
   alias YagyeCore.Ledger
   alias YagyeCore.Merchants.Schemas.Merchant
   alias YagyeCore.Outbox
+  alias YagyeCore.Payments.Schemas.MomoNetworkConfig
   alias YagyeCore.Payouts.Schemas.{Payout, PayoutDestination, PayoutRecipient}
   alias YagyeCore.Payouts.Workers.PayoutSagaWorker
+  alias YagyeCore.Pricing
   alias YagyeCore.Repo
   alias YagyeCore.Shared.Pagination
+
+  @momo_network_provider_codes %{
+    "MTN" => "mtn_momo_gh",
+    "TELECEL" => "telecel_cash_gh",
+    "VODAFONE" => "telecel_cash_gh",
+    "AIRTELTIGO" => "airteltigo_money_gh"
+  }
 
   # ── Public API ───────────────────────────────────────────────────────────────
 
@@ -172,9 +183,16 @@ defmodule YagyeCore.Payouts do
   end
 
   def transition(payout, to_state, extra \\ %{}) do
-    payout
-    |> Payout.transition_changeset(to_state, extra)
-    |> Repo.update()
+    Multi.new()
+    |> Multi.update(:payout, Payout.transition_changeset(payout, to_state, extra))
+    |> Multi.insert(:outbox, fn %{payout: updated} ->
+      build_payout_outbox(updated, "payout.#{to_state}")
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{payout: updated}} -> {:ok, updated}
+      {:error, _step, reason, _changes} -> {:error, reason}
+    end
   end
 
   def mark_paid(payout, provider_reference) do
@@ -189,12 +207,30 @@ defmodule YagyeCore.Payouts do
     |> Multi.run(:ledger, fn _repo, %{payout: updated} ->
       Ledger.post_payout_completed(updated)
     end)
-    |> Multi.insert(:outbox, fn %{payout: updated} ->
-      build_payout_outbox(updated, "payout.paid")
+    |> Multi.run(:fee_result, fn _repo, _changes ->
+      compute_disbursement_fee(payout)
+    end)
+    |> Multi.run(:fee_record, fn _repo, %{fee_result: fee_result} ->
+      record_disbursement_fee(payout, fee_result)
+    end)
+    |> Multi.run(:fee_ledger, fn _repo, %{payout: updated, fee_record: fr} ->
+      if fr, do: Ledger.post_disbursement_fee_deduction(updated, fr), else: {:ok, nil}
+    end)
+    |> Multi.run(:payout_with_fee, fn _repo, %{payout: updated, fee_record: fr} ->
+      if fr do
+        updated
+        |> Ecto.Changeset.change(fee_amount: fr.amount)
+        |> Repo.update()
+      else
+        {:ok, updated}
+      end
+    end)
+    |> Multi.insert(:outbox, fn %{payout_with_fee: final} ->
+      build_payout_outbox(final, "payout.paid")
     end)
     |> Repo.transaction()
     |> case do
-      {:ok, %{payout: updated}} -> {:ok, updated}
+      {:ok, %{payout_with_fee: updated}} -> {:ok, updated}
       {:error, _step, reason, _changes} -> {:error, reason}
     end
   end
@@ -213,6 +249,22 @@ defmodule YagyeCore.Payouts do
     end)
     |> Multi.insert(:outbox, fn %{payout: updated} ->
       build_payout_outbox(updated, "payout.returned")
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{payout: updated}} -> {:ok, updated}
+      {:error, _step, reason, _changes} -> {:error, reason}
+    end
+  end
+
+  def mark_awaiting_funds(payout) do
+    Multi.new()
+    |> Multi.update(
+      :payout,
+      Payout.transition_changeset(payout, "awaiting_funds")
+    )
+    |> Multi.insert(:outbox, fn %{payout: updated} ->
+      build_payout_outbox(updated, "payout.awaiting_funds")
     end)
     |> Repo.transaction()
     |> case do
@@ -255,10 +307,74 @@ defmodule YagyeCore.Payouts do
         recipient_name: payout.recipient_name,
         is_disbursement: payout.is_disbursement,
         failure_code: payout.failure_code,
-        mode: payout.mode
+        mode: payout.mode,
+        fee_amount: payout.fee_amount
       },
       correlation_id: payout.public_id
     )
+  end
+
+  defp compute_disbursement_fee(%Payout{is_disbursement: true} = payout) do
+    provider_code = provider_code_for_payout(payout)
+
+    case Pricing.compute_fee(
+           payout.merchant_id,
+           payout.amount,
+           "disbursement",
+           provider_code,
+           payout.currency
+         ) do
+      {:ok, fee} ->
+        {:ok, fee}
+
+      {:error, reason} ->
+        Logger.info(
+          "disbursement_fee_skipped payout=#{payout.public_id} " <>
+            "reason=#{inspect(reason)} provider_code=#{inspect(provider_code)}"
+        )
+
+        {:ok, nil}
+    end
+  end
+
+  defp compute_disbursement_fee(_payout), do: {:ok, nil}
+
+  defp provider_code_for_payout(%Payout{
+         destination_type: "mobile_money",
+         destination_fingerprint: msisdn
+       })
+       when is_binary(msisdn) and byte_size(msisdn) >= 3 do
+    prefix = String.slice(msisdn, 0, 3)
+
+    case Repo.one(from(c in MomoNetworkConfig, where: ^prefix in c.msisdn_prefixes, limit: 1)) do
+      %{network: network} -> Map.get(@momo_network_provider_codes, String.upcase(network))
+      nil -> nil
+    end
+  end
+
+  defp provider_code_for_payout(_payout), do: nil
+
+  defp record_disbursement_fee(_payout, nil), do: {:ok, nil}
+
+  defp record_disbursement_fee(payout, fee_result) do
+    case Pricing.record_fee(
+           "payout",
+           payout.id,
+           payout.merchant_id,
+           fee_result,
+           payout.mode,
+           "disbursement_fee"
+         ) do
+      {:ok, fr} ->
+        {:ok, fr}
+
+      {:error, reason} ->
+        Logger.warning(
+          "disbursement_fee_record_failed payout=#{payout.public_id} reason=#{inspect(reason)}"
+        )
+
+        {:ok, nil}
+    end
   end
 
   # ── Recipients ───────────────────────────────────────────────────────────────

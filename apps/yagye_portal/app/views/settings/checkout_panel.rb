@@ -125,44 +125,47 @@ module Settings
           end
         end
 
-        form(action: settings_fee_policy_path, method: "post", class: "px-6 py-5") do
+        form(action: settings_fee_policy_path, method: "post") do
           input(type: "hidden", name: "_method", value: "patch")
           input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
 
-          div(class: "grid grid-cols-2 gap-3 mb-5") do
-            [
-              ["merchant", "Merchant absorbs fee",
-               "You pay the processing fee. Customers see only the original amount."],
-              ["customer", "Customer pays fee",
-               "The fee is added to the total. Customers see a breakdown at checkout."]
-            ].each do |value, label, hint|
-              div(class: "relative") do
-                input(
-                  type:    "radio",
-                  name:    "default_charge_bearer",
-                  value:   value,
-                  id:      "dcb_#{value}",
-                  checked: @default_charge_bearer == value || nil,
-                  class:   "peer sr-only"
-                )
-                label(
-                  for:   "dcb_#{value}",
-                  class: "block cursor-pointer border border-gray-100 rounded-xl px-4 py-3.5 h-full " \
-                         "hover:border-gray-200 peer-checked:border-[#3D47F5] peer-checked:bg-[#3D47F5]/[0.03] " \
-                         "transition-colors"
-                ) do
-                  p(class: "text-[13px] font-semibold text-gray-800 leading-tight") { plain label }
-                  p(class: "text-[11.5px] text-gray-400 mt-1 leading-snug") { plain hint }
+          div(class: "px-6 py-5") do
+            div(class: "grid grid-cols-2 gap-3") do
+              [
+                ["merchant", "Merchant absorbs fee",
+                 "You pay the processing fee. Customers see only the original amount."],
+                ["customer", "Customer pays fee",
+                 "The fee is added to the total. Customers see a breakdown at checkout."]
+              ].each do |value, label, hint|
+                div(class: "relative") do
+                  input(
+                    type:    "radio",
+                    name:    "default_charge_bearer",
+                    value:   value,
+                    id:      "dcb_#{value}",
+                    checked: @default_charge_bearer == value || nil,
+                    class:   "peer sr-only"
+                  )
+                  label(
+                    for:   "dcb_#{value}",
+                    class: "block cursor-pointer border border-gray-100 rounded-xl px-4 py-3.5 h-full " \
+                           "hover:border-gray-200 peer-checked:border-[#3D47F5] peer-checked:bg-[#3D47F5]/[0.03] " \
+                           "transition-colors"
+                  ) do
+                    p(class: "text-[13px] font-semibold text-gray-800 leading-tight") { plain label }
+                    p(class: "text-[11.5px] text-gray-400 mt-1 leading-snug") { plain hint }
+                  end
                 end
               end
             end
           end
 
-          button(
-            type:  "submit",
-            class: "px-4 py-2 rounded-xl text-[12.5px] font-semibold bg-[#3D47F5] hover:bg-[#2e38d4] " \
-                   "text-white transition-colors cursor-pointer border-0"
-          ) { plain "Save default" }
+          div(class: "px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end") do
+            render UI::Button.new(variant: :primary, type: "submit") do
+              render UI::Icon.new(:check, class: ICON_SM)
+              plain "Save default"
+            end
+          end
         end
       end
     end

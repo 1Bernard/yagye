@@ -88,7 +88,7 @@ class DisbursementsTest < ActionDispatch::IntegrationTest
       recipient_id: "prc_abc123",
       amount:       "50.00"
     }
-    assert_redirected_to disbursements_path
+    assert_redirected_to disbursement_path("pay_xyz")
     assert_equal "Disbursement submitted successfully.", flash[:notice]
   end
 
@@ -99,7 +99,7 @@ class DisbursementsTest < ActionDispatch::IntegrationTest
       recipient_id: "prc_abc123",
       amount:       "25.00"
     }
-    assert_redirected_to disbursements_path
+    assert_redirected_to disbursement_path("pay_xyz")
   end
 
   test "merchant_developer cannot submit disbursement" do

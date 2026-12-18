@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_120550) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -465,6 +465,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120550) do
     t.text "state", null: false
     t.text "recipient_name"
     t.boolean "is_disbursement", default: false, null: false
+    t.bigint "fee_amount", default: 0, null: false
     t.index ["last_event_id"], name: "index_portal_payouts_on_last_event_id"
     t.index ["merchant_code", "scheduled_for"], name: "index_portal_payouts_on_merchant_code_and_scheduled_for"
     t.index ["merchant_code"], name: "index_portal_payouts_on_merchant_code"

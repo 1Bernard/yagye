@@ -6,7 +6,6 @@ module Acl
   # Core field  → Portal column   Reason
   # ----------    -------------   -------
   # public_id   → payout_code     Portal uses payout_code as the stable identifier
-  # timestamp   → last_applied_at Portal convention for when the row was last touched
   class CorePayoutEvent
     def initialize(payload)
       @p = payload
@@ -32,8 +31,8 @@ module Acl
     def scheduled_for    = @p["scheduled_for"]
     def failure_code     = @p["failure_code"]
     def event_id         = @p["event_id"].to_s
-    def last_applied_at  = @p["timestamp"] || Time.current
     def recipient_name   = @p["recipient_name"]
     def is_disbursement  = @p["is_disbursement"] || false
+    def fee_amount       = @p["fee_amount"].to_i
   end
 end
