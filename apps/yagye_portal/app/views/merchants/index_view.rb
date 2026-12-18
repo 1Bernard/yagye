@@ -50,28 +50,12 @@ module Merchants
     # ── Mode segmented pill toggle (header right) & Status tabs ─────────────────
 
     def mode_segmented_control
-      active_mode = @mode.presence || "all"
       base = { q: @query, status: @status, country: @country,
                from: @from, to: @to, view: @view }.reject { |_, v| v.blank? }
-      options = [
-        [ "Live",       "live",       GREEN ],
-        [ "Simulation", "simulation", AMBER ],
-        [ "All modes",  "all",        nil ]
-      ]
-
-      div(class: "inline-flex items-center bg-gray-100 p-[3px] rounded-[10px] gap-[2px]") do
-        options.each do |(label, val, dot_color)|
-          active = active_mode == val
-          cls = "inline-flex items-center gap-1.5 px-3 h-7 rounded-[8px] text-[12px] font-semibold no-underline transition-all "
-          cls += active ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"
-          a(href: merchants_path(base.merge(mode: val)), class: cls) do
-            if dot_color
-              span(style: "width:6px;height:6px;border-radius:50%;background:#{dot_color};flex-shrink:0")
-            end
-            plain label
-          end
-        end
-      end
+      render UI::ModeIndicator.new(
+        active:   @mode.presence || "all",
+        href_for: ->(val) { merchants_path(base.merge(mode: val)) }
+      )
     end
 
     def status_tabs

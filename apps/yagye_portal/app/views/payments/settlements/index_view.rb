@@ -113,31 +113,11 @@ module Payments
       # ── Mode segmented pill toggle (ops only, placed in page header) ──────────
 
       def mode_segmented_control
-        active_mode = @mode_filter.presence || "live"
         base = { q: @query, state: @state_filter, from: @from, to: @to }.reject { |_, v| v.blank? }
-        options = [
-          [ "Live",       "live",       GREEN ],
-          [ "Simulation", "simulation", AMBER ],
-          [ "All modes",  "all",        nil ]
-        ]
-
-        div(class: "inline-flex items-center bg-gray-100 p-[3px] rounded-[10px] gap-[2px]") do
-          options.each do |(label, val, dot_color)|
-            active = active_mode == val
-            cls = "inline-flex items-center gap-1.5 px-3 h-7 rounded-[8px] text-[12px] font-semibold no-underline transition-all "
-            if active
-              cls += "bg-white text-gray-900 shadow-sm"
-            else
-              cls += "text-gray-500 hover:text-gray-800"
-            end
-            a(href: settlements_path(base.merge(mode: val)), class: cls) do
-              if dot_color
-                span(style: "width:6px;height:6px;border-radius:50%;background:#{dot_color};flex-shrink:0")
-              end
-              plain label
-            end
-          end
-        end
+        render UI::ModeIndicator.new(
+          active:   @mode_filter.presence || "live",
+          href_for: ->(val) { settlements_path(base.merge(mode: val)) }
+        )
       end
 
       def settlements_table

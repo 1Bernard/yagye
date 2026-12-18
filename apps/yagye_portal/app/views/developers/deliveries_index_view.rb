@@ -62,36 +62,12 @@ module Developers
     # ── Mode control (always shown — applies to both tabs) ───────────────────
 
     def mode_segmented_control
-      tab       = @active_tab
-      state     = @state
-      ev_type   = @event_type
-      from      = @from
-      to        = @to
-      prov_code = @provider_code
-
-      options = [
-        [ "Live",       "live",       GREEN ],
-        [ "Simulation", "simulation", AMBER ],
-        [ "All modes",  "all",        nil ]
-      ]
-
-      div(class: "inline-flex items-center bg-gray-100 p-[3px] rounded-[10px] gap-[2px]") do
-        options.each do |(label, val, dot_color)|
-          active = @mode_filter == val
-          cls  = "inline-flex items-center gap-1.5 px-3 h-7 rounded-[8px] text-[12px] font-semibold no-underline transition-all "
-          cls += active ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"
-
-          params = { tab: tab, mode: val,
-                     state: state, event_type: ev_type,
-                     from: from, to: to,
-                     provider_code: prov_code }.reject { |_, v| v.blank? }
-
-          a(href: developers_deliveries_path(params), class: cls) do
-            span(style: "width:6px;height:6px;border-radius:50%;background:#{dot_color};flex-shrink:0") if dot_color
-            plain label
-          end
-        end
-      end
+      base = { tab: @active_tab, state: @state, event_type: @event_type,
+               from: @from, to: @to, provider_code: @provider_code }.reject { |_, v| v.blank? }
+      render UI::ModeIndicator.new(
+        active:   @mode_filter.to_s,
+        href_for: ->(val) { developers_deliveries_path(base.merge(mode: val)) }
+      )
     end
 
     def outbound_toolbar
