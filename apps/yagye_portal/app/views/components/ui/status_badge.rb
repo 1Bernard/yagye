@@ -9,6 +9,7 @@ module UI
       "settled"                 => "Queued",          # batch ready; wire not yet sent
       "awaiting_approval"       => "Pending Dispatch",
       "dispatch_rejected"       => "Rejected",
+      "awaiting_funds"          => "Awaiting Funds",
       # Payment states
       "paid"                    => "Paid",
       "partially_paid"          => "Partially Paid",

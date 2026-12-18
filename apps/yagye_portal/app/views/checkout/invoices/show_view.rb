@@ -11,6 +11,12 @@ module Checkout
         { value: "bank_transfer", label: "Bank transfer",  desc: "Direct bank-to-bank transfers" }
       ].freeze
 
+      SECTION_EDITABLE_FIELDS = {
+        "customer" => %w[customer_reference],
+        "dates"    => %w[issue_date due_date],
+        "notes"    => %w[notes terms]
+      }.freeze
+
       def initialize(invoice:, logo_url: nil)
         @inv      = invoice
         @logo_url = logo_url
@@ -25,6 +31,7 @@ module Checkout
           hide_topbar:  true
         ) do
           style { raw safe(canvas_css) }
+          style { raw safe(panel_styles) }
           div(id: "inv-show-canvas",
               class: "relative w-full overflow-hidden",
               style: "height: 100vh") do
@@ -59,6 +66,14 @@ module Checkout
             .inv-doc-card    { box-shadow: none; border: 1px solid #e5e7eb; width: 100%; max-width: 100%; }
           }
         CSS
+      end
+
+      def panel_styles
+        ".pl-panel-grid{display:grid;grid-template-rows:0fr;transition:grid-template-rows 220ms cubic-bezier(.4,0,.2,1)}" \
+        ".pl-panel-grid.pl-open{grid-template-rows:1fr}" \
+        ".pl-panel-grid>.pl-panel-inner{overflow:hidden;min-height:0}" \
+        ".pl-panel-chevron{transition:transform 220ms cubic-bezier(.4,0,.2,1);color:#d1d5db}" \
+        ".pl-panel-chevron.pl-open{transform:rotate(90deg)}"
       end
 
       # ── Floating toolbar ─────────────────────────────────────────────────────
@@ -166,27 +181,24 @@ module Checkout
       def left_panel
         div(class: "absolute top-5 left-5 z-20 w-[340px] flex flex-col " \
                    "bg-white border border-gray-200/70 rounded-2xl overflow-hidden " \
-                   "max-h-[calc(100%-40px)] inv-no-print " \
+                   "h-[calc(100%-40px)] inv-no-print " \
                    "shadow-[0_8px_32px_rgba(0,0,0,0.07),0_2px_8px_rgba(0,0,0,0.04)]") do
-          # Fixed header — stays visible while scrolling
           div(class: "px-5 pt-[14px] pb-[10px] flex-shrink-0") do
             panel_header
           end
           div(class: "h-px bg-gray-100 flex-shrink-0 mx-3")
 
-          # Scrollable body — min-h-0 prevents flex item from overflowing its container
-          div(class: "flex-1 min-h-0 overflow-y-auto") do
-            div(class: "px-5 pt-4 pb-5 flex flex-col gap-4") do
-              customer_section
+          div(class: "flex-1 min-h-0 overflow-y-auto", data: { controller: "payment-link-panel" }) do
+            facts_card
+            panel_divider
+            customer_accordion
+            panel_divider
+            dates_accordion
+            panel_divider
+            amounts_accordion
+            if @inv["notes"].present? || @inv["terms"].present? || @inv["state"] == "draft"
               panel_divider
-              details_section
-              panel_divider
-              amounts_section
-
-              if @inv["notes"].present? || @inv["terms"].present?
-                panel_divider
-                notes_section
-              end
+              notes_accordion
             end
           end
         end
@@ -202,6 +214,295 @@ module Checkout
           end
         end
       end
+
+      # ── Immutable facts card ──────────────────────────────────────────────────
+
+      def facts_card
+        div(class: "mx-4 my-3 bg-gray-50 border border-gray-100 rounded-xl px-4 py-3") do
+          div(class: "flex items-center justify-between") do
+            div do
+              p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[2px]") { plain "Currency" }
+              p(class: "text-[16px] font-bold text-gray-900 leading-tight") { plain @inv["currency"] || "GHS" }
+            end
+            div(class: "text-right") do
+              p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[2px]") { plain "Created" }
+              p(class: "text-[11px] text-gray-500") { plain fmt_inv_date(@inv["inserted_at"] || @inv["created_at"]) }
+            end
+          end
+          div(class: "flex items-center flex-wrap gap-1.5 mt-2") do
+            span(class: "#{BADGE_XS} #{STATUS_NEUTRAL}") { plain (@inv["mode"] || "simulation").capitalize }
+            if @inv["sent_at"].present?
+              span(class: "#{BADGE_XS} bg-blue-50 text-blue-700") { plain "Sent #{fmt_inv_date(@inv["sent_at"])}" }
+            end
+            if @inv["paid_at"].present?
+              span(class: "#{BADGE_XS} bg-green-50 text-green-700") { plain "Paid" }
+            end
+            if @inv["voided_at"].present?
+              span(class: "#{BADGE_XS} bg-gray-100 text-gray-500") { plain "Voided" }
+            end
+          end
+        end
+      end
+
+      # ── Accordion helpers ─────────────────────────────────────────────────────
+
+      def inv_panel_section(id:, title:, summary:, open: false, &block)
+        div do
+          button(
+            type:  "button",
+            class: "w-full flex items-center gap-2 px-4 py-2.5 hover:bg-gray-50/60 transition-colors text-left",
+            data:  { action: "payment-link-panel#toggleSection", section: id }
+          ) do
+            span(class: "pl-panel-chevron #{"pl-open" if open} flex-shrink-0", data: { chevron: id }) do
+              raw safe('<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>')
+            end
+            span(class: "flex-1 text-[10.5px] font-bold uppercase tracking-[0.12em] text-gray-500") { plain title }
+            span(
+              class: "text-[11px] text-gray-400 truncate max-w-[110px] transition-opacity #{"opacity-0" if open}",
+              data:  { summary: id }
+            ) { plain summary }
+          end
+          div(class: "pl-panel-grid #{"pl-open" if open}", data: { content: id }) do
+            div(class: "pl-panel-inner") { yield }
+          end
+        end
+      end
+
+      def inv_view_area(id, editable: false, &block)
+        div(data: { view: id }) do
+          div(class: "px-4 pb-3") do
+            yield
+            if editable
+              div(class: "mt-2") do
+                button(
+                  type:  "button",
+                  class: "flex items-center gap-1 text-[11px] text-gray-400 hover:text-[#3D47F5] transition-colors",
+                  data:  { action: "payment-link-panel#enterEdit", section: id }
+                ) do
+                  raw safe('<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>')
+                  plain "Edit"
+                end
+              end
+            end
+          end
+        end
+      end
+
+      def inv_edit_area(id, &block)
+        div(hidden: true, data: { edit: id }) do
+          div(class: "px-4 pb-3") { yield }
+        end
+      end
+
+      def inv_save_cancel(section_id)
+        div(class: "flex items-center gap-2 mt-3") do
+          button(
+            type:  "submit",
+            class: "px-3 py-1.5 bg-gray-900 hover:bg-gray-700 text-white rounded-[8px] " \
+                   "text-[11.5px] font-medium transition-colors"
+          ) { plain "Save" }
+          button(
+            type:  "button",
+            class: "px-3 py-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-[8px] " \
+                   "text-[11.5px] font-medium transition-colors",
+            data:  { action: "payment-link-panel#cancelEdit", section: section_id }
+          ) { plain "Cancel" }
+        end
+      end
+
+      def inv_base_hidden(except_fields: [])
+        preserve = {
+          "customer_reference" => @inv["customer_reference"].to_s,
+          "issue_date"         => @inv["issue_date"].to_s,
+          "due_date"           => @inv["due_date"].to_s,
+          "notes"              => @inv["notes"].to_s,
+          "terms"              => @inv["terms"].to_s
+        }
+        preserve.reject { |k, _| except_fields.include?(k) }.each do |name, value|
+          input(type: "hidden", name: name, value: value)
+        end
+        input(type: "hidden", name: "number",         value: @inv["number"].to_s)
+        input(type: "hidden", name: "currency",        value: @inv["currency"].presence || "GHS")
+        input(type: "hidden", name: "pdf_s3_key",      value: @inv["pdf_s3_key"].to_s)
+        input(type: "hidden", name: "discount_amount", value: sprintf("%.2f", @inv["discount_amount"].to_i / 100.0))
+        input(type: "hidden", name: "save_as_draft",   value: "1")
+      end
+
+      def inv_line_item_hiddens
+        Array(@inv["line_items"]).each_with_index do |item, i|
+          input(type: "hidden", name: "line_items[#{i}][description]",  value: item["description"].to_s)
+          qty = item["quantity"].to_f
+          input(type: "hidden", name: "line_items[#{i}][quantity]",     value: qty % 1 == 0 ? qty.to_i.to_s : ("%.4f" % qty))
+          input(type: "hidden", name: "line_items[#{i}][unit_amount]",  value: sprintf("%.2f", item["unit_amount"].to_i / 100.0))
+          input(type: "hidden", name: "line_items[#{i}][tax_rate_bps]", value: item["tax_rate_bps"].to_i.to_s)
+        end
+      end
+
+      def inv_mini_form(section:, &block)
+        form(action: invoice_path(@inv["id"]), method: "post") do
+          input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
+          input(type: "hidden", name: "_method", value: "patch")
+          inv_base_hidden(except_fields: SECTION_EDITABLE_FIELDS.fetch(section, []))
+          inv_line_item_hiddens
+          yield
+        end
+      end
+
+      def inv_input_cls
+        "w-full h-[32px] border border-gray-200 rounded-[8px] px-2.5 text-[12px] " \
+        "text-gray-700 bg-white outline-none focus:border-[#3D47F5] transition-colors"
+      end
+
+      def inv_textarea_cls
+        "w-full border border-gray-200 rounded-[8px] px-2.5 py-2 text-[12px] " \
+        "text-gray-700 bg-white outline-none focus:border-[#3D47F5] transition-colors resize-none"
+      end
+
+      # ── Accordion sections ────────────────────────────────────────────────────
+
+      def customer_accordion
+        draft   = @inv["state"] == "draft"
+        ref_val = @inv["customer_reference"].presence || "No customer"
+
+        inv_panel_section(id: "customer", title: "Customer", summary: ref_val, open: true) do
+          inv_view_area("customer", editable: draft) do
+            if @inv["customer_reference"].present?
+              p(class: "text-[12.5px] font-medium text-gray-800 leading-snug") { plain @inv["customer_reference"] }
+            else
+              p(class: "text-[12.5px] text-gray-400 italic") { plain "No customer reference" }
+            end
+            p(class: "text-[11px] text-gray-400 mt-0.5") { plain "Bill-to reference" }
+          end
+          if draft
+            inv_edit_area("customer") do
+              inv_mini_form(section: "customer") do
+                input(
+                  type:        "text",
+                  name:        "customer_reference",
+                  value:       @inv["customer_reference"].to_s,
+                  placeholder: "Company name or email",
+                  class:       inv_input_cls
+                )
+                inv_save_cancel("customer")
+              end
+            end
+          end
+        end
+      end
+
+      def dates_accordion
+        draft       = @inv["state"] == "draft"
+        due_summary = "Due #{fmt_inv_date(@inv["due_date"])}"
+
+        inv_panel_section(id: "dates", title: "Invoice dates", summary: due_summary, open: true) do
+          inv_view_area("dates", editable: draft) do
+            detail_row("Issue date", fmt_inv_date(@inv["issue_date"]))
+            detail_row("Due date",   fmt_inv_date(@inv["due_date"]))
+            if @inv["sent_at"].present?
+              detail_row("Sent",    fmt_inv_datetime(@inv["sent_at"]))
+            end
+            if @inv["paid_at"].present?
+              detail_row("Paid at", fmt_inv_datetime(@inv["paid_at"]))
+            end
+            if @inv["voided_at"].present?
+              detail_row("Voided",  fmt_inv_datetime(@inv["voided_at"]))
+            end
+          end
+          if draft
+            inv_edit_area("dates") do
+              inv_mini_form(section: "dates") do
+                div(class: "grid grid-cols-2 gap-2") do
+                  div do
+                    p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[4px]") { plain "Issue date" }
+                    input(type: "text", name: "issue_date", value: @inv["issue_date"].to_s, class: inv_input_cls)
+                  end
+                  div do
+                    p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[4px]") { plain "Due date" }
+                    input(type: "text", name: "due_date", value: @inv["due_date"].to_s, class: inv_input_cls)
+                  end
+                end
+                inv_save_cancel("dates")
+              end
+            end
+          end
+        end
+      end
+
+      def amounts_accordion
+        subtotal   = @inv["subtotal_amount"].to_i
+        tax        = @inv["tax_amount"].to_i
+        discount   = @inv["discount_amount"].to_i
+        total      = @inv["total_amount"].to_i
+        amount_due = @inv["amount_due"].to_i
+        paid       = @inv["amount_paid"].to_i
+
+        inv_panel_section(id: "amounts", title: "Amounts", summary: format_money(amount_due), open: true) do
+          inv_view_area("amounts", editable: false) do
+            div(class: "flex flex-col gap-1.5") do
+              amt_row("Subtotal", format_money(subtotal))
+              amt_row("Tax",      format_money(tax))              if tax > 0
+              amt_row("Discount", "− #{format_money(discount)}")  if discount > 0
+              div(class: "h-px bg-gray-100 my-1")
+              amt_row("Total",    format_money(total), bold: true)
+              amt_row("Paid",     "− #{format_money(paid)}", color: "text-green-600") if paid > 0
+              div(class: "flex items-center justify-between") do
+                p(class: "text-[11.5px] font-bold text-gray-700") { plain "Amount due" }
+                p(class: "text-[13px] font-bold text-[#3D47F5] tabular-nums") { plain format_money(amount_due) }
+              end
+            end
+          end
+        end
+      end
+
+      def notes_accordion
+        draft     = @inv["state"] == "draft"
+        notes_val = @inv["notes"].to_s
+        terms_val = @inv["terms"].to_s
+        summary   = notes_val.presence ? (notes_val.length > 25 ? "#{notes_val[0..24]}…" : notes_val) : "—"
+
+        inv_panel_section(id: "notes", title: "Notes & Terms", summary: summary, open: false) do
+          inv_view_area("notes", editable: draft) do
+            if notes_val.present?
+              div(class: "mb-2.5") do
+                p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[3px]") { plain "Notes" }
+                p(class: "text-[12px] text-gray-600 leading-relaxed") { plain notes_val }
+              end
+            end
+            if terms_val.present?
+              div do
+                p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[3px]") { plain "Terms" }
+                p(class: "text-[12px] text-gray-600 leading-relaxed") { plain terms_val }
+              end
+            end
+            unless notes_val.present? || terms_val.present?
+              p(class: "text-[12px] text-gray-400 italic") { plain "No notes or terms added" }
+            end
+          end
+          if draft
+            inv_edit_area("notes") do
+              inv_mini_form(section: "notes") do
+                div(class: "flex flex-col gap-2.5") do
+                  div do
+                    p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[4px]") { plain "Notes" }
+                    textarea(name: "notes", rows: 3,
+                             placeholder: "e.g. Thank you for your business.",
+                             class: inv_textarea_cls) { plain notes_val }
+                  end
+                  div do
+                    p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[4px]") { plain "Terms" }
+                    textarea(name: "terms", rows: 3,
+                             placeholder: "e.g. Payment due within 30 days.",
+                             class: inv_textarea_cls) { plain terms_val }
+                  end
+                end
+                inv_save_cancel("notes")
+              end
+            end
+          end
+        end
+      end
+
+      # ── Legacy section methods (kept for reference) ───────────────────────────
 
       def customer_section
         merchant_name = current_user.active_membership&.merchant_name.to_s.presence || "Your business"
@@ -420,7 +721,7 @@ module Checkout
         end
       end
 
-      # ── Notes / Terms section ─────────────────────────────────────────────────
+      # ── Notes / Terms section (left panel legacy) ─────────────────────────────
 
       def notes_section
         div(class: "flex flex-col gap-3") do
@@ -471,7 +772,6 @@ module Checkout
         initials      = merchant_name.split.first(2).map { |w| w[0].upcase }.join
 
         div(class: "flex items-start justify-between px-10 pt-9 pb-6 gap-6") do
-          # Left: "Invoice" title + number
           div do
             p(class: "text-[34px] font-black text-gray-900 leading-none tracking-tight") { plain "Invoice" }
             p(class: "text-[13px] text-gray-400 mt-1.5 font-mono") do
@@ -479,7 +779,6 @@ module Checkout
             end
             div(class: "mt-2") { state_badge(@inv["state"]) }
           end
-          # Right: logo + merchant name
           div(class: "flex items-center gap-2.5 flex-shrink-0 mt-1") do
             if @logo_url.present?
               img(src: @logo_url, alt: "Logo",
@@ -520,10 +819,8 @@ module Checkout
         merchant_name = current_user.active_membership&.merchant_name.to_s.presence || "Your business"
         customer_ref  = @inv["customer_reference"].presence || "—"
 
-        # ── Divider 1
         div(class: "h-px bg-gray-100 mx-10")
 
-        # ── Bill to / dates
         div(class: "flex items-start justify-between px-10 py-5") do
           div do
             billing_label("Bill to")
@@ -541,10 +838,8 @@ module Checkout
           end
         end
 
-        # ── Divider 2
         div(class: "h-px bg-gray-100 mx-10")
 
-        # ── From / To
         div(class: "flex items-start justify-between px-10 py-5") do
           div do
             billing_label("From")
@@ -634,12 +929,10 @@ module Checkout
             totals_row("Discount", "− #{format_money(discount)}")                      if discount > 0
             totals_row("Paid",     "− #{format_money(paid)}", color: "text-green-600") if paid > 0
             div(class: "h-px bg-gray-200 my-2")
-            # Bold "Total Amount" row
             div(class: "flex items-center justify-between py-[3px]") do
               p(class: "text-[13.5px] font-bold text-gray-900") { plain "Total Amount" }
               p(class: "text-[14px] font-bold text-gray-900 tabular-nums") { plain format_money(total) }
             end
-            # Amount due (subtle subtitle; only meaningful when partially paid)
             div(class: "flex items-center justify-between pt-[2px]") do
               p(class: "text-[11px] text-gray-400") { plain "Amount due" }
               p(class: "text-[12px] font-semibold text-[#3D47F5] tabular-nums") { plain format_money(amount_due) }

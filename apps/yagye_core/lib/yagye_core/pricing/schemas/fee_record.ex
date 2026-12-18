@@ -8,7 +8,7 @@ defmodule YagyeCore.Pricing.Schemas.FeeRecord do
   alias YagyeCore.Pricing.Schemas.{PricingPlan, PricingRule}
 
   @valid_parties ~w[platform provider]
-  @valid_fee_kinds ~w[psp_margin orchestration_fee psp_margin_reversal]
+  @valid_fee_kinds ~w[psp_margin orchestration_fee psp_margin_reversal disbursement_fee]
   @valid_modes ~w[simulation sandbox live]
 
   @type t :: %__MODULE__{}

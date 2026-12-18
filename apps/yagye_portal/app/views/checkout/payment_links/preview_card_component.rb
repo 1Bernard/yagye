@@ -21,7 +21,7 @@ module Checkout
       def initialize(brand_color:, merchant_name:, amount_display:, description:,
                      allowed_methods:, collect_email: false, collect_phone: false,
                      collect_name: false, cta_text: nil, escrow_enabled: false,
-                     logo_url: nil, mode: nil, show_label: true,
+                     charge_bearer: nil, logo_url: nil, mode: nil, show_label: true,
                      headline: nil, terms: nil)
         @bc               = brand_color.to_s.presence || "#3D47F5"
         @merchant_name    = merchant_name.to_s
@@ -34,6 +34,7 @@ module Checkout
         @collect_name     = collect_name
         @cta_text         = cta_text.to_s.presence
         @escrow_enabled   = escrow_enabled
+        @charge_bearer    = charge_bearer  # nil = let JS control; "customer" = show fee row
         @logo_url         = logo_url.to_s.presence
         @mode             = mode
         @show_label       = show_label
@@ -136,7 +137,7 @@ module Checkout
           div(class: "h-px bg-gray-200 mb-4")
 
           div(
-            hidden: true,
+            hidden: @charge_bearer != "customer",
             data:   { payment_link_compose_target: "pvFeeRow" },
             class:  "flex items-center justify-between mb-2"
           ) do

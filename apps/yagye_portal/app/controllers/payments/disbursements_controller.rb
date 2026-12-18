@@ -54,7 +54,8 @@ module Payments
           outcome:       "succeeded",
           metadata:      { recipient_id: params[:recipient_id], amount: amount_pence }
         )
-        redirect_to disbursements_path, notice: "Disbursement submitted successfully."
+        optimistic_upsert_disbursement(result.body, amount_pence)
+        redirect_to disbursement_path(result.body["id"]), notice: "Disbursement submitted successfully."
       else
         msg = result.body.dig("error", "message").presence || "Could not submit disbursement."
         redirect_to new_disbursement_path, alert: msg
@@ -74,13 +75,41 @@ module Payments
       redirect_to disbursements_path unless current_user.merchant_user?
     end
 
+    def optimistic_upsert_disbursement(body, amount_pence)
+      payout_code = body["id"]
+      return if payout_code.blank?
+
+      attrs = {
+        payout_code:             payout_code,
+        merchant_code:           current_user.merchant_code,
+        mode:                    body["mode"],
+        state:                   body["state"] || "scheduled",
+        amount:                  amount_pence,
+        currency:                "GHS",
+        destination_type:        body["destination_type"] || "",
+        destination_fingerprint: body["destination_fingerprint"] || "",
+        scheduled_for:           body["scheduled_for"].presence || Date.today.iso8601,
+        is_disbursement:         true,
+        recipient_name:          params[:recipient_name].presence,
+        last_event_id:           payout_code,
+        last_applied_at:         Time.current
+      }
+
+      PortalPayout.upsert(attrs, unique_by: :payout_code,
+                                 update_only: attrs.keys - [ :payout_code ])
+    rescue StandardError => e
+      Rails.logger.error("optimistic_disbursement_upsert_failed payout_code=#{body['id']} error=#{e.message}")
+    end
+
     def compute_stats(scope)
+      paid_scope = scope.where(state: "paid")
       {
-        total_paid: scope.where(state: "paid").sum(:amount),
-        in_flight:  scope.in_flight.count,
-        failed_30d: scope.where(state: %w[failed returned])
-                         .where("last_applied_at > ?", 30.days.ago).count,
-        currency:   "GHS"
+        total_paid:       paid_scope.sum(:amount),
+        total_fees_paid:  paid_scope.sum(:fee_amount),
+        in_flight:        scope.in_flight.count,
+        failed_30d:       scope.where(state: %w[failed returned])
+                               .where("last_applied_at > ?", 30.days.ago).count,
+        currency:         "GHS"
       }
     end
   end

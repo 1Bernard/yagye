@@ -18,6 +18,8 @@ module Analytics
       rows       = psp_rows
       total_fees = psp_rows.sum(&:total_fees)
 
+      disbursement_total = disbursement_fee_total(from, to, currency)
+
       momo_breakdown = if merchant
         Payments::FeeStatementQuery.new(
           payment_scope.where(payment_method: "mobile_money", fee_kind: "psp_margin").where.not(provider: "simulator")
@@ -33,18 +35,19 @@ module Analytics
       end
 
       render Analytics::FeeStatementView.new(
-        rows:             rows,
-        total_fees:       total_fees,
-        orch_rows:        orch_rows,
-        orch_total_fees:  orch_rows.sum(&:total_fees),
-        from:             from,
-        to:               to,
-        currency:         currency,
-        query:            query,
-        has_custom_range: params[:from].present? || params[:to].present?,
-        internal_staff:   current_user.internal_staff?,
-        momo_breakdown:   momo_breakdown,
-        card_breakdown:   card_breakdown
+        rows:                rows,
+        total_fees:          total_fees,
+        orch_rows:           orch_rows,
+        orch_total_fees:     orch_rows.sum(&:total_fees),
+        disbursement_total:  disbursement_total,
+        from:                from,
+        to:                  to,
+        currency:            currency,
+        query:               query,
+        has_custom_range:    params[:from].present? || params[:to].present?,
+        internal_staff:      current_user.internal_staff?,
+        momo_breakdown:      momo_breakdown,
+        card_breakdown:      card_breakdown
       )
     end
 
@@ -115,6 +118,18 @@ module Analytics
         Payment.for_merchant(current_user.merchant_code)
                .for_portal_mode(Current.mode || "live")
       end
+    end
+
+    def disbursement_fee_total(from, to, currency)
+      scope = PortalPayout.disbursements.where(currency: currency)
+      scope = if current_user.internal_staff?
+        scope.where(mode: "live")
+      else
+        scope.for_merchant(current_user.merchant_code)
+             .where(mode: Current.mode || "live")
+      end
+      scope = scope.where(last_applied_at: from..to).where(state: "paid")
+      scope.sum(:fee_amount)
     end
 
     def resolve_date_range

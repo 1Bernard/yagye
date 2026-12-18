@@ -69,6 +69,13 @@ module Payments
               list.row("Reference",   @disbursement.payout_code, mono: true)
               list.row("Recipient",   @disbursement.recipient_name.to_s.presence || "—")
               list.row("Amount",      @disbursement.formatted_amount)
+              list.row("Fee") do
+                if @disbursement.fee_amount > 0
+                  span(class: "text-sm text-gray-900") { plain @disbursement.formatted_fee_amount }
+                else
+                  plain "—"
+                end
+              end
               list.row("Currency",    @disbursement.currency)
               list.row("Account type") do
                 kind = @disbursement.destination_type

@@ -53,8 +53,10 @@ module Checkout
       authorize :checkout, :index?
       result = core.get_payment_link(params[:id])
       return redirect_to payment_links_path, alert: "Payment link not found." unless result.success?
-      link = result.body
-      render Checkout::PaymentLinks::DisplayView.new(link: link)
+      link            = result.body
+      config_res      = core.get_checkout_config(current_user.merchant_code)
+      checkout_config = config_res.success? ? config_res.body : {}
+      render Checkout::PaymentLinks::DisplayView.new(link: link, checkout_config: checkout_config)
     end
 
     def update_settings
@@ -226,10 +228,9 @@ module Checkout
       cc = params[:checkout_config] || {}
       cl = params[:checkout_layout]  || {}
 
-      # Merchant-level branding
+      # Merchant-level branding — brand_colour only; display_name is global and managed from Settings
       branding = {}
       branding[:brand_colour] = cc[:brand_colour].presence if cc[:brand_colour].present?
-      branding[:display_name] = cc[:display_name].presence if cc[:display_name].present?
       core.update_checkout_config(current_user.merchant_code, **branding) if branding.any?
 
       # Template font

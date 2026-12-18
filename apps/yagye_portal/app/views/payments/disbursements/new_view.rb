@@ -53,8 +53,10 @@ module Payments
         form(action: disbursements_path, method: "post",
              id:    "disbursement-form",
              class: "flex-1 overflow-y-auto",
-             data:  { turbo_frame: "_top" }) do
+             data:  { turbo_frame: "_top", controller: "disbursement" }) do
           input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
+          input(type: "hidden", name: "recipient_name",
+                data: { disbursement_target: "recipientName" })
 
           render UI::Drawer::Section.new(
             title:   "Recipient",
@@ -63,11 +65,13 @@ module Payments
             hint:    "Only active pre-approved recipients are shown.",
             border:  true
           ) do
-            select(name: "recipient_id", required: true, class: INPUT_FIELD) do
+            select(name: "recipient_id", required: true, class: INPUT_FIELD,
+                   data: { disbursement_target: "recipientSelect",
+                           action: "change->disbursement#updateRecipientName" }) do
               option(value: "", disabled: true, selected: true) { plain "Select a recipient…" }
               @recipients.each do |r|
                 kind_label = r["kind"] == "bank" ? "Bank" : "MoMo"
-                option(value: r["id"]) do
+                option(value: r["id"], data: { name: r["recipient_name"] }) do
                   plain "#{r['recipient_name']} (#{kind_label})"
                   plain " · #{r['label']}" if r["label"].present?
                 end

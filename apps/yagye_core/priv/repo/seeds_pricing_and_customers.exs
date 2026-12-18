@@ -57,15 +57,17 @@ plan =
 
 rules_config = [
   # Default catch-all — any method / any provider
-  %{method: nil,             provider_code: nil,           percentage_bps: 150, fixed_amount: 50,  minimum_fee: 50,  maximum_fee: 5000, specificity: 0},
+  %{method: nil,             provider_code: nil,           percentage_bps: 150, fixed_amount: 50,  minimum_fee: 50,  maximum_fee: 5000, specificity: 0, fee_kind: "psp_margin"},
   # MoMo — any provider
-  %{method: "mobile_money",  provider_code: nil,           percentage_bps: 150, fixed_amount: 50,  minimum_fee: 50,  maximum_fee: 5000, specificity: 1},
+  %{method: "mobile_money",  provider_code: nil,           percentage_bps: 150, fixed_amount: 50,  minimum_fee: 50,  maximum_fee: 5000, specificity: 1, fee_kind: "psp_margin"},
   # MTN MoMo specifically
-  %{method: "mobile_money",  provider_code: "mtn_momo_gh", percentage_bps: 175, fixed_amount: 50,  minimum_fee: 50,  maximum_fee: 5000, specificity: 3},
+  %{method: "mobile_money",  provider_code: "mtn_momo_gh", percentage_bps: 175, fixed_amount: 50,  minimum_fee: 50,  maximum_fee: 5000, specificity: 3, fee_kind: "psp_margin"},
   # Bank transfer — flat fee
-  %{method: "bank_transfer", provider_code: nil,           percentage_bps: 0,   fixed_amount: 200, minimum_fee: 200, maximum_fee: 200,  specificity: 1},
+  %{method: "bank_transfer", provider_code: nil,           percentage_bps: 0,   fixed_amount: 200, minimum_fee: 200, maximum_fee: 200,  specificity: 1, fee_kind: "psp_margin"},
   # Card — higher MDR
-  %{method: "card",          provider_code: nil,           percentage_bps: 290, fixed_amount: 0,   minimum_fee: 100, maximum_fee: nil,  specificity: 1},
+  %{method: "card",          provider_code: nil,           percentage_bps: 290, fixed_amount: 0,   minimum_fee: 100, maximum_fee: nil,  specificity: 1, fee_kind: "psp_margin"},
+  # Disbursement — flat fee per disbursement (ops can tune)
+  %{method: "disbursement",  provider_code: nil,           percentage_bps: 0,   fixed_amount: 100, minimum_fee: 100, maximum_fee: 100,  specificity: 1, fee_kind: "disbursement_fee"},
 ]
 
 now = DateTime.utc_now()

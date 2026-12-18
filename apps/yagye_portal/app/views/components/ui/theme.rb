@@ -334,6 +334,7 @@ module UI
       "confirmed_pep"      => STATUS_PENDING,
       "potential_match"    => STATUS_PENDING,
       # ── Amber: warnings / partial states / needs attention ───────────────
+      "awaiting_funds"     => STATUS_WARNING,  # disbursement queued; waiting for settlement to fund it
       "submitted"          => STATUS_WARNING,  # application awaiting initial review
       "uploaded"           => STATUS_WARNING,  # document uploaded, awaiting review
       "disputed"           => STATUS_WARNING,

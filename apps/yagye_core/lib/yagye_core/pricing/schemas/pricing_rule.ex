@@ -7,7 +7,7 @@ defmodule YagyeCore.Pricing.Schemas.PricingRule do
   alias YagyeCore.Pricing.Schemas.PricingPlan
 
   @valid_roundings ~w[half_up bankers]
-  @valid_fee_kinds ~w[psp_margin orchestration_fee]
+  @valid_fee_kinds ~w[psp_margin orchestration_fee disbursement_fee]
 
   @type t :: %__MODULE__{}
 

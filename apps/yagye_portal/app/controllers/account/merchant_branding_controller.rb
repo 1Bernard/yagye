@@ -12,7 +12,9 @@ module Account
       branding.logo         = params[:logo] if params[:logo].present?
 
       if branding.save
-        CoreApiClient.new.update_checkout_logo(current_user.merchant_code, logo_url: branding.logo_url)
+        core_attrs = { logo_url: branding.logo_url }
+        core_attrs[:display_name] = branding.display_name if branding.display_name.present?
+        CoreApiClient.new.update_checkout_config(current_user.merchant_code, **core_attrs)
         redirect_to settings_path(tab: "verification"), notice: "Business profile updated."
       else
         redirect_to settings_path(tab: "verification"),

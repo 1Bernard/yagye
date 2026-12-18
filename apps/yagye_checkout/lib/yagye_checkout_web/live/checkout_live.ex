@@ -646,7 +646,6 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
                   <div class="co-item-body">
                     <div class="co-item-name">{@session && (@session["description"] || "Payment")}</div>
                     <div class="co-item-bottom">
-                      <span class="co-item-qty">1 payment</span>
                       <%= if @discount_amount > 0 do %>
                         <span class="co-item-price" style="text-decoration:line-through;color:var(--muted-text);font-weight:400;">{currency_symbol(@currency)}{orig_w}.{orig_c}</span>
                       <% else %>
@@ -1064,7 +1063,8 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
                   <% end %>
 
                   <%!-- ── Pay summary ── --%>
-                  <% {whole, cents} = format_amount_parts(@total_amount) %>
+                  <% grand_due = @total_amount + @fee_amount %>
+                  <% {whole, cents} = format_amount_parts(grand_due) %>
                   <% pay_label = cond do
                     @cta_text && @cta_text != "" -> @cta_text
                     @selected_method == "bank_transfer" -> "Generate Transfer Account"
@@ -1088,6 +1088,10 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
                       <% {dc_w, dc_c} = format_amount_parts(@discount_amount) %>
                       <div class="co-ps-row co-ps-row--discount"><span>Discount</span><span>−{currency_symbol(@currency)}{dc_w}.{dc_c}</span></div>
                     <% end %>
+                    <%= if @fee_amount > 0 do %>
+                      <% {fee_w, fee_c} = format_amount_parts(@fee_amount) %>
+                      <div class="co-ps-row"><span>Processing fee</span><span>{currency_symbol(@currency)}{fee_w}.{fee_c}</span></div>
+                    <% end %>
                     <div class="co-ps-total"><span>Total due</span><span>{currency_symbol(@currency)}{whole}.{cents}</span></div>
                   </div>
 
@@ -1106,6 +1110,14 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
                     <span style="color:var(--faint-text);">·</span>
                     <a href="#">Learn more</a>
                   </div>
+                  <%= if @escrow_enabled do %>
+                    <div class="co-trust-footer" style="margin-top:4px;color:#b45309;">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                      </svg>
+                      Payment held in trust until you confirm receipt
+                    </div>
+                  <% end %>
 
                   <div class="co-right-footer">
                     Powered by Yagye
@@ -1168,6 +1180,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
       discount_amount: session["discount_amount"] || 0,
       charge_bearer: session["charge_bearer"] || "merchant",
       fee_amount: 0,
+      escrow_enabled: session["escrow_enabled"] == true,
       methods: methods,
       selected_method: hd(methods)["id"],
       cancel_url: session["cancel_url"],
@@ -1276,6 +1289,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
       discount_amount: 0,
       charge_bearer: "merchant",
       fee_amount: 0,
+      escrow_enabled: false,
       poll_count: 0,
       cancel_url: nil,
       collect_email: false,

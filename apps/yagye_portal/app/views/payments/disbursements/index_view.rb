@@ -41,14 +41,16 @@ module Payments
       private
 
       def stat_band
-        cur        = @stats[:currency] || "GHS"
-        total_paid = @stats[:total_paid].to_i
-        in_flight  = @stats[:in_flight].to_i
-        failed_30d = @stats[:failed_30d].to_i
+        cur             = @stats[:currency] || "GHS"
+        total_paid      = @stats[:total_paid].to_i
+        total_fees_paid = @stats[:total_fees_paid].to_i
+        in_flight       = @stats[:in_flight].to_i
+        failed_30d      = @stats[:failed_30d].to_i
 
-        render UI::Grid.new(columns: 3) do
-          stat_cell("Total paid", format_money(total_paid, currency: cur), sub: "Successfully disbursed")
-          stat_cell("In-flight",  in_flight.to_s,  sub: "Pending dispatch")
+        render UI::Grid.new(columns: 4) do
+          stat_cell("Total paid",   format_money(total_paid, currency: cur),      sub: "Successfully disbursed")
+          stat_cell("Fees paid",    format_money(total_fees_paid, currency: cur), sub: "Disbursement fees charged")
+          stat_cell("In-flight",    in_flight.to_s,                               sub: "Pending dispatch")
           stat_cell("Failed (30d)", failed_30d.to_s, sub: failed_30d.zero? ? "No failures" : "In last 30 days")
         end
       end
@@ -67,16 +69,17 @@ module Payments
           records:       @disbursements,
           empty_message: "No disbursements found."
         ) do |t|
-          t.column("Ref") { |d| mono_text(d.payout_code.first(16)) }
+          t.column("Ref") { |d| span(class: "font-mono text-xs text-gray-700") { plain d.payout_code.first(16) } }
           t.column("Recipient") { |d| plain d.recipient_name.to_s.presence || "—" }
           t.column("Amount") { |d| plain d.formatted_amount }
+          t.column("Fee") { |d| plain d.fee_amount > 0 ? d.formatted_fee_amount : "—" }
           t.column("Kind") do |d|
             kind = d.destination_type == "bank" ? "Bank" : "Mobile Money"
             cls  = d.destination_type == "bank" ? STATUS_NEUTRAL : STATUS_INFO
             span(class: "#{cls} #{BADGE}") { plain kind }
           end
           t.column("Status") { |d| render UI::StatusBadge.new(status: d.state) }
-          t.column("Date")   { |d| plain fmt_date(d.last_applied_at) }
+          t.column("Date")   { |d| plain d.last_applied_at&.strftime("%d %b %Y") || "—" }
 
           t.actions do |d|
             a(href: disbursement_path(d.payout_code), class: DROPDOWN_ITEM) do
@@ -87,9 +90,6 @@ module Payments
         end
       end
 
-      def mono_text(text)
-        span(class: "font-mono text-xs text-gray-700") { plain text }
-      end
     end
   end
 end

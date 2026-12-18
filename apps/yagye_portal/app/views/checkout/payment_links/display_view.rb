@@ -7,8 +7,9 @@ module Checkout
 
       CURRENCY_SYMBOLS = { "GHS" => "GH₵", "NGN" => "₦", "KES" => "KSh", "XOF" => "CFA", "USD" => "$" }.freeze
 
-      def initialize(link:)
-        @link = link
+      def initialize(link:, checkout_config: {})
+        @link            = link
+        @checkout_config = checkout_config || {}
       end
 
       def view_template
@@ -86,7 +87,8 @@ module Checkout
       def merchant_header
         saved_logo    = @link.dig("checkout_layout", "logo_url").to_s
         base_name     = current_user.active_membership&.merchant_name.to_s.presence || "Your business"
-        merchant_name = @link.dig("checkout_layout", "business_name").presence || base_name
+        cl            = @link.dig("checkout_layout") || {}
+        merchant_name = @checkout_config["display_name"].presence || cl["business_name"].presence || base_name
         initials      = merchant_name.split.first(2).map { |w| w[0].upcase }.join
 
         div(class: "flex flex-col items-center gap-[10px] px-8 pt-8 pb-5") do

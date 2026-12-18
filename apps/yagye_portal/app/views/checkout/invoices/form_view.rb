@@ -92,6 +92,11 @@ module Checkout
             }
             .composer-row input:focus { box-shadow: none; }
             .inv-preview { font-family: 'Inter', -apple-system, sans-serif; }
+            .pl-panel-grid{display:grid;grid-template-rows:0fr;transition:grid-template-rows 220ms cubic-bezier(.4,0,.2,1)}
+            .pl-panel-grid.pl-open{grid-template-rows:1fr}
+            .pl-panel-grid>.pl-panel-inner{overflow:hidden;min-height:0}
+            .pl-panel-chevron{transition:transform 220ms cubic-bezier(.4,0,.2,1);color:#d1d5db}
+            .pl-panel-chevron.pl-open{transform:rotate(90deg)}
           ))
         end
       end
@@ -183,7 +188,7 @@ module Checkout
         div(
           class: "absolute top-5 left-5 z-20 w-[340px] flex flex-col " \
                  "bg-white border border-gray-200/70 rounded-2xl overflow-hidden " \
-                 "max-h-[calc(100%-40px)] " \
+                 "h-[calc(100%-40px)] " \
                  "shadow-[0_8px_32px_rgba(0,0,0,0.07),0_2px_8px_rgba(0,0,0,0.04)] " \
                  "transition-transform duration-[240ms] ease-in-out",
           data:  { invoice_compose_target: "editorPanel" }
@@ -202,26 +207,44 @@ module Checkout
           end
           div(class: "h-px bg-gray-100 flex-shrink-0 mx-3")
 
-          div(class: "flex-1 min-h-0 overflow-y-auto") do
+          div(class: "flex-1 min-h-0 overflow-y-auto", data: { controller: "payment-link-panel" }) do
             errors_section if @errors.any?
             section_divider if @errors.any?
-            pdf_upload_section
+            form_section(id: "pdf", title: "Import from PDF", open: true) { pdf_upload_section }
             section_divider
-            bill_to_section
+            form_section(id: "bill-to", title: "Bill to", open: true) { bill_to_section }
             section_divider
-            line_items_section
+            form_section(id: "line-items", title: "Line items", open: true) { line_items_section }
             section_divider
-            notes_terms_section
+            form_section(id: "notes-terms", title: "Notes & Terms", open: false) { notes_terms_section }
             section_divider
-            invoice_details_section
+            form_section(id: "details", title: "Invoice details", open: false) { invoice_details_section }
             section_divider
-            send_options_section
+            form_section(id: "send-options", title: "Collect from payer", open: false) { send_options_section }
           end
         end
       end
 
       def section_divider
         div(class: "h-px bg-gray-100 mx-3")
+      end
+
+      def form_section(id:, title:, open: false, &block)
+        div do
+          button(
+            type: "button",
+            class: "w-full flex items-center gap-2 px-4 py-2.5 hover:bg-gray-50/60 transition-colors text-left",
+            data: { action: "payment-link-panel#toggleSection", section: id }
+          ) do
+            span(class: "pl-panel-chevron #{"pl-open" if open} flex-shrink-0", data: { chevron: id }) do
+              raw safe('<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>')
+            end
+            span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400") { plain title }
+          end
+          div(class: "pl-panel-grid #{"pl-open" if open}", data: { content: id }) do
+            div(class: "pl-panel-inner") { yield }
+          end
+        end
       end
 
       # ── Errors ───────────────────────────────────────────────────────────────
@@ -327,7 +350,6 @@ module Checkout
 
       def bill_to_section
         div(class: "px-4 pt-3 pb-4") do
-          p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-2") { plain "Bill to" }
           input(
             type:        "text",
             name:        "customer_reference",
@@ -346,8 +368,6 @@ module Checkout
 
       def line_items_section
         div(class: "px-4 pt-3 pb-4") do
-          p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-3") { plain "Line items" }
-
           div(data: { invoice_compose_target: "rowList" }) do
             fill_rows.each_with_index do |row, i|
               div(class: "composer-sep h-px bg-gray-50 my-3") if i > 0
@@ -415,7 +435,6 @@ module Checkout
 
       def notes_terms_section
         div(class: "px-4 pt-3 pb-4") do
-          p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-3") { plain "Notes & Terms" }
           div(class: "flex flex-col gap-2.5") do
             div do
               span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Notes" }
@@ -445,7 +464,6 @@ module Checkout
 
       def invoice_details_section
         div(class: "px-4 pt-3 pb-5") do
-          p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-3") { plain "Invoice details" }
           div(class: "flex flex-col gap-2.5") do
             div do
               span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Invoice #" }
@@ -524,10 +542,6 @@ module Checkout
 
       def send_options_section
         div(class: "px-4 pt-3 pb-5") do
-          p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[6px]") { plain "Collect from payer" }
-          p(class: "text-[10.5px] text-gray-400 mb-3 leading-snug") do
-            plain "Optional fields shown on the payment page."
-          end
           div(class: "flex flex-col gap-[6px]") do
             fm_collect_check("collect_email", "Email address")
             fm_collect_check("collect_phone", "Phone number")

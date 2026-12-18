@@ -11,9 +11,17 @@ export default class extends Controller {
     this.threadId   = null
     this.pendingCsv = null
     this.ensureStyles()
+
+    if (this._onChatPage()) {
+      this.panelTarget?.classList.add("translate-x-full")
+      localStorage.removeItem("ai_panel_open")
+    }
+
     this._onTurboLoad = () => {
-      if (this.isOpen && this._onChatPage()) {
-        this.close()
+      if (this._onChatPage()) {
+        if (this.isOpen) this.close()
+        this.panelTarget?.classList.add("translate-x-full")
+        localStorage.removeItem("ai_panel_open")
       } else if (this.isOpen) {
         this._pushShell(true)
       }
@@ -55,6 +63,7 @@ export default class extends Controller {
   toggle() { this.isOpen ? this.close() : this.open() }
 
   open() {
+    if (this._onChatPage()) return
     this.isOpen = true
     this._pushShell(true)
     localStorage.setItem("ai_panel_open", "1")
