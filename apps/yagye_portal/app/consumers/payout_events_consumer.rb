@@ -17,7 +17,9 @@ class PayoutEventsConsumer < ApplicationConsumer
     "awaiting_funds" => 2,
     "reserving"      => 3,
     "submitted"      => 4,
+    "dispatched"     => 4,
     "paid"           => 5,
+    "completed"      => 5,
     "failed"         => 5,
     "returned"       => 5,
     "cancelled"      => 5
