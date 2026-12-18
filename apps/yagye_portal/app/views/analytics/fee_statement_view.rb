@@ -17,28 +17,29 @@ module Analytics
     }.freeze
 
     METHOD_TYPE_COLORS = {
-      "mobile_money"  => "#3D47F5",
+      "mobile_money"  => UI::Theme::BRAND,
       "card"          => "#8b5cf6",
       "bank_transfer" => "#06b6d4"
     }.freeze
 
-    FALLBACK_CHART_COLORS = %w[#3D47F5 #8b5cf6 #06b6d4 #d97706 #ec4899 #10b981 #f97316].freeze
+    FALLBACK_CHART_COLORS = [UI::Theme::BRAND, "#8b5cf6", "#06b6d4", UI::Theme::AMBER, "#ec4899", "#10b981", "#f97316"].freeze
 
     CURRENCY_PREFIXES = { "GHS" => "GH₵", "USD" => "$", "EUR" => "€", "GBP" => "£" }.freeze
 
-    def initialize(rows:, total_fees:, from:, to:, currency:, query: nil, has_custom_range: false, internal_staff: false, momo_breakdown: nil, card_breakdown: nil, orch_rows: [], orch_total_fees: 0)
-      @rows             = rows
-      @total_fees       = total_fees
-      @orch_rows        = orch_rows
-      @orch_total_fees  = orch_total_fees
-      @from             = from
-      @to               = to
-      @currency         = currency
-      @query            = query
-      @has_custom_range = has_custom_range
-      @internal_staff   = internal_staff
-      @momo_breakdown   = momo_breakdown
-      @card_breakdown   = card_breakdown
+    def initialize(rows:, total_fees:, from:, to:, currency:, query: nil, has_custom_range: false, internal_staff: false, momo_breakdown: nil, card_breakdown: nil, orch_rows: [], orch_total_fees: 0, disbursement_total: 0)
+      @rows               = rows
+      @total_fees         = total_fees
+      @orch_rows          = orch_rows
+      @orch_total_fees    = orch_total_fees
+      @disbursement_total = disbursement_total
+      @from               = from
+      @to                 = to
+      @currency           = currency
+      @query              = query
+      @has_custom_range   = has_custom_range
+      @internal_staff     = internal_staff
+      @momo_breakdown     = momo_breakdown
+      @card_breakdown     = card_breakdown
     end
 
     def view_template
@@ -57,6 +58,7 @@ module Analytics
         chart_section
         fees_table
         orchestration_section
+        disbursement_fee_section
       end
     end
 
@@ -274,6 +276,28 @@ module Analytics
               span(class: "#{BADGE_XS} #{STATUS_NEUTRAL}") { plain "#{pct}%" }
             end
           end
+        end
+      end
+    end
+
+    def disbursement_fee_section
+      return if @disbursement_total.zero?
+
+      div(class: "mt-6") do
+        div(class: "flex items-center gap-2.5 mb-1") do
+          p(class: TYPE_TITLE) { plain "Disbursement fees" }
+        end
+        p(class: "#{TYPE_CAPTION} mb-4 max-w-2xl") do
+          plain "Fees charged on merchant-initiated disbursements to sub-party recipients. " \
+                "Deducted from the merchant's settlement balance at the time of payout."
+        end
+
+        render UI::Grid.new(columns: 3) do
+          stat_cell(
+            @internal_staff ? "Disbursement fees collected" : "Disbursement fees paid",
+            format_money(@disbursement_total, currency: @currency),
+            sub: "Total fees on paid disbursements in this period"
+          )
         end
       end
     end

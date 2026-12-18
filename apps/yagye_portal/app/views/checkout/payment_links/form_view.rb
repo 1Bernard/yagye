@@ -35,6 +35,7 @@ module Checkout
       @mode                  = mode
       @checkout_config       = checkout_config
       @default_charge_bearer = checkout_config["default_charge_bearer"].to_s.presence_in(%w[merchant customer]) || "merchant"
+      @open_all              = errors.any?
     end
 
     def view_template
@@ -50,6 +51,7 @@ module Checkout
         hide_topbar:  true
       ) do
         canvas_styles
+        accordion_styles
 
         div(
           class: "relative h-full overflow-hidden",
@@ -82,6 +84,39 @@ module Checkout
             background-color: #f8fafc;
             background-image: radial-gradient(circle, #d1d5db 1px, transparent 1px);
             background-size: 24px 24px;
+          }
+        ))
+      end
+    end
+
+    def accordion_styles
+      style do
+        raw safe(%(
+          .pl-acc-grid {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows 220ms cubic-bezier(0.4,0,0.2,1);
+          }
+          .pl-acc-grid.pl-open {
+            grid-template-rows: 1fr;
+          }
+          .pl-acc-grid > .pl-acc-inner {
+            overflow: hidden;
+            min-height: 0;
+          }
+          .pl-acc-chevron {
+            transition: transform 220ms cubic-bezier(0.4,0,0.2,1);
+            flex-shrink: 0;
+          }
+          .pl-acc-chevron.pl-open {
+            transform: rotate(90deg);
+          }
+          .pl-acc-summary {
+            transition: opacity 180ms ease;
+          }
+          .pl-acc-summary.pl-hidden {
+            opacity: 0;
+            pointer-events: none;
           }
         ))
       end
@@ -131,7 +166,6 @@ module Checkout
     # ── Left editor panel ────────────────────────────────────────────────────
 
     def editor_panel
-      # Floating reopen trigger — visible only when panel is collapsed
       button(
         type:  "button",
         title: "Open editor",
@@ -155,7 +189,7 @@ module Checkout
         data:  { payment_link_compose_target: "editorPanel" }
       ) do
         div(class: "flex items-center px-4 pt-[14px] pb-[10px] flex-shrink-0") do
-          p(class: "text-[11px] font-bold uppercase tracking-[0.1em] text-gray-500") { plain "Payment link" }
+          p(class: "text-[10px] font-bold uppercase tracking-[0.12em] text-gray-400") { plain "Payment link" }
           button(
             type:  "button",
             title: "Collapse panel",
@@ -179,17 +213,56 @@ module Checkout
               end
             end
           end
+
+          # Link details — always open (required fields)
           link_details_section
+
           section_divider
-          collect_section
+
+          # Collapsible sections
+          acc_section(
+            id:      "collect",
+            title:   "Collect from customer",
+            summary: "None",
+            open:    @open_all
+          ) { collect_section_body }
+
           section_divider
-          usage_section
+
+          acc_section(
+            id:      "usage",
+            title:   "Usage & expiry",
+            summary: "Unlimited · No expiry",
+            open:    @open_all
+          ) { usage_section_body }
+
           section_divider
-          charge_bearer_section
+
+          acc_section(
+            id:      "fee",
+            title:   "Transaction fee",
+            summary: @default_charge_bearer == "customer" ? "Customer pays" : "Merchant absorbs",
+            open:    @open_all
+          ) { charge_bearer_section_body }
+
           section_divider
-          escrow_section
+
+          acc_section(
+            id:      "escrow",
+            title:   "Trust Hold",
+            summary: "Off",
+            badge:   "NEW",
+            open:    @open_all
+          ) { escrow_section_body }
+
           section_divider
-          brand_section
+
+          acc_section(
+            id:      "brand",
+            title:   "Appearance",
+            summary: @checkout_config["brand_colour"].presence || BRAND,
+            open:    @open_all
+          ) { brand_section_body }
         end
       end
     end
@@ -198,15 +271,77 @@ module Checkout
       div(class: "h-px bg-gray-100 mx-3")
     end
 
-    # ── Link details ──────────────────────────────────────────────────────────
+    # Renders an accordion section with animated height and a live summary line
+    def acc_section(id:, title:, summary:, badge: nil, open: false)
+      open_cls = open ? "pl-open" : ""
+
+      div do
+        # Toggle button (the section header)
+        button(
+          type:  "button",
+          class: "pl-acc-btn w-full flex items-center gap-[9px] px-4 py-3 hover:bg-gray-50/70 " \
+                 "transition-colors text-left group",
+          data:  {
+            action:     "click->payment-link-compose#toggleSection",
+            pl_section: id
+          }
+        ) do
+          # Chevron — rotates when open
+          span(
+            class: "pl-acc-chevron #{open_cls} flex-shrink-0 flex w-[12px] h-[12px] " \
+                   "text-gray-300 group-hover:text-gray-500 transition-colors",
+            data:  { pl_chevron: id }
+          ) do
+            render UI::Icon.new(:chev_right, class: "w-full h-full")
+          end
+
+          # Section title — readable mixed-case, clearly a heading not a label
+          span(class: "text-[12.5px] font-semibold text-gray-700 group-hover:text-gray-900 transition-colors leading-none") do
+            plain title
+          end
+
+          if badge
+            span(class: "text-[9px] font-bold uppercase tracking-[0.06em] px-[6px] py-[2px] " \
+                        "rounded-full bg-amber-50 text-amber-600 ml-0.5") do
+              plain badge
+            end
+          end
+
+          # Live summary — fades out when section is open
+          span(
+            class: "pl-acc-summary #{open ? "pl-hidden" : ""} ml-auto text-[11px] " \
+                   "text-gray-400 truncate max-w-[110px] flex-shrink-0",
+            data:  { pl_summary: id, payment_link_compose_target: "#{id}Summary" }
+          ) { plain summary }
+        end
+
+        # Animated content wrapper
+        div(
+          class: "pl-acc-grid #{open_cls}",
+          data:  { pl_content: id }
+        ) do
+          div(class: "pl-acc-inner") do
+            div(class: "pb-4") do
+              yield
+            end
+          end
+        end
+      end
+    end
+
+    # ── Link details (always visible) ────────────────────────────────────────
 
     def link_details_section
       div(class: "px-4 pt-3 pb-4") do
-        p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-3") { plain "Link details" }
+        div(class: "flex items-center gap-2 mb-3") do
+          p(class: "text-[12.5px] font-semibold text-gray-800 leading-none") { plain "Link details" }
+          span(class: "text-[9px] font-bold uppercase tracking-[0.06em] px-[6px] py-[2px] " \
+                      "rounded-full bg-[#3D47F5]/[0.08] text-[#3D47F5]") { plain "Required" }
+        end
         div(class: "flex flex-col gap-2.5") do
           # Description
           div do
-            span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Description" }
+            span(class: label_cls) { plain "Description" }
             input(
               type:        "text",
               name:        "description",
@@ -219,16 +354,16 @@ module Checkout
 
           # Kind — radio cards
           div do
-            span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Payment type" }
+            span(class: label_cls) { plain "Payment type" }
             div(class: "grid grid-cols-2 gap-1.5") do
-              kind_card("fixed_amount",      "Fixed",      "Set amount",         checked: true)
-              kind_card("customer_specified", "Open",       "Customer enters")
+              kind_card("fixed_amount",       "Fixed",  "Set amount",     checked: true)
+              kind_card("customer_specified",  "Open",   "Customer enters")
             end
           end
 
           # Amount (shown for fixed only)
           div(data: { payment_link_compose_target: "amountRow" }) do
-            span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Amount" }
+            span(class: label_cls) { plain "Amount" }
             input(
               type:        "number",
               name:        "amount",
@@ -243,7 +378,7 @@ module Checkout
 
           # Currency
           div do
-            span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Currency" }
+            span(class: label_cls) { plain "Currency" }
             select(
               name:  "currency",
               class: "#{panel_input_cls} appearance-none cursor-pointer",
@@ -257,7 +392,7 @@ module Checkout
 
           # Discount (optional)
           div do
-            span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Discount (optional)" }
+            span(class: label_cls) { plain "Discount (optional)" }
             input(
               type:        "number",
               name:        "discount_amount",
@@ -295,19 +430,13 @@ module Checkout
       end
     end
 
-    # ── Collect from customer ─────────────────────────────────────────────────
+    # ── Section bodies (rendered inside accordion wrappers) ──────────────────
 
-    def collect_section
-      div(class: "px-4 pt-3 pb-4") do
-        p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[6px]") { plain "Collect from customer" }
-        p(class: "text-[10.5px] text-gray-400 mb-3 leading-snug") do
-          plain "Optional fields shown on the checkout page."
-        end
-        div(class: "flex flex-col gap-[6px]") do
-          collect_toggle("collect_email", "Email address")
-          collect_toggle("collect_phone", "Phone number")
-          collect_toggle("collect_name",  "Full name")
-        end
+    def collect_section_body
+      div(class: "px-4 flex flex-col gap-[6px]") do
+        collect_toggle("collect_email", "Email address")
+        collect_toggle("collect_phone", "Phone number")
+        collect_toggle("collect_name",  "Full name")
       end
     end
 
@@ -320,7 +449,7 @@ module Checkout
           value: "1",
           id:    name,
           class: "w-[14px] h-[14px] rounded flex-shrink-0 accent-[#3D47F5] cursor-pointer",
-          data:  { action: "change->payment-link-compose#syncPreview" }
+          data:  { action: "change->payment-link-compose#syncCollect" }
         )
         label(for: name,
               class: "block text-[12px] font-semibold text-gray-800 cursor-pointer leading-tight") do
@@ -329,122 +458,94 @@ module Checkout
       end
     end
 
-    # ── Usage ─────────────────────────────────────────────────────────────────
+    def usage_section_body
+      div(class: "px-4 flex flex-col gap-2.5") do
+        div(class: "flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] border border-gray-100 " \
+                   "hover:border-gray-200 transition-colors") do
+          input(
+            type:    "checkbox",
+            name:    "reusable",
+            value:   "1",
+            id:      "reusable",
+            class:   "w-[14px] h-[14px] rounded flex-shrink-0 accent-[#3D47F5] cursor-pointer",
+            checked: true,
+            data:    { action: "change->payment-link-compose#syncUsage" }
+          )
+          div do
+            label(for: "reusable",
+                  class: "block text-[12px] font-semibold text-gray-800 cursor-pointer leading-tight") do
+              plain "Allow multiple uses"
+            end
+            p(class: "text-[10.5px] text-gray-400") { plain "Uncheck for single-use" }
+          end
+        end
 
-    def usage_section
-      div(class: "px-4 pt-3 pb-5") do
-        p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-3") { plain "Usage & expiry" }
-        div(class: "flex flex-col gap-2.5") do
-          # Reusable toggle
-          div(class: "flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] border border-gray-100 " \
-                     "hover:border-gray-200 transition-colors") do
+        div(data: { payment_link_compose_target: "maxUsesRow" }) do
+          span(class: label_cls) { plain "Maximum uses" }
+          input(
+            type:        "number",
+            name:        "max_uses",
+            min:         "1",
+            placeholder: "Leave blank for unlimited",
+            class:       "#{panel_input_cls} tabular-nums",
+            data:        { action: "input->payment-link-compose#syncUsage" }
+          )
+        end
+
+        div do
+          span(class: label_cls) { plain "Link expiry" }
+          input(
+            type:        "text",
+            name:        "expires_at",
+            placeholder: "Pick a date & time",
+            class:       panel_input_cls,
+            data: {
+              controller:              "flatpickr",
+              flatpickr_date_format:   "Y-m-d H:i",
+              flatpickr_alt_format:    "M j, Y, h:i K",
+              flatpickr_enable_time:   "true",
+              flatpickr_min_date:      "today",
+              action:                  "change->payment-link-compose#syncUsage"
+            }
+          )
+          p(class: "text-[10.5px] text-gray-400 mt-[5px]") { plain "Optional — link stops working after this date." }
+        end
+      end
+    end
+
+    def charge_bearer_section_body
+      div(class: "px-4 flex flex-col gap-2") do
+        [
+          ["merchant", "Merchant absorbs fee", "You pay the fee — customer sees only the original amount."],
+          ["customer", "Customer pays fee",    "Fee is added to the total — customer sees a breakdown at checkout."]
+        ].each do |value, label, hint|
+          div(
+            class: "flex items-start gap-2.5 px-3 py-2.5 rounded-[10px] border border-gray-100 " \
+                   "hover:border-gray-200 transition-colors cursor-pointer"
+          ) do
             input(
-              type:  "checkbox",
-              name:  "reusable",
-              value: "1",
-              id:    "reusable",
-              class: "w-[14px] h-[14px] rounded flex-shrink-0 accent-[#3D47F5] cursor-pointer",
-              checked: true,
-              data:  { action: "change->payment-link-compose#syncPreview" }
+              type:    "radio",
+              name:    "charge_bearer",
+              value:   value,
+              id:      "charge_bearer_#{value}",
+              checked: (value == @default_charge_bearer) || nil,
+              class:   "mt-0.5 w-[14px] h-[14px] flex-shrink-0 accent-[#3D47F5] cursor-pointer",
+              data:    { action: "change->payment-link-compose#syncFee" }
             )
             div do
-              label(for: "reusable",
-                    class: "block text-[12px] font-semibold text-gray-800 cursor-pointer leading-tight") do
-                plain "Allow multiple uses"
-              end
-              p(class: "text-[10.5px] text-gray-400") { plain "Uncheck for single-use" }
-            end
-          end
-
-          # Max uses (shown when reusable)
-          div(data: { payment_link_compose_target: "maxUsesRow" }) do
-            span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") do
-              plain "Maximum uses"
-            end
-            input(
-              type:        "number",
-              name:        "max_uses",
-              min:         "1",
-              placeholder: "Leave blank for unlimited",
-              class:       "#{panel_input_cls} tabular-nums"
-            )
-          end
-
-          # Expiry
-          div do
-            span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") do
-              plain "Link expiry"
-            end
-            input(
-              type:        "text",
-              name:        "expires_at",
-              placeholder: "Pick a date & time",
-              class:       panel_input_cls,
-              data: {
-                controller:              "flatpickr",
-                flatpickr_date_format:   "Y-m-d H:i",
-                flatpickr_alt_format:    "M j, Y, h:i K",
-                flatpickr_enable_time:   "true",
-                flatpickr_min_date:      "today"
-              }
-            )
-            p(class: "text-[10.5px] text-gray-400 mt-[5px]") { plain "Optional — link stops working after this date." }
-          end
-        end
-      end
-    end
-
-    # ── Fee bearer ──────────────────────────────────────────────────────────
-
-    def charge_bearer_section
-      div(class: "px-4 pt-3 pb-5") do
-        p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[6px]") { plain "Transaction fee" }
-        p(class: "text-[10.5px] text-gray-400 mb-3 leading-snug") do
-          plain "Choose who pays Yagye's processing fee on each transaction."
-        end
-
-        div(class: "flex flex-col gap-2") do
-          [
-            ["merchant", "Merchant absorbs fee", "You pay the fee — customer sees only the original amount."],
-            ["customer", "Customer pays fee",    "Fee is added to the total — customer sees a breakdown at checkout."]
-          ].each do |value, label, hint|
-            div(
-              class: "flex items-start gap-2.5 px-3 py-2.5 rounded-[10px] border border-gray-100 " \
-                     "hover:border-gray-200 transition-colors cursor-pointer"
-            ) do
-              input(
-                type:    "radio",
-                name:    "charge_bearer",
-                value:   value,
-                id:      "charge_bearer_#{value}",
-                checked: (value == @default_charge_bearer) || nil,
-                class:   "mt-0.5 w-[14px] h-[14px] flex-shrink-0 accent-[#3D47F5] cursor-pointer",
-                data:    { action: "change->payment-link-compose#syncFeePreview" }
-              )
-              div do
-                label(
-                  for:   "charge_bearer_#{value}",
-                  class: "block text-[12px] font-semibold text-gray-800 cursor-pointer leading-tight"
-                ) { plain label }
-                p(class: "text-[10.5px] text-gray-400 mt-0.5") { plain hint }
-              end
+              label(
+                for:   "charge_bearer_#{value}",
+                class: "block text-[12px] font-semibold text-gray-800 cursor-pointer leading-tight"
+              ) { plain label }
+              p(class: "text-[10.5px] text-gray-400 mt-0.5") { plain hint }
             end
           end
         end
       end
     end
 
-    # ── Trust Hold (Escrow) ──────────────────────────────────────────────────
-
-    def escrow_section
-      div(class: "px-4 pt-3 pb-5") do
-        div(class: "flex items-center gap-2 mb-[6px]") do
-          p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400") { plain "Trust Hold" }
-          span(
-            class: "text-[9px] font-semibold px-[6px] py-[1px] rounded-full " \
-                   "bg-amber-50 text-amber-600"
-          ) { plain "NEW" }
-        end
+    def escrow_section_body
+      div(class: "px-4") do
         p(class: "text-[10.5px] text-gray-400 mb-3 leading-snug") do
           plain "Hold buyer's payment in trust until they confirm receipt. " \
                 "Ideal for social commerce and goods delivery."
@@ -460,7 +561,10 @@ module Checkout
             value: "1",
             id:    "escrow_enabled",
             class: "w-[14px] h-[14px] rounded flex-shrink-0 accent-[#3D47F5] cursor-pointer",
-            data:  { action: "change->payment-link-compose#toggleEscrow", payment_link_compose_target: "escrowToggle" }
+            data:  {
+              action: "change->payment-link-compose#syncEscrow",
+              payment_link_compose_target: "escrowToggle"
+            }
           )
           div do
             label(
@@ -498,9 +602,7 @@ module Checkout
 
     def escrow_number_field(field_name, label_text, unit, default_val, hint_text)
       div do
-        span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") do
-          plain label_text
-        end
+        span(class: label_cls) { plain label_text }
         div(class: "flex items-center gap-2") do
           input(
             type:  "number",
@@ -516,138 +618,121 @@ module Checkout
       end
     end
 
-    # ── Brand / appearance ───────────────────────────────────────────────────
-
-    def brand_section
-      div(class: "px-4 pt-3 pb-5") do
-        p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-3") { plain "Appearance" }
-        div(class: "flex flex-col gap-2.5") do
-          # Brand colour
-          div do
-            span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") do
-              plain "Brand colour"
-            end
-            div(class: "flex items-center gap-2") do
-              input(
-                type:  "color",
-                name:  "checkout_config[brand_colour]",
-                value: @checkout_config["brand_colour"].presence || "#3D47F5",
-                class: "w-8 h-8 rounded-lg border border-gray-200 cursor-pointer p-[2px] bg-white flex-shrink-0",
-                data:  { action: "input->payment-link-compose#syncBrand" }
-              )
-              input(
-                type:        "text",
-                name:        "checkout_config[brand_colour_text]",
-                value:       @checkout_config["brand_colour"].presence || "#3D47F5",
-                placeholder: "#3D47F5",
-                class:       "#{panel_input_cls} font-mono uppercase",
-                style:       "width: 100px; flex-shrink: 0",
-                data:        { payment_link_compose_target: "brandHex",
-                               action: "input->payment-link-compose#syncBrandHex" }
-              )
-              span(class: "text-[10.5px] text-gray-400 leading-tight") do
-                plain "Buttons, highlights"
-              end
-            end
-          end
-
-          # Display name
-          div do
-            span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") do
-              plain "Display name"
-            end
+    def brand_section_body
+      div(class: "px-4 flex flex-col gap-2.5") do
+        # Brand colour
+        div do
+          span(class: label_cls) { plain "Brand colour" }
+          div(class: "flex items-center gap-2") do
+            input(
+              type:  "color",
+              name:  "checkout_config[brand_colour]",
+              value: @checkout_config["brand_colour"].presence || BRAND,
+              class: "w-8 h-8 rounded-lg border border-gray-200 cursor-pointer p-[2px] bg-white flex-shrink-0",
+              data:  { action: "input->payment-link-compose#syncBrand" }
+            )
             input(
               type:        "text",
-              name:        "checkout_config[display_name]",
-              value:       @checkout_config["display_name"].presence,
-              placeholder: "Your business name",
-              class:       panel_input_cls,
-              data:        { action: "input->payment-link-compose#syncBrand" }
+              name:        "checkout_config[brand_colour_text]",
+              value:       @checkout_config["brand_colour"].presence || BRAND,
+              placeholder: BRAND,
+              class:       "#{panel_input_cls} font-mono uppercase",
+              style:       "width: 100px; flex-shrink: 0",
+              data:        {
+                payment_link_compose_target: "brandHex",
+                action: "input->payment-link-compose#syncBrandHex"
+              }
             )
-            p(class: "text-[10.5px] text-gray-400 mt-[4px]") do
-              plain "Shown on the checkout page and receipt"
+            span(class: "text-[10.5px] text-gray-400 leading-tight") { plain "Buttons, highlights" }
+          end
+        end
+
+        # Display name
+        div do
+          span(class: label_cls) { plain "Display name" }
+          input(
+            type:        "text",
+            name:        "checkout_config[display_name]",
+            value:       @checkout_config["display_name"].presence,
+            placeholder: "Your business name",
+            class:       panel_input_cls,
+            data:        { action: "input->payment-link-compose#syncBrand" }
+          )
+          p(class: "text-[10.5px] text-gray-400 mt-[4px]") { plain "Shown on the checkout page and receipt" }
+        end
+
+        # Font
+        div do
+          span(class: label_cls) { plain "Font" }
+          select(
+            name:  "checkout_layout[font_family]",
+            class: "#{panel_input_cls} cursor-pointer"
+          ) do
+            FONT_OPTIONS.each do |(label, value)|
+              option(value: value) { plain label }
             end
           end
+        end
 
-          # Font
-          div do
-            span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") do
-              plain "Font"
-            end
-            select(
-              name:  "checkout_layout[font_family]",
-              class: "#{panel_input_cls} cursor-pointer"
-            ) do
-              FONT_OPTIONS.each do |(label, value)|
-                option(value: value) { plain label }
-              end
+        # Checkout headline
+        div do
+          span(class: label_cls) { plain "Checkout headline" }
+          input(
+            type:        "text",
+            name:        "checkout_layout[headline]",
+            placeholder: "e.g. Support our fundraiser",
+            class:       panel_input_cls,
+            data:        { action: "input->payment-link-compose#syncHeadlinePreview" }
+          )
+          p(class: "text-[10.5px] text-gray-400 mt-[4px]") { plain "Optional tagline shown above the description" }
+        end
+
+        # Button label
+        div do
+          span(class: label_cls) { plain "Button label" }
+          select(
+            name:  "checkout_layout[cta_text]",
+            class: "#{panel_input_cls} cursor-pointer",
+            data:  { action: "change->payment-link-compose#syncCtaPreview" }
+          ) do
+            CTA_PRESETS.each do |(label, value)|
+              option(value: value) { plain label }
             end
           end
+        end
 
-          # Checkout headline
-          div do
-            span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") do
-              plain "Checkout headline"
+        # Terms & Conditions
+        div do
+          div(class: "flex items-center justify-between mb-[5px]") do
+            span(class: label_cls) { plain "Terms & Conditions" }
+            label(class: "relative inline-flex items-center cursor-pointer") do
+              input(
+                type:  "checkbox",
+                id:    "form_terms_enabled",
+                name:  "checkout_layout[terms_enabled]",
+                value: "1",
+                class: "sr-only peer",
+                data:  { action: "change->payment-link-compose#toggleFormTerms" }
+              )
+              span(class: "w-7 h-[15px] bg-gray-200 rounded-full peer peer-checked:bg-[#3D47F5] transition-colors") { }
+              span(class: "absolute left-[2px] top-[2px] w-[11px] h-[11px] bg-white rounded-full " \
+                          "transition-transform peer-checked:translate-x-[13px]") { }
             end
+          end
+          div(id: "form-terms-fields", style: "display:none", class: "flex flex-col gap-[5px] mt-[5px]") do
             input(
               type:        "text",
-              name:        "checkout_layout[headline]",
-              placeholder: "e.g. Support our fundraiser",
+              name:        "checkout_layout[terms_label]",
+              placeholder: "I agree to the Terms & Conditions",
               class:       panel_input_cls,
-              data:        { action: "input->payment-link-compose#syncHeadlinePreview" }
+              data:        { action: "input->payment-link-compose#syncTermsLabelPreview" }
             )
-            p(class: "text-[10.5px] text-gray-400 mt-[4px]") { plain "Optional tagline shown above the description" }
-          end
-
-          # Button label
-          div do
-            span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") do
-              plain "Button label"
-            end
-            select(
-              name:  "checkout_layout[cta_text]",
-              class: "#{panel_input_cls} cursor-pointer",
-              data:  { action: "change->payment-link-compose#syncCtaPreview" }
-            ) do
-              CTA_PRESETS.each do |(label, value)|
-                option(value: value) { plain label }
-              end
-            end
-          end
-
-          # Terms & Conditions
-          div do
-            div(class: "flex items-center justify-between mb-[5px]") do
-              span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400") { plain "Terms & Conditions" }
-              label(class: "relative inline-flex items-center cursor-pointer") do
-                input(
-                  type:  "checkbox",
-                  id:    "form_terms_enabled",
-                  name:  "checkout_layout[terms_enabled]",
-                  value: "1",
-                  class: "sr-only peer",
-                  data:  { action: "change->payment-link-compose#toggleFormTerms" }
-                )
-                span(class: "w-7 h-[15px] bg-gray-200 rounded-full peer peer-checked:bg-[#3D47F5] transition-colors") { }
-                span(class: "absolute left-[2px] top-[2px] w-[11px] h-[11px] bg-white rounded-full " \
-                            "transition-transform peer-checked:translate-x-[13px]") { }
-              end
-            end
-            div(id: "form-terms-fields", style: "display:none", class: "flex flex-col gap-[5px] mt-[5px]") do
-              input(
-                type:        "text",
-                name:        "checkout_layout[terms_label]",
-                placeholder: "I agree to the Terms & Conditions",
-                class:       panel_input_cls,
-                data:        { action: "input->payment-link-compose#syncTermsLabelPreview" }
-              )
-              input(
-                type:        "text",
-                name:        "checkout_layout[terms_url]",
-                placeholder: "https://yoursite.com/terms",
-                class:       panel_input_cls
-              )
-            end
+            input(
+              type:        "text",
+              name:        "checkout_layout[terms_url]",
+              placeholder: "https://yoursite.com/terms",
+              class:       panel_input_cls
+            )
           end
         end
       end
@@ -656,7 +741,7 @@ module Checkout
     # ── Preview area (right) ─────────────────────────────────────────────────
 
     def preview_area
-      bc   = @checkout_config["brand_colour"].presence || "#3D47F5"
+      bc   = @checkout_config["brand_colour"].presence || BRAND
       name = @checkout_config["display_name"].presence || "Your business"
 
       div(
@@ -677,11 +762,15 @@ module Checkout
       end
     end
 
-    # ── Shared input styles ───────────────────────────────────────────────────
+    # ── Shared helpers ───────────────────────────────────────────────────────
 
     def panel_input_cls
       "w-full h-[34px] border border-gray-200 rounded-[9px] px-2.5 text-[12.5px] " \
       "text-gray-700 bg-white outline-none focus:border-[#3D47F5] transition-colors"
+    end
+
+    def label_cls
+      "text-[9px] font-semibold uppercase tracking-[0.07em] text-gray-400 block mb-[5px]"
     end
     end
   end

@@ -8,9 +8,9 @@ module Checkout
       CURRENCY_SYMBOLS = { "GHS" => "GH₵", "NGN" => "₦", "KES" => "KSh", "XOF" => "CFA", "USD" => "$" }.freeze
 
       METHOD_META = {
-        "mobile_money"  => { label: "Mobile Money",  icon: "📱" },
-        "card"          => { label: "Card",           icon: "💳" },
-        "bank_transfer" => { label: "Bank transfer",  icon: "🏦" }
+        "mobile_money"  => { label: "Mobile Money" },
+        "card"          => { label: "Card" },
+        "bank_transfer" => { label: "Bank transfer" }
       }.freeze
 
       METHODS = [
@@ -171,26 +171,22 @@ module Checkout
           class: "absolute top-5 left-5 bottom-5 z-20 w-[320px] flex flex-col " \
                  "bg-white border border-gray-200/70 rounded-2xl overflow-hidden " \
                  "shadow-[0_8px_32px_rgba(0,0,0,0.07),0_2px_8px_rgba(0,0,0,0.04)]",
-          id:    "pl-panel"
+          id:    "pl-panel",
+          **(editable ? { data: { controller: "payment-link-panel" } } : {})
         ) do
+          panel_styles
           panel_header
 
           if editable
-            tab_nav
-            # Settings pane — analytics + read-only info + editable form
-            div(data: { panel_pane: "settings" }, class: "flex-1 overflow-y-auto") do
+            div(class: "flex-1 overflow-y-auto") do
               analytics_section
               divider
-              link_info_section
-              divider
-              methods_info_section
+              immutable_facts_row
               divider
               settings_form_section
-            end
-            # Appearance pane
-            if @can_layout
-              div(data: { panel_pane: "appearance" }, hidden: true, class: "flex-1 overflow-y-auto") do
-                layout_appearance_block
+              if @can_layout
+                divider
+                appearance_panel
               end
             end
           else
@@ -211,7 +207,7 @@ module Checkout
 
       def panel_header
         div(class: "flex items-center justify-between px-4 pt-[14px] pb-[10px] flex-shrink-0") do
-          p(class: "text-[12px] font-semibold text-gray-900 truncate max-w-[210px]") do
+          p(class: "text-[13px] font-semibold text-gray-900 truncate max-w-[210px]") do
             plain @link["description"].presence || "Payment link"
           end
           if @link["active"]
@@ -238,7 +234,7 @@ module Checkout
             button(
               type:  "button",
               class: "relative px-3 py-[8px] text-[12px] font-medium cursor-pointer border-0 bg-transparent transition-colors",
-              style: active ? "color:#3D47F5" : "color:#9ca3af",
+              style: active ? "color:#{BRAND}" : "color:#9ca3af",
               data:  { panel_tab: pane }
             ) do
               plain label
@@ -261,17 +257,185 @@ module Checkout
         div(class: "h-px bg-gray-100 flex-shrink-0 mx-3")
       end
 
+      def panel_styles
+        style do
+          raw safe(<<~CSS)
+            .pl-panel-grid{display:grid;grid-template-rows:0fr;transition:grid-template-rows 220ms cubic-bezier(.4,0,.2,1)}
+            .pl-panel-grid.pl-open{grid-template-rows:1fr}
+            .pl-panel-grid>.pl-panel-inner{overflow:hidden;min-height:0}
+            .pl-panel-chevron{transition:transform 220ms cubic-bezier(.4,0,.2,1);color:#d1d5db}
+            .pl-panel-chevron.pl-open{transform:rotate(90deg)}
+          CSS
+        end
+      end
+
+      # Collapsible section: toggle button + animated content wrapper.
+      # Yields the content (view + edit areas).
+      def panel_section(id:, title:, summary:, open: false)
+        div(class: "flex-shrink-0") do
+          button(
+            type:  "button",
+            class: "w-full flex items-center gap-2.5 px-4 py-[11px] " \
+                   "hover:bg-gray-50/70 transition-colors text-left group cursor-pointer border-0 bg-transparent",
+            data:  { action: "payment-link-panel#toggleSection", section: id }
+          ) do
+            span(class: "flex w-[13px] h-[13px] flex-shrink-0 pl-panel-chevron #{"pl-open" if open}",
+                 data:  { chevron: id }) do
+              raw safe('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" ' \
+                       'stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">' \
+                       '<polyline points="9 18 15 12 9 6"/></svg>')
+            end
+            span(class: "text-[12.5px] font-semibold text-gray-700 flex-1 group-hover:text-gray-900 transition-colors") do
+              plain title
+            end
+            span(
+              class: "text-[11px] text-gray-400 truncate max-w-[110px] transition-opacity #{"opacity-0 pointer-events-none" if open}",
+              data:  { summary: id }
+            ) { plain summary }
+          end
+
+          div(class: "pl-panel-grid #{"pl-open" if open}", data: { content: id }) do
+            div(class: "pl-panel-inner") { yield }
+          end
+        end
+      end
+
+      # Read-only display area inside a panel_section. Shows an Edit button.
+      def section_view(id, &block)
+        div(data: { view: id }, class: "px-4 pt-0 pb-4") do
+          div(class: "flex items-start gap-2") do
+            div(class: "flex-1 min-w-0") { yield }
+            button(
+              type:  "button",
+              class: "flex-shrink-0 flex items-center gap-[4px] text-[10.5px] font-medium " \
+                     "text-gray-400 hover:text-[#3D47F5] transition-colors px-2 py-1 " \
+                     "rounded-lg hover:bg-indigo-50 cursor-pointer border-0 bg-transparent mt-0.5",
+              data:  { action: "payment-link-panel#enterEdit", section: id }
+            ) do
+              raw safe('<svg xmlns="http://www.w3.org/2000/svg" class="w-[11px] h-[11px]" viewBox="0 0 24 24" ' \
+                       'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' \
+                       '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>' \
+                       '<path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>')
+              plain "Edit"
+            end
+          end
+        end
+      end
+
+      # Edit form area inside a panel_section. Hidden by default; shown by enterEdit.
+      def section_edit(id, &block)
+        div(hidden: true, data: { edit: id }, class: "px-4 pt-0 pb-4") do
+          yield
+          div(class: "flex items-center justify-end gap-2 mt-3") do
+            button(
+              type:  "button",
+              class: "text-[11.5px] font-medium text-gray-500 hover:text-gray-800 transition-colors " \
+                     "px-3 py-[6px] rounded-lg hover:bg-gray-100 cursor-pointer border-0 bg-transparent",
+              data:  { action: "payment-link-panel#cancelEdit", section: id }
+            ) { plain "Cancel" }
+            button(
+              type:  "submit",
+              class: "text-[11.5px] font-semibold text-white px-4 py-[6px] rounded-lg cursor-pointer border-0",
+              style: "background:#{BRAND}"
+            ) { plain "Save" }
+          end
+        end
+      end
+
+      # Section heading — prominent, readable, clearly a navigation-level label
       def section_label(text)
-        p(class: "text-[9px] font-bold uppercase tracking-[0.12em] text-gray-400 mb-2.5") { plain text }
+        p(class: "text-[12.5px] font-semibold text-gray-700 mb-3") { plain text }
+      end
+
+      # Field label — small all-caps, visually subordinate to section headings
+      def field_label(text)
+        span(class: "text-[9px] font-semibold uppercase tracking-[0.07em] text-gray-400 block mb-[4px]") { plain text }
       end
 
       def detail_row(label, value_text = nil, &block)
-        div(class: "flex flex-col gap-[3px] mb-[11px]") do
-          span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400") { plain label }
+        div(class: "flex flex-col gap-[4px] mb-3") do
+          field_label(label)
           if block
             div(class: "text-[12.5px] text-gray-700", &block)
           else
             p(class: "text-[12.5px] text-gray-700") { plain value_text.to_s.presence || "—" }
+          end
+        end
+      end
+
+      # ── Section summaries (shown when collapsed) ──────────────────────────────
+
+      def description_summary
+        @link["description"].presence || "No description"
+      end
+
+      def collect_summary
+        parts = []
+        parts << "Email"  if @link["collect_email"]
+        parts << "Phone"  if @link["collect_phone"]
+        parts << "Name"   if @link["collect_name"]
+        parts.any? ? parts.join(" · ") : "Nothing collected"
+      end
+
+      def usage_summary
+        limit  = @link["max_uses"].present? ? "Up to #{@link["max_uses"]}" : "Unlimited"
+        expiry = @link["expires_at"].present? ? "Has expiry" : "No expiry"
+        "#{limit} · #{expiry}"
+      end
+
+      def fee_summary
+        (@link["charge_bearer"] || "merchant") == "customer" ? "Customer pays" : "Merchant absorbs"
+      end
+
+      # ── Compact immutable facts (editable pane only) ─────────────────────────
+
+      def immutable_facts_row
+        sym     = CURRENCY_SYMBOLS.fetch(@link["currency"].to_s, @link["currency"].to_s)
+        fixed   = @link["kind"] == "fixed_amount"
+        amt     = @link["amount"].to_i
+        methods = Array(@link["allowed_methods"])
+        created = @link["inserted_at"] ? (fmt_date(Time.parse(@link["inserted_at"])) rescue nil) : nil
+
+        div(class: "mx-4 my-3 bg-gray-50 border border-gray-100 rounded-xl px-4 py-3.5") do
+          # Amount — the hero number
+          if fixed && amt > 0
+            p(class: "text-[24px] font-bold text-gray-900 tabular-nums leading-none mb-0.5") do
+              span(class: "text-[13px] font-medium text-gray-400 mr-1 align-middle") { plain sym }
+              plain fmt_num(amt)
+            end
+            p(class: "text-[11px] text-gray-400 mb-3") { plain @link["currency"].to_s }
+          else
+            p(class: "text-[16px] font-semibold text-gray-600 mb-3") { plain "Open amount" }
+          end
+
+          div(class: "h-px bg-gray-200 mb-3")
+
+          # Payment methods
+          div(class: "mb-3") do
+            span(class: "text-[9px] font-semibold uppercase tracking-[0.07em] text-gray-400 block mb-1.5") { plain "Methods" }
+            div(class: "flex flex-wrap gap-1") do
+              methods.each do |m|
+                meta = METHOD_META[m] || { label: m.humanize }
+                span(class: "text-[11px] font-medium text-gray-600 bg-white border border-gray-200 " \
+                            "px-2 py-[3px] rounded-[6px]") { plain meta[:label] }
+              end
+            end
+          end
+
+          # Created + trust hold
+          div(class: "flex items-end justify-between flex-wrap gap-2") do
+            if created
+              div do
+                span(class: "text-[9px] font-semibold uppercase tracking-[0.07em] text-gray-400 block mb-[2px]") { plain "Created" }
+                span(class: "text-[12px] text-gray-600") { plain created }
+              end
+            end
+            if @link["escrow_enabled"]
+              span(class: "inline-flex items-center px-2 py-[3px] rounded-[6px] bg-amber-50 border " \
+                          "border-amber-100 text-[10px] font-medium text-amber-700") do
+                plain "Trust hold · #{@link["escrow_auto_release_days"]}d"
+              end
+            end
           end
         end
       end
@@ -285,39 +449,44 @@ module Checkout
         rate        = views > 0 ? (completions * 100.0 / views).round : 0
 
         div(class: "px-4 pt-3 pb-4") do
-          section_label("Analytics")
+          section_label("Activity")
 
-          div(class: "grid grid-cols-3 gap-2 mb-3") do
-            analytic_stat("Views",     views.to_s,       "#3D47F5")
-            analytic_stat("Completed", completions.to_s, "#16a34a")
-            analytic_stat("Expired",   expired.to_s,     "#d97706")
+          # Stat grid — clean dividers, no colored backgrounds
+          div(class: "grid grid-cols-3 divide-x divide-gray-100 border border-gray-100 " \
+                     "rounded-xl overflow-hidden mb-3") do
+            analytic_stat("Views",     views.to_s,       nil)
+            analytic_stat("Completed", completions.to_s, GREEN)
+            analytic_stat("Expired",   expired.to_s,     views > 0 && expired > 0 ? AMBER : nil)
           end
 
           if views > 0
             div(class: "flex items-center gap-2 mb-1.5") do
-              span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400") { plain "Conversion" }
+              span(class: "text-[9px] font-semibold uppercase tracking-[0.07em] text-gray-400") { plain "Conversion" }
               span(class: "ml-auto text-[12px] font-bold tabular-nums",
-                   style: "color:#{rate >= 50 ? "#16a34a" : rate >= 20 ? "#d97706" : "#dc2626"}") do
+                   style: "color:#{rate >= 50 ? GREEN : rate >= 20 ? AMBER : "#6b7280"}") do
                 plain "#{rate}%"
               end
             end
-            div(class: "w-full h-1 rounded-full overflow-hidden bg-gray-100") do
-              div(class: "h-full rounded-full",
-                  style: "width:#{rate}%;background:#{rate >= 50 ? "#16a34a" : rate >= 20 ? "#d97706" : "#dc2626"}")
+            div(class: "w-full h-[3px] rounded-full overflow-hidden bg-gray-100") do
+              div(class: "h-full rounded-full transition-all",
+                  style: "width:#{rate}%;background:#{rate >= 50 ? GREEN : rate >= 20 ? AMBER : "#9ca3af"}")
             end
           else
-            p(class: "text-[11px] text-gray-400 italic") { plain "Share the link to see activity here." }
+            div(class: "text-center py-1") do
+              p(class: "text-[11.5px] text-gray-500 mb-[2px]") { plain "No activity yet" }
+              p(class: "text-[10.5px] text-gray-400") { plain "Share the link to see views and completions." }
+            end
           end
         end
       end
 
       def analytic_stat(label_text, value, color)
-        div(class: "flex flex-col items-center gap-[3px] rounded-[10px] py-[10px]",
-            style: "background:#{color}0d;border:1px solid #{color}20") do
-          span(class: "text-[18px] font-extrabold tabular-nums leading-tight", style: "color:#{color}") do
-            plain value
-          end
-          span(class: "text-[8.5px] font-bold uppercase tracking-widest text-gray-400") { plain label_text }
+        div(class: "flex flex-col items-center gap-[3px] py-[11px]") do
+          span(
+            class: "text-[20px] font-bold tabular-nums leading-none",
+            style: color ? "color:#{color}" : "color:#111827"
+          ) { plain value }
+          span(class: "text-[9px] font-semibold uppercase tracking-[0.07em] text-gray-400") { plain label_text }
         end
       end
 
@@ -330,18 +499,17 @@ module Checkout
         div(class: "px-4 pt-3 pb-4") do
           section_label("Link details")
 
-          detail_row("Description", @link["description"].presence || "—")
-
+          # Amount — the most important immutable fact
           if fixed
             detail_row("Amount") do
-              p(class: "text-[20px] font-extrabold text-gray-900 tabular-nums leading-tight") do
-                span(class: "text-[13px] font-bold text-gray-400 mr-0.5") { plain sym }
+              p(class: "text-[18px] font-bold text-gray-900 tabular-nums leading-tight") do
+                span(class: "text-[12px] font-semibold text-gray-400 mr-0.5") { plain sym }
                 plain fmt_num(@link["amount"].to_i)
               end
             end
           else
             detail_row("Payment type") do
-              span(class: "inline-flex px-2 py-[3px] rounded-[6px] text-[11.5px] font-semibold bg-gray-100 text-gray-600") do
+              span(class: "inline-flex px-2 py-[3px] rounded-[6px] text-[11.5px] font-medium bg-gray-100 text-gray-600") do
                 plain "Open amount"
               end
             end
@@ -349,26 +517,15 @@ module Checkout
 
           detail_row("Currency", "#{@link["currency"]} (#{sym})")
 
-          charge_bearer = @link["charge_bearer"] || "merchant"
-          detail_row("Fee bearer") do
-            if charge_bearer == "customer"
-              span(class: "text-[11px] font-semibold text-blue-600 bg-blue-50 border border-blue-100 px-2 py-[3px] rounded-[6px]") { plain "Customer pays fee" }
-            else
-              span(class: "text-[11px] font-semibold text-gray-600 bg-gray-50 border border-gray-200 px-2 py-[3px] rounded-[6px]") { plain "Merchant absorbs fee" }
-            end
-          end
-
           if @link["escrow_enabled"]
-            detail_row("Escrow") do
-              div(class: "flex items-center gap-[5px]") do
-                span(class: "flex items-center gap-[4px] px-2 py-[3px] rounded-[6px] " \
-                            "bg-amber-50 border border-amber-100 text-[11px] font-semibold text-amber-700") do
-                  plain "🔒 Held in trust"
+            detail_row("Trust Hold") do
+              div(class: "flex items-center gap-[6px]") do
+                span(class: "inline-flex px-2 py-[3px] rounded-[6px] bg-amber-50 border border-amber-100 " \
+                            "text-[11.5px] font-medium text-amber-700") do
+                  plain "Held in trust"
                 end
                 release = @link["escrow_auto_release_days"]
-                if release
-                  span(class: "text-[10.5px] text-gray-400") { plain "· auto-release #{release}d" }
-                end
+                span(class: "text-[10.5px] text-gray-400") { plain "auto-release #{release}d" } if release
               end
             end
           end
@@ -387,12 +544,11 @@ module Checkout
         div(class: "px-4 pt-3 pb-4") do
           section_label("Payment methods")
           if methods.any?
-            div(class: "flex flex-wrap gap-[6px]") do
+            div(class: "flex flex-wrap gap-[5px]") do
               methods.each do |m|
-                meta = METHOD_META[m] || { label: m.humanize, icon: "•" }
-                span(class: "flex items-center gap-[5px] px-2.5 py-[5px] rounded-[8px] " \
-                            "bg-gray-50 border border-gray-100 text-[11.5px] font-medium text-gray-700") do
-                  span(class: "text-[13px]") { plain meta[:icon] }
+                meta = METHOD_META[m] || { label: m.humanize }
+                span(class: "px-2.5 py-[5px] rounded-[8px] bg-gray-50 border border-gray-100 " \
+                            "text-[11.5px] font-medium text-gray-700") do
                   plain meta[:label]
                 end
               end
@@ -454,7 +610,7 @@ module Checkout
               end
               if max_uses
                 pct = [ (use_count.to_f / max_uses * 100).round, 100 ].min
-                fill_color = pct >= 90 ? "#ef4444" : pct >= 60 ? "#f59e0b" : "#3D47F5"
+                fill_color = pct >= 90 ? RED : pct >= 60 ? AMBER : BRAND
                 div(class: "w-full h-1 bg-gray-100 rounded-full overflow-hidden") do
                   div(class: "h-full rounded-full", style: "width:#{pct}%;background:#{fill_color}")
                 end
@@ -490,122 +646,173 @@ module Checkout
           input(type: "hidden", name: "_method",            value: "patch")
           input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
 
-          # Description
-          div(class: "px-4 pt-3 pb-4") do
-            section_label("Description")
-            textarea(
-              name:        "description",
-              rows:        "2",
-              placeholder: "e.g. School fees — Term 2",
-              class:       "#{panel_input_cls} resize-none h-auto py-2"
-            ) { plain @link["description"].to_s }
+          # ── Description ────────────────────────────────────────────────────
+          panel_section(id: :description, title: "Description", summary: description_summary, open: true) do
+            section_view(:description) do
+              p(class: "text-[12.5px] text-gray-700 leading-relaxed") do
+                plain description_summary
+              end
+            end
+
+            section_edit(:description) do
+              textarea(
+                name:        "description",
+                rows:        "2",
+                placeholder: "e.g. School fees — Term 2",
+                class:       "#{panel_input_cls} resize-none h-auto py-2"
+              ) { plain @link["description"].to_s }
+            end
           end
 
-          # Collect from customer
           divider
-          div(class: "px-4 pt-3 pb-4") do
-            section_label("Collect from customer")
-            div(class: "flex flex-col gap-[6px]") do
-              [
-                %w[collect_email Email\ address],
-                %w[collect_phone Phone\ number],
-                %w[collect_name Full\ name]
-              ].each do |name, label_text|
-                div(class: "flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] " \
-                           "border border-gray-100 hover:border-gray-200 transition-colors") do
-                  input(type:  "checkbox",
-                        name:  name,
-                        value: "1",
-                        id:    name,
-                        class: "w-[14px] h-[14px] rounded cursor-pointer flex-shrink-0",
-                        style: "accent-color:#{BRAND}",
-                        **(@link[name] ? { checked: true } : {}))
-                  label(for:   name,
-                        class: "block text-[12.5px] font-semibold text-gray-800 cursor-pointer leading-tight") do
-                    plain label_text
+
+          # ── Collect from customer ──────────────────────────────────────────
+          panel_section(id: :collect, title: "Collect from customer", summary: collect_summary) do
+            collect_fields = [
+              %w[collect_email Email\ address],
+              %w[collect_phone Phone\ number],
+              %w[collect_name Full\ name]
+            ]
+            active = collect_fields.select { |name, _| @link[name] }
+
+            section_view(:collect) do
+              if active.any?
+                div(class: "flex flex-wrap gap-[5px]") do
+                  active.each do |_, label_text|
+                    span(class: "text-[11px] font-medium text-gray-600 bg-gray-50 border border-gray-100 px-2 py-[3px] rounded-[6px]") do
+                      plain label_text
+                    end
+                  end
+                end
+              else
+                p(class: "text-[12px] text-gray-400 italic") { plain "Nothing collected" }
+              end
+            end
+
+            section_edit(:collect) do
+              div(class: "flex flex-col gap-[6px]") do
+                collect_fields.each do |name, label_text|
+                  div(class: "flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] " \
+                             "border border-gray-100 hover:border-gray-200 transition-colors") do
+                    input(type:  "checkbox",
+                          name:  name,
+                          value: "1",
+                          id:    "s_#{name}",
+                          class: "w-[14px] h-[14px] rounded cursor-pointer flex-shrink-0",
+                          style: "accent-color:#{BRAND}",
+                          **(@link[name] ? { checked: true } : {}))
+                    label(for:   "s_#{name}",
+                          class: "block text-[12.5px] font-semibold text-gray-800 cursor-pointer leading-tight") do
+                      plain label_text
+                    end
                   end
                 end
               end
             end
           end
 
-          # Usage & expiry — reusable links only
+          # ── Usage & expiry — reusable links only ──────────────────────────
           if @link["reusable"]
             divider
-            div(class: "px-4 pt-3 pb-4") do
-              section_label("Usage & expiry")
-              div(class: "flex flex-col gap-3") do
-                div do
-                  label(class: "block text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[5px]") { plain "Maximum uses" }
-                  input(type:        "number",
-                        name:        "max_uses",
-                        min:         "1",
-                        value:       @link["max_uses"],
-                        placeholder: "Leave blank for unlimited",
-                        class:       "#{panel_input_cls} tabular-nums")
-                end
-                div do
-                  label(class: "block text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[5px]") { plain "Link expiry" }
-                  expiry_val = begin
-                    @link["expires_at"].present? ? Time.parse(@link["expires_at"]).strftime("%Y-%m-%d %H:%M") : nil
-                  rescue ArgumentError, TypeError
-                    nil
-                  end
-                  input(type:        "text",
-                        name:        "expires_at",
-                        value:       expiry_val,
-                        placeholder: "Pick a date & time",
-                        class:       panel_input_cls,
-                        data: {
-                          controller:            "flatpickr",
-                          flatpickr_date_format: "Y-m-d H:i",
-                          flatpickr_alt_format:  "M j, Y, h:i K",
-                          flatpickr_enable_time: "true",
-                          flatpickr_min_date:    "today"
-                        })
-                  p(class: "text-[10.5px] text-gray-400 mt-[5px]") { plain "Optional — link stops working after this date." }
-                end
-              end
-            end
-          end
 
-          # Charge bearer
-          divider
-          div(class: "px-4 pt-3 pb-5") do
-            section_label("Transaction fee")
-            p(class: "text-[10.5px] text-gray-400 mb-3 leading-snug") do
-              plain "Who pays Yagye's processing fee on each transaction."
+            expiry_val = begin
+              @link["expires_at"].present? ? Time.parse(@link["expires_at"]).strftime("%Y-%m-%d %H:%M") : nil
+            rescue ArgumentError, TypeError
+              nil
             end
-            current_bearer = @link["charge_bearer"] || "merchant"
-            div(class: "flex flex-col gap-2") do
-              [
-                ["merchant", "Merchant absorbs fee", "You pay the fee — customer sees only the original amount."],
-                ["customer", "Customer pays fee",    "Fee is added to the total — customer sees a breakdown at checkout."]
-              ].each do |value, label, hint|
-                div(class: "flex items-start gap-2.5 px-3 py-2.5 rounded-[10px] border border-gray-100 hover:border-gray-200 transition-colors") do
-                  input_attrs = {
-                    type:  "radio",
-                    name:  "charge_bearer",
-                    value: value,
-                    id:    "edit_charge_bearer_#{value}",
-                    class: "mt-0.5 w-[14px] h-[14px] flex-shrink-0 accent-[#3D47F5] cursor-pointer"
-                  }
-                  input_attrs[:checked] = true if current_bearer == value
-                  input(**input_attrs)
+
+            panel_section(id: :usage, title: "Usage & expiry", summary: usage_summary) do
+              section_view(:usage) do
+                p(class: "text-[12.5px] text-gray-700") { plain usage_summary }
+              end
+
+              section_edit(:usage) do
+                div(class: "flex flex-col gap-3") do
                   div do
-                    label(for: "edit_charge_bearer_#{value}", class: "block text-[12px] font-semibold text-gray-800 cursor-pointer leading-tight") { plain label }
-                    p(class: "text-[10.5px] text-gray-400 mt-0.5") { plain hint }
+                    label(class: "block text-[9px] font-semibold uppercase tracking-[0.07em] text-gray-400 mb-[5px]") { plain "Maximum uses" }
+                    input(type:        "number",
+                          name:        "max_uses",
+                          min:         "1",
+                          value:       @link["max_uses"],
+                          placeholder: "Leave blank for unlimited",
+                          class:       "#{panel_input_cls} tabular-nums")
+                  end
+                  div do
+                    label(class: "block text-[9px] font-semibold uppercase tracking-[0.07em] text-gray-400 mb-[5px]") { plain "Link expiry" }
+                    input(type:        "text",
+                          name:        "expires_at",
+                          value:       expiry_val,
+                          placeholder: "Pick a date & time",
+                          class:       panel_input_cls,
+                          data: {
+                            controller:            "flatpickr",
+                            flatpickr_date_format: "Y-m-d H:i",
+                            flatpickr_alt_format:  "M j, Y, h:i K",
+                            flatpickr_enable_time: "true",
+                            flatpickr_min_date:    "today"
+                          })
+                    p(class: "text-[10.5px] text-gray-400 mt-[5px]") { plain "Optional — link stops working after this date." }
                   end
                 end
               end
             end
           end
 
-          # Actions
           divider
-          div(class: "px-4 pt-3 pb-5 flex justify-end") do
-            button(type: "submit", class: BTN_PRIMARY) { plain "Save settings" }
+
+          # ── Transaction fee ────────────────────────────────────────────────
+          current_bearer = @link["charge_bearer"] || "merchant"
+
+          panel_section(id: :fee, title: "Transaction fee", summary: fee_summary) do
+            fee_options = [
+              ["merchant", "Merchant absorbs fee", "You pay the fee — customer sees only the original amount."],
+              ["customer", "Customer pays fee",    "Fee is added to the total — customer sees a breakdown at checkout."]
+            ]
+
+            section_view(:fee) do
+              active_opt = fee_options.find { |v, _, _| v == current_bearer } || fee_options.first
+              p(class: "text-[12.5px] font-semibold text-gray-700 leading-tight mb-[2px]") { plain active_opt[1] }
+              p(class: "text-[11px] text-gray-400 leading-snug") { plain active_opt[2] }
+            end
+
+            section_edit(:fee) do
+              p(class: "text-[10.5px] text-gray-400 mb-3 leading-snug") do
+                plain "Who pays Yagye's processing fee on each transaction."
+              end
+              div(class: "flex flex-col gap-2") do
+                fee_options.each do |value, label, hint|
+                  div(class: "flex items-start gap-2.5 px-3 py-2.5 rounded-[10px] border border-gray-100 hover:border-gray-200 transition-colors") do
+                    attrs = {
+                      type:  "radio",
+                      name:  "charge_bearer",
+                      value: value,
+                      id:    "s_charge_bearer_#{value}",
+                      class: "mt-0.5 w-[14px] h-[14px] flex-shrink-0 accent-[#3D47F5] cursor-pointer"
+                    }
+                    attrs[:checked] = true if current_bearer == value
+                    input(**attrs)
+                    div do
+                      label(for: "s_charge_bearer_#{value}", class: "block text-[12px] font-semibold text-gray-800 cursor-pointer leading-tight") { plain label }
+                      p(class: "text-[10.5px] text-gray-400 mt-0.5") { plain hint }
+                    end
+                  end
+                end
+              end
+            end
           end
+        end
+      end
+
+      # ── Appearance panel (no-tab, single accordion section) ──────────────────
+
+      def appearance_panel
+        cl          = @link["checkout_layout"] || {}
+        saved_color = @checkout_config["brand_colour"].presence || cl["brand_color"].presence || "#3D47F5"
+        font_label  = FONT_OPTIONS.find { |_, v| v == cl["font_family"] }&.first || "Plus Jakarta Sans (default)"
+        summary     = "#{saved_color} · #{font_label.split(" ").first}"
+
+        panel_section(id: :appearance, title: "Appearance", summary: summary) do
+          layout_appearance_block
         end
       end
 
@@ -651,6 +858,7 @@ module Checkout
               collect_name:    @link["collect_name"],
               cta_text:        cta_text,
               escrow_enabled:  @link["escrow_enabled"],
+              charge_bearer:   @link["charge_bearer"],
               mode:            @link["mode"],
               show_label:      true,
               headline:        saved_headline,
@@ -763,7 +971,7 @@ module Checkout
         # Saved badge
         div(class: "flex justify-end px-4 pt-3 pb-0") do
           span(
-            class: "text-[10.5px] font-semibold px-[8px] py-[2px] rounded-full bg-green-50 text-green-600",
+            class: "#{BADGE_XS} #{STATUS_SUCCESS}",
             hidden: true,
             data: { checkout_layout_target: "savedBadge" }
           ) { plain "Saved" }
@@ -910,7 +1118,7 @@ module Checkout
       end
 
       def layout_section_label(text)
-        p(class: "text-[9px] font-bold uppercase tracking-[0.12em] text-gray-400 mb-2") { plain text }
+        p(class: "text-[12.5px] font-semibold text-gray-700 mb-2") { plain text }
       end
 
       def layout_input(value:, placeholder: "", data: {})
@@ -928,26 +1136,6 @@ module Checkout
       def preview_sync_script
         script(nonce: content_security_policy_nonce) do
           raw safe(<<~JS)
-            // Tab switching
-            (function () {
-              var panel = document.getElementById('pl-panel');
-              if (!panel) return;
-              panel.addEventListener('click', function (e) {
-                var btn = e.target.closest('[data-panel-tab]');
-                if (!btn) return;
-                var name = btn.dataset.panelTab;
-                panel.querySelectorAll('[data-panel-tab]').forEach(function (t) {
-                  var active = t.dataset.panelTab === name;
-                  t.style.color = active ? '#3D47F5' : '#9ca3af';
-                  var bar = t.querySelector('[data-tab-bar]');
-                  if (bar) bar.hidden = !active;
-                });
-                panel.querySelectorAll('[data-panel-pane]').forEach(function (p) {
-                  p.hidden = p.dataset.panelPane !== name;
-                });
-              });
-            })();
-
             (function () {
               function syncDesc(form) {
                 var ta = form.querySelector('textarea[name="description"]');
