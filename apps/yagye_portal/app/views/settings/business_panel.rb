@@ -98,39 +98,45 @@ module Settings
           end
         end
 
-        form(action: settings_merchant_branding_path, method: "post",
-             class: "px-6 py-6 flex flex-col gap-5") do
+        form(action: settings_merchant_branding_path, method: "post") do
           input(type: "hidden", name: "_method",            value: "patch")
           input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
 
-          # Display name
-          div do
-            label(class: "block #{TYPE_CAPTION} mb-1.5", for: "display_name") { plain "Display name" }
-            input(id: "display_name", type: "text", name: "display_name",
-                  value: @branding&.display_name.presence || @merchant&.trading_name.presence || "",
-                  placeholder: @merchant&.legal_name.presence || "Your business name",
-                  class: form_input_cls)
-            p(class: "#{TYPE_CAPTION} mt-1.5") do
-              plain "Overrides your registered trading name in customer-facing surfaces."
+          div(class: "px-6 py-6 flex flex-col gap-5") do
+            # Display name
+            div do
+              label(class: "block #{TYPE_CAPTION} mb-1.5", for: "display_name") { plain "Display name" }
+              input(id: "display_name", type: "text", name: "display_name",
+                    value: @branding&.display_name.presence || @merchant&.trading_name.presence || "",
+                    placeholder: @merchant&.legal_name.presence || "Your business name",
+                    class: form_input_cls)
+              p(class: "#{TYPE_CAPTION} mt-1.5") do
+                plain "Overrides your registered trading name in customer-facing surfaces."
+              end
             end
-          end
 
-          # Read-only KYB identity fields
-          div(class: "grid grid-cols-2 gap-4") do
-            [
-              [ "Trading name",     @merchant&.trading_name ],
-              [ "Legal name",       @merchant&.legal_name ],
-              [ "Country",          @merchant&.country ],
-              [ "Default currency", @merchant&.default_currency ]
-            ].each do |lbl, val|
-              div do
-                label(class: "block #{TYPE_CAPTION} mb-1.5") { plain "#{lbl} (from KYB)" }
-                div(class: "#{form_input_cls} text-gray-400 bg-gray-50 select-text") { plain val.presence || "—" }
+            # Read-only KYB identity fields
+            div(class: "grid grid-cols-2 gap-4") do
+              [
+                [ "Trading name",     @merchant&.trading_name ],
+                [ "Legal name",       @merchant&.legal_name ],
+                [ "Country",          @merchant&.country ],
+                [ "Default currency", @merchant&.default_currency ]
+              ].each do |lbl, val|
+                div do
+                  label(class: "block #{TYPE_CAPTION} mb-1.5") { plain "#{lbl} (from KYB)" }
+                  div(class: "#{form_input_cls} text-gray-400 bg-gray-50 select-text") { plain val.presence || "—" }
+                end
               end
             end
           end
 
-          render UI::Button.new(variant: :primary, type: "submit") { plain "Save changes" }
+          div(class: "px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end") do
+            render UI::Button.new(variant: :primary, type: "submit") do
+              render UI::Icon.new(:check, class: ICON_SM)
+              plain "Save changes"
+            end
+          end
         end
       end
     end

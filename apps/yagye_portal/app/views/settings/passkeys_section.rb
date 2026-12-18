@@ -27,14 +27,8 @@ module Settings
               plain "Sign in with Touch ID, Face ID, or a hardware security key — no password needed."
             end
           end
-          button(
-            type: "button",
-            class: "inline-flex items-center gap-[6px] px-[11px] py-[7px] rounded-xl " \
-                   "border border-gray-200 text-[12.5px] font-semibold text-gray-700 " \
-                   "bg-white hover:bg-gray-50 transition-colors cursor-pointer",
-            data: { action: "click->passkey#register" }
-          ) do
-            span(class: "flex w-[14px] h-[14px]") { render UI::Icon.new(:key, class: "w-full h-full") }
+          render UI::Button.new(variant: :secondary, data: { action: "click->passkey#register" }) do
+            render UI::Icon.new(:key, class: ICON_SM)
             plain "Add passkey"
           end
         end

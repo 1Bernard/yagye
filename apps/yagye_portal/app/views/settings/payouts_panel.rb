@@ -162,7 +162,7 @@ module Settings
           unless is_default
             form(action: settings_payout_destination_default_path(dest["id"]), method: "post") do
               input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
-              button(type: "submit", class: BTN_SECONDARY) { plain "Set default" }
+              render UI::Button.new(variant: :secondary, type: "submit") { plain "Set default" }
             end
           end
 
@@ -232,7 +232,9 @@ module Settings
               input(type: "tel", name: "msisdn", placeholder: "024 000 0000", class: INPUT_FIELD)
             end
             attestation_checkbox
-            button(type: "submit", class: "#{BTN_PRIMARY} w-full justify-center") { plain "Add account" }
+            render UI::Button.new(variant: :primary, type: "submit", class: "w-full justify-center") do
+              plain "Add account"
+            end
           end
         end
 
@@ -264,7 +266,9 @@ module Settings
               input(type: "text", name: "account_name", placeholder: "Business name on account", class: INPUT_FIELD)
             end
             attestation_checkbox
-            button(type: "submit", class: "#{BTN_PRIMARY} w-full justify-center") { plain "Add account" }
+            render UI::Button.new(variant: :primary, type: "submit", class: "w-full justify-center") do
+              plain "Add account"
+            end
           end
         end
       end
