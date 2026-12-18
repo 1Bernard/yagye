@@ -70,8 +70,8 @@ module Developers
       prov_code = @provider_code
 
       options = [
-        [ "Live",       "live",       "#16a34a" ],
-        [ "Simulation", "simulation", "#d97706" ],
+        [ "Live",       "live",       GREEN ],
+        [ "Simulation", "simulation", AMBER ],
         [ "All modes",  "all",        nil ]
       ]
 
@@ -238,7 +238,7 @@ module Developers
 
         t.column("HTTP") do |d|
           if d.response_status
-            color = d.response_status.between?(200, 299) ? "#16a34a" : "#dc2626"
+            color = d.response_status.between?(200, 299) ? GREEN : RED
             bg    = d.response_status.between?(200, 299) ? "#f0fdf4" : "#fef2f2"
             span(class: "text-[11.5px] font-semibold px-2 py-[2px] rounded-full font-mono",
                  style: "color:#{color};background:#{bg}") { plain d.response_status.to_s }
@@ -279,7 +279,7 @@ module Developers
                   when "paystack"    then "#059669"
                   when "flutterwave" then "#f97316"
                   when "stripe"      then "#7c3aed"
-                  else "#6b7280"
+                  else GRAY
                   end
           label = code.gsub("_", " ").split.map(&:capitalize).join(" ")
           span(class: "inline-flex items-center gap-1.5 px-2 py-[2px] rounded-full text-[11px] font-semibold",
@@ -349,7 +349,7 @@ module Developers
               when "paystack"     then "#059669"
               when "flutterwave"  then "#f97316"
               when "stripe"       then "#7c3aed"
-              else "#6b7280"
+              else GRAY
               end
       label = code.to_s.gsub("_", " ").split.map(&:capitalize).join(" ")
       span(class: "inline-flex items-center gap-1.5 px-2 py-[2px] rounded-full text-[11px] font-semibold",

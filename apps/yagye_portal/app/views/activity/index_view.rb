@@ -5,11 +5,11 @@ module Activity
     include UI::Theme
 
     DOMAIN_CFG = {
-      "payment"    => { label: "Payment",    color: "#3D47F5", bg: "rgba(61,71,245,0.08)",   icon: :credit_card },
-      "settlement" => { label: "Settlement", color: "#16a34a", bg: "rgba(22,163,74,0.08)",   icon: :layers },
-      "dispute"    => { label: "Dispute",    color: "#dc2626", bg: "rgba(220,38,38,0.08)",   icon: :flag },
-      "refund"     => { label: "Refund",     color: "#d97706", bg: "rgba(217,119,6,0.08)",   icon: :refresh },
-      "account"    => { label: "Account",    color: "#6b7280", bg: "rgba(107,114,128,0.08)", icon: :shield }
+      "payment"    => { label: "Payment",    color: BRAND, bg: TINT_BRAND, icon: :credit_card },
+      "settlement" => { label: "Settlement", color: GREEN, bg: TINT_GREEN, icon: :layers },
+      "dispute"    => { label: "Dispute",    color: RED,   bg: TINT_RED,   icon: :flag },
+      "refund"     => { label: "Refund",     color: AMBER, bg: TINT_AMBER, icon: :refresh },
+      "account"    => { label: "Account",    color: GRAY,  bg: TINT_GRAY,  icon: :shield }
     }.freeze
 
     EVENT_LABELS = {

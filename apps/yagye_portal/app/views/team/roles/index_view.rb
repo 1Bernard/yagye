@@ -8,7 +8,7 @@ module Team
       SCOPE_ICON   = { "merchant" => :building, "internal" => :users }.freeze
       SCOPE_COLOR  = { "merchant" => "icon-green", "internal" => "icon-purple" }.freeze
       SCOPE_STATUS = { "merchant" => STATUS_SUCCESS, "internal" => STATUS_INTERNAL }.freeze
-      SCOPE_PIP    = { "merchant" => "#16a34a", "internal" => "#7c3aed" }.freeze
+      SCOPE_PIP    = { "merchant" => GREEN, "internal" => "#7c3aed" }.freeze
 
       DOMAIN_LABELS = {
         "account"          => "Account",

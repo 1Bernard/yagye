@@ -269,8 +269,8 @@ module Payments
       base = { q: @query, status: @status_filter, method: @method_filter,
                provider: @provider_filter, from: @from, to: @to }.reject { |_, v| v.blank? }
       options = [
-        [ "Live",       "live",       "#16a34a" ],
-        [ "Simulation", "simulation", "#d97706" ],
+        [ "Live",       "live",       GREEN ],
+        [ "Simulation", "simulation", AMBER ],
         [ "All modes",  "all",        nil ]
       ]
 

@@ -6,12 +6,9 @@ module Shared
   class KybBanner < ApplicationComponent
     include UI::Theme
 
-    BRAND = UI::Theme::BRAND
-    AMBER = UI::Theme::AMBER
-
     # Matches tier_config() in Settings::VerificationPanel exactly
     URGENT_STYLE = {
-      accent:       "#d97706",
+      accent:       AMBER,
       bg:           "rgba(217,119,6,0.07)",
       border:       "rgba(217,119,6,0.22)",
       icon_bg:      "rgba(217,119,6,0.08)",
@@ -19,7 +16,7 @@ module Shared
     }.freeze
 
     PROGRESS_STYLE = {
-      accent:       "#3D47F5",
+      accent:       BRAND,
       bg:           "rgba(61,71,245,0.06)",
       border:       "rgba(61,71,245,0.18)",
       icon_bg:      "rgba(61,71,245,0.08)",
@@ -27,7 +24,7 @@ module Shared
     }.freeze
 
     REJECTED_STYLE = {
-      accent:       "#dc2626",
+      accent:       RED,
       bg:           "rgba(220,38,38,0.06)",
       border:       "rgba(220,38,38,0.25)",
       icon_bg:      "rgba(220,38,38,0.08)",

@@ -73,7 +73,7 @@ module Onboarding
                 class: "w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0",
                 style: "background: rgba(22,163,74,0.10); border: 1px solid rgba(22,163,74,0.20)"
               ) do
-                span(class: "flex w-[14px] h-[14px]", style: "color: #16a34a") do
+                span(class: "flex w-[14px] h-[14px]", style: "color: #{GREEN}") do
                   render UI::Icon.new(:check_circle, class: "w-full h-full")
                 end
               end

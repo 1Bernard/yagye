@@ -163,7 +163,7 @@ module Payments
             render UI::Icon.new(:clock, class: "w-full h-full")
           end
           div do
-            p(class: "text-[12.5px] font-semibold", style: "color:#92400e") { plain "Awaiting approval" }
+            p(class: "text-[12.5px] font-semibold", style: "color:#{AMBER_DARK}") { plain "Awaiting approval" }
             p(class: "text-[12px] text-amber-700 mt-px") do
               plain "Prepared #{fmt_datetime(@dispute.evidence_draft_at)}. A merchant owner must review and approve before this is sent to the network."
             end
@@ -326,7 +326,7 @@ module Payments
 
     def build_timeline
       events = []
-      events << [ "Dispute opened", opened_label, "#d97706" ] if @dispute.opened_at
+      events << [ "Dispute opened", opened_label, AMBER ] if @dispute.opened_at
 
       if @dispute.evidence_draft_at
         events << [ "Evidence draft saved", fmt_datetime(@dispute.evidence_draft_at), BRAND ]
@@ -352,7 +352,7 @@ module Payments
                     @dispute.status == "won" ? GREEN : RED ]
       end
 
-      events = [ [ "Dispute opened", opened_label, "#d97706" ] ] if events.empty?
+      events = [ [ "Dispute opened", opened_label, AMBER ] ] if events.empty?
       events
     end
 

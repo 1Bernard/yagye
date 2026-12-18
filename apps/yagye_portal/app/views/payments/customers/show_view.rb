@@ -193,7 +193,7 @@ module Payments
       ].freeze
 
       KYC_CFG = {
-        accent:      "#16a34a",
+        accent:      GREEN,
         icon_bg:     "rgba(22,163,74,0.08)",
         icon_border: "rgba(22,163,74,0.20)",
         badge_bg:    "rgba(22,163,74,0.10)"

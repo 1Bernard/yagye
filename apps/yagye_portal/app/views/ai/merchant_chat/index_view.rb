@@ -82,7 +82,7 @@ module Ai
             style: "border-bottom:1px solid #{BORDER}") do
           div(class: "flex items-center gap-2.5 min-w-0") do
             div(class: "w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0",
-                style: "background:rgba(61,71,245,0.09);color:#3D47F5") do
+                style: "background:rgba(61,71,245,0.09);color:#{BRAND}") do
               span(class: "flex w-[14px] h-[14px]") { render UI::Icon.new(:sparkles, class: "w-full h-full") }
             end
             span(style: "font-size:14px;font-weight:700;color:#{INK};letter-spacing:-0.015em") do
@@ -108,7 +108,7 @@ module Ai
                  style: "background:#{SURFACE};color:#{INK};border:1px solid #{BORDER}",
                  data: { action: "click->ai-page#newChat" }) do
             div(class: "flex items-center gap-2") do
-              span(class: "flex w-[13px] h-[13px]", style: "color:#3D47F5") do
+              span(class: "flex w-[13px] h-[13px]", style: "color:#{BRAND}") do
                 render UI::Icon.new(:sparkles, class: "w-full h-full")
               end
               plain "New chat"
@@ -215,7 +215,7 @@ module Ai
             div(class: "flex flex-col items-center text-center mb-8") do
               div(class: "w-12 h-12 rounded-2xl flex items-center justify-center mb-4",
                   style: "background:#{CARD_BG};border:1px solid #{BORDER};" \
-                         "box-shadow:0 2px 10px rgba(61,71,245,0.08);color:#3D47F5") do
+                         "box-shadow:0 2px 10px #{TINT_BRAND};color:#{BRAND}") do
                 span(class: "flex w-[22px] h-[22px]") { render UI::Icon.new(:sparkles, class: "w-full h-full") }
               end
 
@@ -246,7 +246,7 @@ module Ai
                                ai_page_text_param: s[:label] }) do
                   div(class: "flex items-center gap-3 min-w-0") do
                     div(class: "w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0",
-                        style: "background:#{SURFACE};border:1px solid #{BORDER};color:#3D47F5") do
+                        style: "background:#{SURFACE};border:1px solid #{BORDER};color:#{BRAND}") do
                       span(class: "flex w-[14px] h-[14px]") do
                         render UI::Icon.new(s[:icon], class: "w-full h-full")
                       end
@@ -286,7 +286,7 @@ module Ai
               div(class: "flex items-center gap-2 px-3 py-1.5 rounded-[10px] w-fit",
                   style: "background:#{CARD_BG};border:1px solid #{BORDER_MED}") do
                 span(class: "flex-shrink-0 flex w-[12px] h-[12px]",
-                     style: "color:#3D47F5") { render UI::Icon.new(:paperclip, class: "w-full h-full") }
+                     style: "color:#{BRAND}") { render UI::Icon.new(:paperclip, class: "w-full h-full") }
                 span(class: "text-[11.5px] font-medium max-w-[260px] truncate",
                      style: "color:#{BODY_TEXT}",
                      data: { ai_page_target: "fileLabel" }) { }
@@ -326,7 +326,7 @@ module Ai
                 button(type: "submit",
                        class: "flex-shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all " \
                               "cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90",
-                       style: "background:#3D47F5;color:#fff;border:0",
+                       style: "background:#{BRAND};color:#fff;border:0",
                        title: "Send message",
                        data: { ai_page_target: "submit" }) do
                   span(class: "flex w-[14px] h-[14px]") do
@@ -363,13 +363,13 @@ module Ai
                     @keyframes yc-fl { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-7px) } }
                   </style>
                   <g class="yc-fl">
-                    <polygon points="100,52 131,70 100,88 69,70" fill="#3D47F5" stroke="rgba(255,255,255,0.18)" stroke-width="0.5"/>
+                    <polygon points="100,52 131,70 100,88 69,70" fill="#{BRAND}" stroke="rgba(255,255,255,0.18)" stroke-width="0.5"/>
                     <polygon points="69,70 100,88 100,124 69,106" fill="rgba(61,71,245,0.52)" stroke="rgba(255,255,255,0.08)" stroke-width="0.5"/>
                     <polygon points="100,88 131,70 131,106 100,124" fill="rgba(61,71,245,0.72)" stroke="rgba(255,255,255,0.12)" stroke-width="0.5"/>
-                    <polygon points="145,31 164,42 145,53 126,42" fill="#3D47F5" stroke="rgba(255,255,255,0.18)" stroke-width="0.5"/>
+                    <polygon points="145,31 164,42 145,53 126,42" fill="#{BRAND}" stroke="rgba(255,255,255,0.18)" stroke-width="0.5"/>
                     <polygon points="126,42 145,53 145,75 126,64" fill="rgba(61,71,245,0.52)" stroke="rgba(255,255,255,0.08)" stroke-width="0.5"/>
                     <polygon points="145,53 164,42 164,64 145,75" fill="rgba(61,71,245,0.72)" stroke="rgba(255,255,255,0.12)" stroke-width="0.5"/>
-                    <polygon points="58,110 72,118 58,126 44,118" fill="#3D47F5" stroke="rgba(255,255,255,0.18)" stroke-width="0.5"/>
+                    <polygon points="58,110 72,118 58,126 44,118" fill="#{BRAND}" stroke="rgba(255,255,255,0.18)" stroke-width="0.5"/>
                     <polygon points="44,118 58,126 58,142 44,134" fill="rgba(61,71,245,0.52)" stroke="rgba(255,255,255,0.08)" stroke-width="0.5"/>
                     <polygon points="58,126 72,118 72,134 58,142" fill="rgba(61,71,245,0.72)" stroke="rgba(255,255,255,0.12)" stroke-width="0.5"/>
                   </g>

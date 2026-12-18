@@ -161,7 +161,7 @@ module Ops
                 when "paystack"     then "#059669"
                 when "flutterwave"  then "#f97316"
                 when "stripe"       then "#7c3aed"
-                else "#6b7280"
+                else GRAY
                 end
         label = code.to_s.gsub("_", " ").split.map(&:capitalize).join(" ")
         span(class: "inline-flex items-center gap-1.5 px-2 py-[2px] rounded-full text-[11px] font-semibold",

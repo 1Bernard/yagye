@@ -33,7 +33,7 @@ module Settings
     # ── Security health ───────────────────────────────────────────────────────
 
     def security_health_card(score, totp_on)
-      color  = score >= 80 ? "#16a34a" : "#d97706"
+      color  = score >= 80 ? GREEN : AMBER
       bg     = score >= 80 ? "rgba(22,163,74,0.07)" : "rgba(217,119,6,0.07)"
       border = score >= 80 ? "rgba(22,163,74,0.28)" : "rgba(217,119,6,0.28)"
 

@@ -30,11 +30,14 @@ module UI
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     # ── Semantic palette ──────────────────────────────────────────────────────
-    GREEN  = "#16a34a"   # Success, upward deltas
-    AMBER  = "#d97706"   # Warning, pending
-    RED    = "#dc2626"   # Error, downward deltas, failed
-    TEAL   = "#0d9488"   # Secondary accent (KYB, teal contexts)
-    PURPLE = "#6d28d9"   # Refunds, secondary data series
+    GREEN      = "#16a34a"   # Success, upward deltas
+    GREEN_DARK = "#166534"   # Text on green tint backgrounds (green-800)
+    AMBER      = "#d97706"   # Warning, pending
+    AMBER_DARK = "#92400e"   # Text on amber tint backgrounds (amber-800)
+    RED        = "#dc2626"   # Error, downward deltas, failed
+    GRAY       = "#6b7280"   # Neutral / muted icons (gray-500)
+    TEAL       = "#0d9488"   # Secondary accent (KYB, teal contexts)
+    PURPLE     = "#6d28d9"   # Refunds, secondary data series
 
     # ── Semantic tints (8% opacity fills for icon containers / delta chips) ──────
     TINT_BRAND  = "rgba(61,71,245,0.08)"

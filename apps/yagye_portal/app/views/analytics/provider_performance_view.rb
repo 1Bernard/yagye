@@ -17,12 +17,12 @@ module Analytics
     }.freeze
 
     METHOD_TYPE_COLORS = {
-      "mobile_money"  => "#3D47F5",
+      "mobile_money"  => UI::Theme::BRAND,
       "card"          => "#8b5cf6",
       "bank_transfer" => "#06b6d4"
     }.freeze
 
-    FALLBACK_CHART_COLORS = %w[#3D47F5 #8b5cf6 #06b6d4 #d97706 #ec4899 #10b981 #f97316].freeze
+    FALLBACK_CHART_COLORS = [UI::Theme::BRAND, "#8b5cf6", "#06b6d4", UI::Theme::AMBER, "#ec4899", "#10b981", "#f97316"].freeze
 
     def initialize(rows:, from:, to:, currency:, query: nil, has_custom_range: false, internal_staff: false, momo_breakdown: nil, card_breakdown: nil)
       @rows             = rows

@@ -4,23 +4,23 @@ module Notifications
   class RowComponent < ApplicationComponent
     # Urgency overrides event-type coloring for critical/warning alerts.
     URGENCY_ICON = {
-      "critical" => { icon: :alert_triangle, bg: "#fee2e2", fg: "#dc2626" },
-      "warning"  => { icon: :alert_triangle, bg: "#fef3c7", fg: "#d97706" }
+      "critical" => { icon: :alert_triangle, bg: "#fee2e2", fg: UI::Theme::RED },
+      "warning"  => { icon: :alert_triangle, bg: "#fef3c7", fg: UI::Theme::AMBER }
     }.freeze
 
     # Exact event_type matches take precedence over category fallbacks below.
     EVENT_ICON_EXACT = {
-      "payment.succeeded" => { icon: :arrow_down_circle, bg: "#dcfce7", fg: "#16a34a" },
-      "payment.received"  => { icon: :arrow_down_circle, bg: "#dcfce7", fg: "#16a34a" },
-      "payment.failed"    => { icon: :x_circle,          bg: "#fee2e2", fg: "#dc2626" },
+      "payment.succeeded" => { icon: :arrow_down_circle, bg: "#dcfce7", fg: UI::Theme::GREEN },
+      "payment.received"  => { icon: :arrow_down_circle, bg: "#dcfce7", fg: UI::Theme::GREEN },
+      "payment.failed"    => { icon: :x_circle,          bg: "#fee2e2", fg: UI::Theme::RED },
       "payment.refunded"  => { icon: :refresh,           bg: "#dbeafe", fg: "#2563eb" }
     }.freeze
 
     # Category fallback — matched on the first segment of event_type.
     EVENT_ICON = {
-      "payment"  => { icon: :arrow_down_circle, bg: "#dcfce7", fg: "#16a34a" },
+      "payment"  => { icon: :arrow_down_circle, bg: "#dcfce7", fg: UI::Theme::GREEN },
       "refund"   => { icon: :refresh,           bg: "#dbeafe", fg: "#2563eb" },
-      "dispute"  => { icon: :flag,              bg: "#fef3c7", fg: "#d97706" },
+      "dispute"  => { icon: :flag,              bg: "#fef3c7", fg: UI::Theme::AMBER },
       "payout"   => { icon: :paper_plane,       bg: "#ede9fe", fg: "#7c3aed" },
       "api_key"  => { icon: :hash,              bg: "#f1f5f9", fg: "#475569" },
       "kyb"      => { icon: :shield,            bg: "#dbeafe", fg: "#2563eb" },

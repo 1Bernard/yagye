@@ -13,11 +13,11 @@ module Developers
     ].freeze
 
     METHOD_BADGE = {
-      "get"    => { bg: "#f0fdf4", color: "#16a34a", text: "GET" },
-      "post"   => { bg: "rgba(61,71,245,0.08)", color: "#3D47F5", text: "POST" },
-      "delete" => { bg: "#fef2f2", color: "#dc2626", text: "DEL" },
-      "patch"  => { bg: "#fffbeb", color: "#d97706", text: "PATCH" },
-      "put"    => { bg: "#fffbeb", color: "#d97706", text: "PUT" }
+      "get"    => { bg: "#f0fdf4",           color: GREEN, text: "GET" },
+      "post"   => { bg: TINT_BRAND,          color: BRAND, text: "POST" },
+      "delete" => { bg: "#fef2f2",           color: RED,   text: "DEL" },
+      "patch"  => { bg: "#fffbeb",           color: AMBER, text: "PATCH" },
+      "put"    => { bg: "#fffbeb",           color: AMBER, text: "PUT" }
     }.freeze
 
     TAG_ICON = {
@@ -101,7 +101,7 @@ module Developers
     KEY_SECTION_STYLES = {
       "test"    => { dot: "#f59e0b", label_color: "#b45309", bg: "rgba(245,158,11,0.04)",  border: "#fef3c7" },
       "sandbox" => { dot: "#6366f1", label_color: "#4338ca", bg: "rgba(99,102,241,0.04)",  border: "#e0e7ff" },
-      "live"    => { dot: "#16a34a", label_color: "#15803d", bg: "rgba(22,163,74,0.04)",   border: "#d1fae5" }
+      "live"    => { dot: GREEN, label_color: "#15803d", bg: "rgba(22,163,74,0.04)",   border: "#d1fae5" }
     }.freeze
 
     def api_keys_panel
@@ -1552,7 +1552,7 @@ module Developers
         t.column("Status")   { |d| render UI::StatusBadge.new(status: d.state) }
         t.column("HTTP") do |d|
           if d.response_status
-            color = d.response_status.between?(200, 299) ? "#16a34a" : "#dc2626"
+            color = d.response_status.between?(200, 299) ? GREEN : RED
             bg    = d.response_status.between?(200, 299) ? "#f0fdf4" : "#fef2f2"
             span(class: "text-[11.5px] font-semibold px-2 py-[2px] rounded-full font-mono",
                  style: "color:#{color};background:#{bg}") { plain d.response_status.to_s }

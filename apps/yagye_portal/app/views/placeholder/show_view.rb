@@ -6,7 +6,7 @@ module Placeholder
 
     SECTIONS = {
       "payments"    => {
-        icon: :credit_card,    color: "#3D47F5", tint: "rgba(61,71,245,0.08)",
+        icon: :credit_card,    color: BRAND, tint: TINT_BRAND,
         nav:  :payments,       phase: "P11",
         subtitle: "Accept and manage payments from customers across mobile money, card, and bank transfer channels.",
         features: [
@@ -17,7 +17,7 @@ module Placeholder
         ]
       },
       "disputes"    => {
-        icon: :flag,           color: "#dc2626", tint: "rgba(220,38,38,0.08)",
+        icon: :flag,           color: RED, tint: TINT_RED,
         nav:  :disputes,       phase: "P12",
         subtitle: "Manage chargebacks and payment disputes with evidence submission, SLA tracking, and resolution workflow.",
         features: [
@@ -50,7 +50,7 @@ module Placeholder
         ]
       },
       "api keys"    => {
-        icon: :key,            color: "#d97706", tint: "rgba(217,119,6,0.08)",
+        icon: :key,            color: AMBER, tint: TINT_AMBER,
         nav:  :api_keys,       phase: "P13",
         subtitle: "Create and manage API keys for your integration. Rotate secrets, set expiry, and monitor usage per key.",
         features: [
@@ -133,7 +133,7 @@ module Placeholder
           plain @section.split.map(&:capitalize).join(" ")
         end
 
-        p(style: "font-size:14px;color:#6b7280;max-width:460px;line-height:1.65") do
+        p(style: "font-size:14px;color:#{GRAY};max-width:460px;line-height:1.65") do
           plain @meta[:subtitle]
         end
       end
@@ -156,7 +156,7 @@ module Placeholder
         end
         div do
           p(style: "font-size:13.5px;font-weight:600;color:#111827;margin-bottom:4px") { plain feat[:label] }
-          p(style: "font-size:12.5px;color:#6b7280;line-height:1.5") { plain feat[:desc] }
+          p(style: "font-size:12.5px;color:#{GRAY};line-height:1.5") { plain feat[:desc] }
         end
       end
     end

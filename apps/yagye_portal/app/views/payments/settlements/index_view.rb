@@ -116,8 +116,8 @@ module Payments
         active_mode = @mode_filter.presence || "live"
         base = { q: @query, state: @state_filter, from: @from, to: @to }.reject { |_, v| v.blank? }
         options = [
-          [ "Live",       "live",       "#16a34a" ],
-          [ "Simulation", "simulation", "#d97706" ],
+          [ "Live",       "live",       GREEN ],
+          [ "Simulation", "simulation", AMBER ],
           [ "All modes",  "all",        nil ]
         ]
 

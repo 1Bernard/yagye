@@ -111,7 +111,7 @@ module Settings
         div(class: "flex items-start gap-5") do
           div(class: "w-[44px] h-[44px] rounded-full flex-shrink-0 flex items-center justify-center",
               style: "background:rgba(220,38,38,0.10);border:1.5px solid rgba(220,38,38,0.30)") do
-            span(class: "flex w-[18px] h-[18px]", style: "color:#dc2626") do
+            span(class: "flex w-[18px] h-[18px]", style: "color:#{RED}") do
               render UI::Icon.new(:alert_circle, class: "w-full h-full")
             end
           end
@@ -126,7 +126,7 @@ module Settings
             if @kyb_application.rejected_reason.present?
               div(class: "rounded-xl px-4 py-3 mb-4",
                   style: "background:rgba(220,38,38,0.07);border:1px solid rgba(220,38,38,0.18)") do
-                p(class: "text-[11px] font-semibold uppercase tracking-widest mb-1", style: "color:#dc2626") do
+                p(class: "text-[11px] font-semibold uppercase tracking-widest mb-1", style: "color:#{RED}") do
                   plain "Reason from our compliance team"
                 end
                 p(class: "text-[13px] text-gray-700 leading-relaxed") do
@@ -347,7 +347,7 @@ module Settings
     def tier_config(tier)
       case tier
       when 3
-        { accent: "#16a34a", bg: "rgba(22,163,74,0.07)", border: "rgba(22,163,74,0.25)",
+        { accent: GREEN, bg: "rgba(22,163,74,0.07)", border: "rgba(22,163,74,0.25)",
           icon_bg: "rgba(22,163,74,0.08)", icon_border: "rgba(22,163,74,0.20)",
           badge_bg: "rgba(22,163,74,0.10)",
           title: "Live — account fully verified",
@@ -359,7 +359,7 @@ module Settings
           title: "KYB under review",
           subtitle: "Our compliance team is reviewing your documents — usually 1–3 business days. Live payments will be enabled once approved." }
       else
-        { accent: "#d97706", bg: "rgba(217,119,6,0.07)", border: "rgba(217,119,6,0.25)",
+        { accent: AMBER, bg: "rgba(217,119,6,0.07)", border: "rgba(217,119,6,0.25)",
           icon_bg: "rgba(217,119,6,0.08)", icon_border: "rgba(217,119,6,0.20)",
           badge_bg: "rgba(217,119,6,0.08)",
           title: "Test mode — KYB required to go live",

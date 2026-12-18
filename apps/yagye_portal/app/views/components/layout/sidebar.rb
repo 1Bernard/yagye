@@ -261,8 +261,8 @@ module Layout
       path   = internal_staff? ? "/ai/ops-chat" : "/ai/chat"
       active = @active == :ai_chat
       bg     = active ? "rgba(61,71,245,0.1)" : "transparent"
-      txt    = active ? "#3D47F5"             : BODY_TEXT
-      ico    = active ? "#3D47F5"             : SUBTLE_TEXT
+      txt    = active ? BRAND    : BODY_TEXT
+      ico    = active ? BRAND    : SUBTLE_TEXT
 
       div(style: "padding:8px 12px 6px;border-top:1px solid #{BORDER};flex-shrink:0") do
         a(href: path,
@@ -297,7 +297,7 @@ module Layout
       enabled  = live_mode_enabled?
       tier     = begin; user.merchant_tier; rescue NoMethodError; 1; end
       initials = dock_initials(user)
-      dot_bg   = live ? "#16a34a" : "#d97706"
+      dot_bg   = live ? GREEN : AMBER
       dot_glow = live ? "rgba(22,163,74,0.2)" : "rgba(217,119,6,0.2)"
 
       div(style: "padding:10px 12px 12px;border-top:1px solid #{BORDER};flex-shrink:0") do
@@ -425,7 +425,7 @@ module Layout
     end
 
     def merchant_mode_rows(live, enabled)
-      dot_bg   = live ? "#16a34a" : "#d97706"
+      dot_bg   = live ? GREEN : AMBER
       dot_glow = live ? "rgba(22,163,74,0.16)" : "rgba(217,119,6,0.16)"
       label    = live ? "Live mode" : "Test mode"
       env_sub  = live ? "Production rail" : (portal_sandbox_enabled? ? "Sandbox rail" : "Simulation rail")
@@ -467,9 +467,9 @@ module Layout
       return unless tier
 
       tier_color = case tier
-                   when 3 then "#16a34a"
-                   when 2 then "#3D47F5"
-                   else        "#6b7280"
+                   when 3 then GREEN
+                   when 2 then BRAND
+                   else        GRAY
                    end
       tier_label = tier == 3 ? "Verified" : (tier == 2 ? "KYB in review" : "KYB required")
 

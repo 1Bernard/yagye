@@ -90,7 +90,7 @@ module Layout
             div(class: "flex items-center gap-3 mb-4") do
               div(class: "w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0",
                   style: "background:rgba(217,119,6,0.10);border:1px solid rgba(217,119,6,0.25)") do
-                span(class: "flex w-[18px] h-[18px]", style: "color:#d97706") do
+                span(class: "flex w-[18px] h-[18px]", style: "color:#{AMBER}") do
                   render UI::Icon.new(:clock, class: "w-full h-full")
                 end
               end
@@ -101,7 +101,7 @@ module Layout
             end
 
             div(class: "text-[40px] font-bold tabular-nums text-center mb-5",
-                style: "color:#d97706;letter-spacing:-0.02em",
+                style: "color:#{AMBER};letter-spacing:-0.02em",
                 data: { session_expiry_target: "countdown" }) { plain "2:00" }
 
             div(class: "flex gap-3") do

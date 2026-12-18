@@ -152,9 +152,9 @@ module Settings
 
     def cidr_badge_attrs(cidr)
       prefix = cidr.include?("/") ? cidr.split("/").last.to_i : 32
-      if prefix == 32    then [ "Single IP",       "#16a34a", "#f0fdf4" ]
-      elsif prefix >= 24 then [ "/#{prefix} range", "#d97706", "#fffbeb" ]
-      else                    [ "/#{prefix} range", "#dc2626", "#fef2f2" ]
+      if prefix == 32    then [ "Single IP",       GREEN, "#f0fdf4" ]
+      elsif prefix >= 24 then [ "/#{prefix} range", AMBER, "#fffbeb" ]
+      else                    [ "/#{prefix} range", RED,   "#fef2f2" ]
       end
     end
 
@@ -267,7 +267,7 @@ module Settings
       local  = msisdn.gsub(/\A\+233/, "0").gsub(/\A233/, "0")
       prefix = local[0, 3]
       case prefix
-      when "024", "054", "055", "059" then [ "MTN",    "#92400e", "#fef3c7" ]
+      when "024", "054", "055", "059" then [ "MTN",    AMBER_DARK, "#fef3c7" ]
       when "020", "050"               then [ "Telecel", "#991b1b", "#fee2e2" ]
       when "027", "057", "026", "056" then [ "AT",      "#1e40af", "#dbeafe" ]
       end

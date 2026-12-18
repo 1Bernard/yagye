@@ -54,8 +54,8 @@ module Merchants
       base = { q: @query, status: @status, country: @country,
                from: @from, to: @to, view: @view }.reject { |_, v| v.blank? }
       options = [
-        [ "Live",       "live",       "#16a34a" ],
-        [ "Simulation", "simulation", "#d97706" ],
+        [ "Live",       "live",       GREEN ],
+        [ "Simulation", "simulation", AMBER ],
         [ "All modes",  "all",        nil ]
       ]
 

@@ -149,7 +149,7 @@ module Ops
         when "paystack"     then "#059669"
         when "flutterwave"  then "#f97316"
         when "stripe"       then "#7c3aed"
-        else "#6b7280"
+        else GRAY
         end
       end
     end

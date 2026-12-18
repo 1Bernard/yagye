@@ -60,8 +60,8 @@ module Payments
       base = { tab: @tab, q: @query, reason: @reason,
                from: @date_from, to: @date_to }.reject { |_, v| v.blank? }
       options = [
-        [ "Live",       "live",       "#16a34a" ],
-        [ "Simulation", "simulation", "#d97706" ],
+        [ "Live",       "live",       GREEN ],
+        [ "Simulation", "simulation", AMBER ],
         [ "All modes",  "all",        nil ]
       ]
 

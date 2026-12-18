@@ -45,10 +45,10 @@ module Account
               # Amber warning callout
               div(class: "flex gap-3 p-4 rounded-xl border mb-5",
                   style: "background:rgba(217,119,6,0.05);border-color:rgba(217,119,6,0.2)") do
-                span(class: "flex w-[15px] h-[15px] mt-[1px] flex-shrink-0", style: "color:#d97706") do
+                span(class: "flex w-[15px] h-[15px] mt-[1px] flex-shrink-0", style: "color:#{AMBER}") do
                   render UI::Icon.new(:info_circle, class: "w-full h-full")
                 end
-                div(class: "text-[13px] leading-relaxed", style: "color:#92400e") do
+                div(class: "text-[13px] leading-relaxed", style: "color:#{AMBER_DARK}") do
                   p(class: "font-semibold mb-1") { plain "While disabled:" }
                   ul(class: "space-y-1 pl-3 list-disc") do
                     li { plain "No new disbursements can be sent to #{@recipient_name}." }

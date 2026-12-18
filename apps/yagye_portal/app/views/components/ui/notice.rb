@@ -5,11 +5,11 @@ module UI
     include UI::Theme
 
     VARIANTS = {
-      info:    { icon: :info_circle,  palette: "brand", bg: "rgba(61,71,245,0.05)",  border: "rgba(61,71,245,0.15)", accent: "#3D47F5" },
-      warning: { icon: :alert_circle, palette: "amber", bg: "rgba(217,119,6,0.06)",  border: "rgba(217,119,6,0.22)", accent: "#d97706" },
+      info:    { icon: :info_circle,  palette: "brand", bg: "rgba(61,71,245,0.05)",  border: "rgba(61,71,245,0.15)", accent: BRAND },
+      warning: { icon: :alert_circle, palette: "amber", bg: "rgba(217,119,6,0.06)",  border: "rgba(217,119,6,0.22)", accent: AMBER },
       caution: { icon: :info_circle,  palette: "amber", bg: "#fffbeb",               border: "#fde68a",              accent: "#b45309" },
-      error:   { icon: :alert_circle, palette: "red",   bg: "rgba(220,38,38,0.05)",  border: "rgba(220,38,38,0.18)", accent: "#dc2626" },
-      success: { icon: :check_circle, palette: "green", bg: "rgba(22,163,74,0.05)",  border: "rgba(22,163,74,0.18)", accent: "#16a34a" }
+      error:   { icon: :alert_circle, palette: "red",   bg: "rgba(220,38,38,0.05)",  border: "rgba(220,38,38,0.18)", accent: RED },
+      success: { icon: :check_circle, palette: "green", bg: "rgba(22,163,74,0.05)",  border: "rgba(22,163,74,0.18)", accent: GREEN }
     }.freeze
 
     SIZES = {

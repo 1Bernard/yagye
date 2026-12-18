@@ -104,14 +104,14 @@ module Layout
         div(class: "flex items-center gap-2.5 min-w-0",
             data: { ai_chat_target: "header" }) do
           div(class: "w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0",
-              style: "background:rgba(61,71,245,0.09);color:#3D47F5") do
+              style: "background:rgba(61,71,245,0.09);color:#{BRAND}") do
             span(class: "flex w-[14px] h-[14px]") { render UI::Icon.new(:sparkles, class: "w-full h-full") }
           end
           div(class: "flex items-center gap-2 min-w-0") do
             span(style: "font-size:13.5px;font-weight:700;color:#{INK};letter-spacing:-0.01em") do
               plain "Yagye AI"
             end
-            span(style: "font-size:10px;font-weight:600;color:#3D47F5;background:rgba(61,71,245,0.08);" \
+            span(style: "font-size:10px;font-weight:600;color:#{BRAND};background:#{TINT_BRAND};" \
                         "padding:1.5px 6px;border-radius:9999px;line-height:1.2") do
               plain "Assistant"
             end
@@ -167,7 +167,7 @@ module Layout
           div(class: "flex flex-col items-center text-center mb-6") do
             div(class: "w-10 h-10 rounded-2xl flex items-center justify-center mb-4",
                 style: "background:linear-gradient(135deg, rgba(61,71,245,0.12) 0%, rgba(99,102,241,0.06) 100%);" \
-                       "border:1px solid rgba(61,71,245,0.16);color:#3D47F5") do
+                       "border:1px solid rgba(61,71,245,0.16);color:#{BRAND}") do
               span(class: "flex w-[18px] h-[18px]") { render UI::Icon.new(:sparkles, class: "w-full h-full") }
             end
 
@@ -185,7 +185,7 @@ module Layout
             if @pre_kyb
               a(href: "/verify",
                 style: "display:inline-flex;align-items:center;gap:6px;margin-top:14px;" \
-                       "background:#3D47F5;color:white;font-size:12.5px;font-weight:600;" \
+                       "background:#{BRAND};color:white;font-size:12.5px;font-weight:600;" \
                        "border-radius:10px;padding:9px 16px;text-decoration:none;" \
                        "box-shadow:0 2px 8px rgba(61,71,245,0.25)") do
                 plain "Complete your application"
@@ -209,7 +209,7 @@ module Layout
                              ai_chat_text_param: s[:label] }) do
                 div(class: "flex items-center gap-3 min-w-0") do
                   div(class: "w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0",
-                      style: "background:#{CARD_BG};border:1px solid #{BORDER};color:#3D47F5") do
+                      style: "background:#{CARD_BG};border:1px solid #{BORDER};color:#{BRAND}") do
                     span(class: "flex w-[13px] h-[13px]") { render UI::Icon.new(s[:icon], class: "w-full h-full") }
                   end
                   div(class: "min-w-0") do
@@ -238,7 +238,7 @@ module Layout
           div(class: "flex items-center gap-2 px-3 py-1.5 rounded-[10px] w-fit",
               style: "background:#{SURFACE};border:1px solid #{BORDER_MED}") do
             span(class: "flex-shrink-0 flex w-[12px] h-[12px]",
-                 style: "color:#3D47F5") { render UI::Icon.new(:paperclip, class: "w-full h-full") }
+                 style: "color:#{BRAND}") { render UI::Icon.new(:paperclip, class: "w-full h-full") }
             span(class: "text-[11.5px] font-medium max-w-[240px] truncate",
                  style: "color:#{BODY_TEXT}",
                  data: { ai_chat_target: "fileLabel" }) { }
@@ -283,7 +283,7 @@ module Layout
                 button(type: "submit",
                        class: "w-7 h-7 rounded-lg flex items-center justify-center transition-all cursor-pointer " \
                               "disabled:opacity-30 disabled:cursor-not-allowed hover:opacity-90",
-                       style: "background:#3D47F5;color:#fff;border:0",
+                       style: "background:#{BRAND};color:#fff;border:0",
                        title: "Send message",
                        data: { ai_chat_target: "submit" }) do
                   span(class: "flex w-[13px] h-[13px]") { render UI::Icon.new(:arrow_up, class: "w-full h-full") }

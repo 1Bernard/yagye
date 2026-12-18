@@ -39,7 +39,7 @@ module Settings
           }
           .code-pill:hover { background: #f0f4ff; border-color: #c7d2fe; }
           .code-pill.copied { background: #f0fdf4; border-color: #bbf7d0; }
-          .code-pill.copied .pill-code { color: #16a34a; }
+          .code-pill.copied .pill-code { color: #{GREEN}; }
           .pill-code {
             font-family: ui-monospace, 'Cascadia Code', monospace;
             font-size: 13.5px; font-weight: 700;
@@ -47,12 +47,12 @@ module Settings
           }
           .pill-icon { width: 13px; height: 13px; flex-shrink: 0; color: #d1d5db; transition: color .12s; }
           .code-pill:hover   .pill-icon { color: #6366f1; }
-          .code-pill.copied  .pill-icon { color: #16a34a; }
+          .code-pill.copied  .pill-icon { color: #{GREEN}; }
 
           #done-btn { transition: opacity .2s, background .2s; }
           #done-btn:disabled { opacity: .38; cursor: not-allowed; }
 
-          #copy-all-btn.copied { color: #16a34a; border-color: #bbf7d0; background: #f0fdf4; }
+          #copy-all-btn.copied { color: #{GREEN}; border-color: #bbf7d0; background: #f0fdf4; }
         CSS
       end
     end
@@ -87,7 +87,7 @@ module Settings
           style: "background:rgba(245,158,11,0.07);border:1.5px solid rgba(245,158,11,0.25)") do
         div(class: "flex w-10 h-10 rounded-xl items-center justify-center flex-shrink-0 mt-0.5",
             style: "background:rgba(245,158,11,0.12)") do
-          span(class: "flex w-5 h-5", style: "color:#d97706") do
+          span(class: "flex w-5 h-5", style: "color:#{AMBER}") do
             render UI::Icon.new(:alert_triangle, class: "w-full h-full")
           end
         end
