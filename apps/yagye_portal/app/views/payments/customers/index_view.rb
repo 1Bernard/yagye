@@ -101,7 +101,7 @@ module Payments
             via    = VIA_CFG[c["first_seen_via"] || "api"]
             div do
               div(class: "flex items-center gap-1.5 flex-wrap") do
-                p(class: "text-[13px] font-medium text-gray-800 #{name ? '' : 'font-mono'}") { plain(name || ref) }
+                p(class: "text-[13px] font-medium text-gray-900 #{name ? '' : 'font-mono'}") { plain(name || ref) }
                 segs.each do |seg|
                   cfg = SEGMENT_CFG[seg]
                   span(class: "inline-flex items-center px-1.5 py-px rounded text-[10px] font-semibold #{cfg[:css]}") do
@@ -128,14 +128,14 @@ module Payments
                 span(class: "w-4 h-4 text-gray-400 flex-shrink-0") do
                   render UI::Icon.new(:credit_card, class: "w-full h-full")
                 end
-                span(class: TYPE_BODY_MD) { plain "Card" }
+                span(class: TYPE_CAPTION) { plain "Card" }
               end
             elsif networks[ref].present? || ref.to_s.match?(/\A\+?\d[\d\s\-]{6,}\z/)
               div(class: "flex items-center gap-1.5") do
                 span(class: "w-4 h-4 text-gray-400 flex-shrink-0") do
                   render UI::Icon.new(:phone, class: "w-full h-full")
                 end
-                span(class: TYPE_BODY_MD) { plain "Mobile Money" }
+                span(class: TYPE_CAPTION) { plain "Mobile Money" }
               end
             else
               span(class: TYPE_CAPTION) { plain "—" }
