@@ -60,7 +60,7 @@ defmodule YagyeCore.CustomerFeatures do
     WITH succeeded AS (
       SELECT method, inserted_at
       FROM payments
-      WHERE customer_id = $1 AND state = 'succeeded'
+      WHERE customer_id = $1::uuid AND state = 'succeeded'
     ),
     counts AS (
       SELECT
@@ -92,7 +92,7 @@ defmodule YagyeCore.CustomerFeatures do
             FILTER (WHERE paid_at IS NOT NULL), 2
         )                                                                        AS avg_payment_days
       FROM invoices
-      WHERE customer_id = $1
+      WHERE customer_id = $1::uuid
     ),
     session_stats AS (
       SELECT
@@ -100,7 +100,7 @@ defmodule YagyeCore.CustomerFeatures do
         COUNT(cs.id) FILTER (WHERE cs.state = 'completed')                      AS completed_sessions
       FROM checkout_sessions cs
       JOIN invoices inv ON inv.payment_link_id = cs.payment_link_id
-      WHERE inv.customer_id = $1
+      WHERE inv.customer_id = $1::uuid
     )
     SELECT
       c.total_count,
