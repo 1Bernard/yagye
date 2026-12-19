@@ -913,6 +913,13 @@ input:not([type="checkbox"]):not([type="radio"]) {
   padding: 0.2rem 0.5rem; border-radius: 999px;
 }
 
+.co-escrow-track-link {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 0.75rem; color: var(--muted-text);
+  text-decoration: none; margin-top: 10px; justify-content: center;
+}
+.co-escrow-track-link:hover { color: var(--brand); }
+
 .co-badge-pending {
   background: #dbeafe; color: #1e40af;
   font-size: 0.6875rem; font-weight: 700;

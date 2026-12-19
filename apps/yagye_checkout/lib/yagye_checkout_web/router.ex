@@ -25,6 +25,11 @@ defmodule YagyeCheckoutWeb.Router do
     }
   end
 
+  scope "/escrow" do
+    pipe_through :browser
+    live "/:hold_public_id", YagyeCheckoutWeb.Live.EscrowTrackingLive, :show
+  end
+
   scope "/inv" do
     pipe_through :browser
     live "/:id", YagyeCheckoutWeb.Live.InvoiceLive, :show

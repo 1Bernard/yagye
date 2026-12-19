@@ -326,6 +326,28 @@ defmodule YagyeCore.CheckoutSessions do
   end
 
   @doc """
+  Returns the escrow settings for a session's payment link.
+  Used to include escrow metadata in the session JSON response.
+  """
+  def fetch_escrow_meta(%CheckoutSession{payment_link_id: nil}) do
+    %{escrow_enabled: false, escrow_auto_release_days: 7, escrow_dispute_window_hours: 48}
+  end
+
+  def fetch_escrow_meta(%CheckoutSession{payment_link_id: link_id}) do
+    case Repo.get(PaymentLink, link_id) do
+      nil ->
+        %{escrow_enabled: false, escrow_auto_release_days: 7, escrow_dispute_window_hours: 48}
+
+      link ->
+        %{
+          escrow_enabled: link.escrow_enabled == true,
+          escrow_auto_release_days: link.escrow_auto_release_days || 7,
+          escrow_dispute_window_hours: link.escrow_dispute_window_hours || 48
+        }
+    end
+  end
+
+  @doc """
   Assembles the checkout display context for a session.
   Branding (brand_color, logo_url, display_name) comes from merchant_checkout_configs.
   Font family comes from the merchant's published checkout template.

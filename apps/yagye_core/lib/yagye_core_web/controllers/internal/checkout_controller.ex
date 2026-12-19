@@ -19,6 +19,8 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
         {checkout_layout, merchant_name} =
           CheckoutSessions.fetch_session_display_context(session)
 
+        escrow_meta = CheckoutSessions.fetch_escrow_meta(session)
+
         psp_context =
           Providers.resolve_checkout_psp_context(
             session.merchant_id,
@@ -33,6 +35,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
           |> Map.put(:checkout_layout, checkout_layout)
           |> Map.put(:merchant_name, merchant_name)
           |> Map.put(:psp_context, psp_context)
+          |> Map.merge(escrow_meta)
         )
 
       {:error, :not_found} ->

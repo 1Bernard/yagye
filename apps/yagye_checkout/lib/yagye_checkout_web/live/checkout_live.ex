@@ -473,7 +473,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
             </p>
             <div class="co-escrow-notice">
               <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-              Funds release automatically in {@escrow_hold && @escrow_hold["auto_release_days"] || 7} days if you take no action.
+              Funds release automatically in {@escrow_auto_release_days} days if you take no action.
             </div>
             <%= if @error do %>
               <div class="co-error-banner">{@error}</div>
@@ -505,6 +505,12 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
                 <span class="co-badge-escrow">Held in Trust</span>
               </div>
             </div>
+            <%= if @escrow_hold && @escrow_hold["public_id"] do %>
+              <a href={"/escrow/#{@escrow_hold["public_id"]}"} class="co-escrow-track-link" target="_blank" rel="noopener">
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                Track this escrow — bookmark to check status later
+              </a>
+            <% end %>
             <%= if @escrow_confirm_modal do %>
               <div class="co-modal-overlay" phx-click="escrow_hide_confirm_modal">
                 <div class="co-modal" phx-click-stop="">
@@ -1184,6 +1190,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
       charge_bearer: session["charge_bearer"] || "merchant",
       fee_amount: 0,
       escrow_enabled: session["escrow_enabled"] == true,
+      escrow_auto_release_days: session["escrow_auto_release_days"] || 7,
       methods: methods,
       selected_method: hd(methods)["id"],
       cancel_url: session["cancel_url"],
@@ -1293,6 +1300,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
       charge_bearer: "merchant",
       fee_amount: 0,
       escrow_enabled: false,
+      escrow_auto_release_days: 7,
       poll_count: 0,
       cancel_url: nil,
       collect_email: false,
