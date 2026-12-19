@@ -60,7 +60,7 @@ defmodule YagyeCore.CustomerFeatures do
     WITH succeeded AS (
       SELECT method, inserted_at
       FROM payments
-      WHERE customer_id = $1::uuid AND state = 'succeeded'
+      WHERE customer_id = $1 AND state = 'succeeded'
     ),
     counts AS (
       SELECT
@@ -92,7 +92,7 @@ defmodule YagyeCore.CustomerFeatures do
             FILTER (WHERE paid_at IS NOT NULL), 2
         )                                                                        AS avg_payment_days
       FROM invoices
-      WHERE customer_id = $1::uuid
+      WHERE customer_id = $1
     ),
     session_stats AS (
       SELECT
@@ -100,7 +100,7 @@ defmodule YagyeCore.CustomerFeatures do
         COUNT(cs.id) FILTER (WHERE cs.state = 'completed')                      AS completed_sessions
       FROM checkout_sessions cs
       JOIN invoices inv ON inv.payment_link_id = cs.payment_link_id
-      WHERE inv.customer_id = $1::uuid
+      WHERE inv.customer_id = $1
     )
     SELECT
       c.total_count,
@@ -134,7 +134,9 @@ defmodule YagyeCore.CustomerFeatures do
     CROSS JOIN session_stats ss
     """
 
-    case Repo.query(sql, [customer_id]) do
+    binary_id = Ecto.UUID.dump!(customer_id)
+
+    case Repo.query(sql, [binary_id]) do
       {:ok, %{rows: [row], columns: cols}} ->
         {:ok, Enum.zip(cols, row) |> Map.new()}
 
