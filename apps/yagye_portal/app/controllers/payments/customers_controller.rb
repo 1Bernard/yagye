@@ -75,7 +75,7 @@ module Payments
         ref   = customer["merchant_customer_ref"]
         stat  = ref.present? ? query.call(refs: [ ref ])[ref] : nil
 
-        insight = Customers::InsightService.new(
+        insight = ::Customers::InsightService.new(
           merchant_code: merchant_code,
           customer:      customer.merge("behaviour" => behaviour),
           behaviour:     behaviour,

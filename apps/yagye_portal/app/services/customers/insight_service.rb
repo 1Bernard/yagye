@@ -4,7 +4,6 @@ module Customers
   # Generates an on-demand AI narrative for a single customer and upserts the
   # result into customer_ai_insights. Returns the record or nil on failure.
   class InsightService
-    MODEL_VERSION = "haiku-narrative-v1"
 
     SYSTEM_PROMPT = <<~PROMPT.strip
       You are a concise customer analyst for Yagye, a mobile money payment platform in Ghana.
@@ -46,7 +45,6 @@ module Customers
       record.update!(
         content:           content,
         suggested_actions: actions,
-        model_version:     MODEL_VERSION,
         generated_at:      Time.current
       )
       record

@@ -351,7 +351,7 @@ module Payments
               end
             end
 
-            customer_id = @customer["id"]
+            customer_id = @c["id"]
             if customer_id.present?
               a(href:  ai_insight_customer_path(customer_id),
                 class: "flex items-center justify-center gap-2 w-full py-3 border-t border-gray-100 " \

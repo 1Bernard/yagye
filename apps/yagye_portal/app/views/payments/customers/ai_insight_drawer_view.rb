@@ -153,7 +153,7 @@ module Payments
 
         div(class: "px-5 pb-5 pt-2") do
           p(class: TYPE_MICRO) do
-            plain "Generated #{time_ago_in_words(@insight.generated_at)} ago · AI-generated, not financial advice"
+            plain "Generated #{fmt_datetime_utc(@insight.generated_at)} · AI-generated, not financial advice"
           end
         end
       end

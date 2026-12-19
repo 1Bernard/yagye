@@ -59,11 +59,12 @@ module Checkout
           }
           @page { size: auto; margin: 12mm 15mm; }
           @media print {
-            .inv-no-print { display: none !important; }
-            #inv-show-canvas { background: none; position: static; height: auto; overflow: visible; }
-            #inv-show-wrap   { position: static; height: auto; overflow: visible; }
-            .inv-right-area  { position: static; left: auto; top: auto; overflow: visible; padding: 0; }
-            .inv-doc-card    { box-shadow: none; border: 1px solid #e5e7eb; width: 100%; max-width: 100%; }
+            .inv-no-print    { display: none !important; }
+            #inv-show-canvas { background: none !important; position: static !important; height: auto !important; overflow: visible !important; }
+            #inv-show-wrap   { position: static !important; height: auto !important; overflow: visible !important; }
+            .inv-right-area  { position: static !important; left: 0 !important; top: 0 !important; right: 0 !important; overflow: visible !important; padding: 0 !important; }
+            .inv-doc-inner   { min-height: auto !important; padding: 0 !important; display: block !important; }
+            .inv-doc-card    { box-shadow: none !important; border: 1px solid #e5e7eb !important; width: 100% !important; max-width: 100% !important; overflow: visible !important; border-radius: 0 !important; }
           }
         CSS
       end
