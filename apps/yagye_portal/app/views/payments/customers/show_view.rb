@@ -257,6 +257,12 @@ module Payments
         "new"      => { label: "New",       css: "bg-gray-100 text-gray-500" }
       }.freeze
 
+      CHURN_RISK_CFG = {
+        "low"    => { label: "Low",    css: "bg-green-50 text-green-700" },
+        "medium" => { label: "Medium", css: "bg-amber-50 text-amber-700" },
+        "high"   => { label: "High",   css: "bg-red-50 text-red-700" }
+      }.freeze
+
       def behaviour_card
         b = @beh
         return unless b&.fetch("computed", false)
@@ -328,6 +334,19 @@ module Payments
               if b["is_lapsed"]
                 list.row("Status") do
                   span(class: "#{BADGE} #{STATUS_NEUTRAL}") { plain "Lapsed (60d+ silent)" }
+                end
+              end
+
+              # Churn risk (ML-backed score from yagye_scoring)
+              churn_risk = b["churn_risk"]
+              if churn_risk.present?
+                churn_cfg = CHURN_RISK_CFG[churn_risk]
+                list.row("Churn risk") do
+                  if churn_cfg
+                    span(class: "#{BADGE} #{churn_cfg[:css]}") { plain churn_cfg[:label] }
+                  else
+                    plain "—"
+                  end
                 end
               end
             end

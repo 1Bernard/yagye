@@ -8,6 +8,7 @@ defmodule YagyeCore.Customers.Schemas.CustomerFeature do
 
   @valid_methods ~w[mobile_money card bank_transfer]
   @valid_trends ~w[new growing stable declining]
+  @valid_churn_risks ~w[low medium high]
 
   @type t :: %__MODULE__{}
 
@@ -33,6 +34,9 @@ defmodule YagyeCore.Customers.Schemas.CustomerFeature do
     field :is_lapsed, :boolean, default: false
     field :clv_trend, :string
 
+    field :churn_score, :decimal
+    field :churn_risk, :string
+
     field :computed_at, :utc_datetime_usec
 
     timestamps(inserted_at: :inserted_at)
@@ -56,11 +60,14 @@ defmodule YagyeCore.Customers.Schemas.CustomerFeature do
       :avg_sessions_per_payment,
       :is_lapsed,
       :clv_trend,
+      :churn_score,
+      :churn_risk,
       :computed_at
     ])
     |> validate_required([:customer_id, :computed_at])
     |> validate_inclusion(:preferred_method, @valid_methods, allow_nil: true)
     |> validate_inclusion(:clv_trend, @valid_trends, allow_nil: true)
+    |> validate_inclusion(:churn_risk, @valid_churn_risks, allow_nil: true)
     |> foreign_key_constraint(:customer_id)
   end
 end

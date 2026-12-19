@@ -18,7 +18,7 @@ import openlit  # noqa: E402 — must come after configure_logging
 
 from yagye_scoring.dependencies import verify_api_key  # noqa: E402
 from yagye_scoring.registry import ModelRegistry  # noqa: E402
-from yagye_scoring.routers import churn, recon, reserve, risk, routing, velocity  # noqa: E402
+from yagye_scoring.routers import churn, customer_churn, recon, reserve, risk, routing, velocity  # noqa: E402
 
 openlit.init()
 
@@ -51,6 +51,7 @@ app.include_router(routing.router, dependencies=_auth)
 app.include_router(risk.router, dependencies=_auth)
 app.include_router(reserve.router, dependencies=_auth)
 app.include_router(churn.router, dependencies=_auth)
+app.include_router(customer_churn.router, dependencies=_auth)
 app.include_router(velocity.router, dependencies=_auth)
 app.include_router(recon.router, dependencies=_auth)
 

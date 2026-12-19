@@ -65,7 +65,9 @@ defmodule YagyeCoreWeb.Controllers.Internal.CustomersController do
       avg_invoice_payment_days: to_float(f.avg_invoice_payment_days),
       avg_sessions_per_payment: to_float(f.avg_sessions_per_payment),
       is_lapsed: f.is_lapsed,
-      clv_trend: f.clv_trend
+      clv_trend: f.clv_trend,
+      churn_score: to_float(f.churn_score),
+      churn_risk: f.churn_risk
     }
   end
 

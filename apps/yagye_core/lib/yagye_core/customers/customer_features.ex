@@ -12,10 +12,16 @@ defmodule YagyeCore.CustomerFeatures do
     - Segment signals: is_lapsed, clv_trend
   """
 
+  require Logger
+
   import Ecto.Query
 
   alias YagyeCore.Customers.Schemas.{Customer, CustomerFeature}
   alias YagyeCore.Repo
+  alias YagyeCore.Risk.ScoringClient
+
+  @redis_prefix "yagye:features:customer_behaviour"
+  @redis_ttl 86_400
 
   # ── Public API ──────────────────────────────────────────────────────────────
 
@@ -31,8 +37,11 @@ defmodule YagyeCore.CustomerFeatures do
   Safe to call concurrently — the upsert is ON CONFLICT DO UPDATE.
   """
   def compute_and_store(customer_id) do
-    with {:ok, raw} <- run_computation(customer_id) do
-      upsert(customer_id, raw)
+    with {:ok, raw} <- run_computation(customer_id),
+         {:ok, feature} <- upsert(customer_id, raw) do
+      write_to_redis(customer_id, feature)
+      {churn_score, churn_risk} = fetch_churn_score(customer_id)
+      update_churn(feature, churn_score, churn_risk)
     end
   end
 
@@ -176,6 +185,77 @@ defmodule YagyeCore.CustomerFeatures do
     )
   end
 
+  # ── Redis ────────────────────────────────────────────────────────────────────
+
+  defp write_to_redis(customer_id, feature) do
+    key = "#{@redis_prefix}:#{customer_id}"
+
+    payload = %{
+      payment_count_30d: feature.payment_count_30d,
+      payment_count_90d: feature.payment_count_90d,
+      payment_count_total: feature.payment_count_total,
+      days_since_last_payment: feature.days_since_last_payment,
+      preferred_method: feature.preferred_method,
+      invoice_count: feature.invoice_count,
+      invoice_response_rate: to_float_safe(feature.invoice_response_rate),
+      avg_invoice_payment_days: to_float_safe(feature.avg_invoice_payment_days),
+      avg_sessions_per_payment: to_float_safe(feature.avg_sessions_per_payment),
+      is_lapsed: feature.is_lapsed,
+      clv_trend: feature.clv_trend,
+      updated_at: DateTime.utc_now() |> DateTime.to_iso8601()
+    }
+
+    case Jason.encode(payload) do
+      {:ok, json} ->
+        case Redix.command(:yagye_redix, ["SETEX", key, to_string(@redis_ttl), json]) do
+          {:ok, _} ->
+            :ok
+
+          {:error, reason} ->
+            Logger.error("customer_behaviour.redis_error", reason: inspect(reason))
+        end
+
+      {:error, reason} ->
+        Logger.error("customer_behaviour.encode_error", reason: inspect(reason))
+    end
+  end
+
+  defp fetch_churn_score(customer_id) do
+    case ScoringClient.post_raw("/score/customer_churn", %{customer_id: customer_id}) do
+      {:ok, %{churn_score: score, churn_risk: risk}} ->
+        {score, risk}
+
+      {:ok, resp} ->
+        score = Map.get(resp, :churn_score) || Map.get(resp, "churn_score")
+        risk = Map.get(resp, :churn_risk) || Map.get(resp, "churn_risk")
+        {score, risk}
+
+      {:error, :scoring_unavailable} ->
+        Logger.info("customer_behaviour.churn_score_unavailable", customer_id: customer_id)
+        {nil, nil}
+    end
+  rescue
+    e ->
+      Logger.error("customer_behaviour.churn_score_error", reason: inspect(e))
+      {nil, nil}
+  end
+
+  defp update_churn(feature, nil, nil), do: {:ok, feature}
+
+  defp update_churn(feature, churn_score, churn_risk) do
+    feature
+    |> CustomerFeature.upsert_changeset(%{
+      churn_score: churn_score,
+      churn_risk: churn_risk,
+      computed_at: feature.computed_at,
+      customer_id: feature.customer_id
+    })
+    |> Repo.insert(
+      on_conflict: {:replace, [:churn_score, :churn_risk]},
+      conflict_target: :customer_id
+    )
+  end
+
   # ── Helpers ─────────────────────────────────────────────────────────────────
 
   defp int(nil), do: 0
@@ -189,4 +269,8 @@ defmodule YagyeCore.CustomerFeatures do
   defp parse_ts(nil), do: nil
   defp parse_ts(%NaiveDateTime{} = ndt), do: DateTime.from_naive!(ndt, "Etc/UTC")
   defp parse_ts(%DateTime{} = dt), do: dt
+
+  defp to_float_safe(nil), do: nil
+  defp to_float_safe(%Decimal{} = d), do: Decimal.to_float(d)
+  defp to_float_safe(v), do: v
 end
