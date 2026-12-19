@@ -33,11 +33,11 @@ defmodule YagyeCore.Customers.Workers.CustomerBehaviourRefreshWorker do
         CustomerBehaviourWorker.new(%{"customer_id" => id})
       end)
 
-    {count, _} = Oban.insert_all(jobs)
+    inserted = Oban.insert_all(jobs)
 
     Logger.info("[customer_behaviour_refresh] enqueued jobs",
       customer_count: length(customer_ids),
-      jobs_inserted: count
+      jobs_inserted: length(inserted)
     )
 
     :ok
