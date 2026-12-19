@@ -568,7 +568,11 @@ module Checkout
       end
 
       def collect_checked?(name)
-        prefill_payment_link&.[](name) == true
+        if @submitted_params
+          @submitted_params[name.to_s].in?(%w[1 true])
+        else
+          prefill_payment_link&.[](name) == true
+        end
       end
 
       # ── Preview area (right) ─────────────────────────────────────────────────

@@ -204,9 +204,9 @@ module Checkout
     def payment_config_from_params
       {
         allowed_methods: merchant_allowed_methods,
-        collect_email:   params[:collect_email] == "true",
-        collect_phone:   params[:collect_phone] == "true",
-        collect_name:    params[:collect_name]  == "true"
+        collect_email:   params[:collect_email].in?(%w[1 true]),
+        collect_phone:   params[:collect_phone].in?(%w[1 true]),
+        collect_name:    params[:collect_name].in?(%w[1 true])
       }
     end
 
