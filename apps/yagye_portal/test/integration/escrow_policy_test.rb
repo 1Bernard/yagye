@@ -22,7 +22,7 @@ class EscrowPolicyTest < ActionDispatch::IntegrationTest
     stub_checkout_config(escrow_enabled: false, escrow_auto_release_days: 7, escrow_dispute_window_hours: 48)
     get settings_path(tab: "checkout")
     assert_ok
-    assert_match "Escrow protection default", response.body
+    assert_match "Trust Hold", response.body
     assert_match "escrow_auto_release_days", response.body
     assert_match "escrow_dispute_window_hours", response.body
   end
