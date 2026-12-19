@@ -169,7 +169,7 @@ module Settings
           div(class: "px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end") do
             render UI::Button.new(variant: :primary, type: "submit") do
               render UI::Icon.new(:check, class: ICON_SM)
-              plain "Save default"
+              plain "Save fee default"
             end
           end
         end
@@ -260,7 +260,7 @@ module Settings
           div(class: "px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end") do
             render UI::Button.new(variant: :primary, type: "submit") do
               render UI::Icon.new(:check, class: ICON_SM)
-              plain "Save default"
+              plain "Save trust hold settings"
             end
           end
         end
