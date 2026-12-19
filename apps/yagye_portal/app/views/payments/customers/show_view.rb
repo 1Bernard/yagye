@@ -309,7 +309,7 @@ module Payments
       }.freeze
 
       def first_seen_via_row
-        cfg = VIA_CFG[@c["first_seen_via"]]
+        cfg = VIA_CFG[@c["first_seen_via"] || "api"]
         if cfg
           span(class: "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium #{cfg[:css]}") do
             plain cfg[:label]

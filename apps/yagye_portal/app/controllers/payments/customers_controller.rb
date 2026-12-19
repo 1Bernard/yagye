@@ -73,6 +73,7 @@ module Payments
             "id"                    => nil,
             "object"                => "customer",
             "merchant_customer_ref" => ref,
+            "first_seen_via"        => "api",
             "name"                  => nil,
             "email"                 => p.customer_email.presence,
             "msisdn"                => p.customer_msisdn.presence,
@@ -97,7 +98,7 @@ module Payments
       via = params[:via].presence
       return customers unless %w[payment_link api invoice].include?(via)
 
-      customers.select { |c| c["first_seen_via"] == via }
+      customers.select { |c| (c["first_seen_via"] || "api") == via }
     end
 
     def core

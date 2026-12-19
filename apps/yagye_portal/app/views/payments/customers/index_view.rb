@@ -98,7 +98,7 @@ module Payments
             email  = c["email"].presence
             s      = stats[ref]
             segs   = seg_fn.call(s)
-            via    = VIA_CFG[c["first_seen_via"]]
+            via    = VIA_CFG[c["first_seen_via"] || "api"]
             div do
               div(class: "flex items-center gap-1.5 flex-wrap") do
                 p(class: "text-[13px] font-medium text-gray-900 #{name ? '' : 'font-mono'}") { plain(name || ref) }
