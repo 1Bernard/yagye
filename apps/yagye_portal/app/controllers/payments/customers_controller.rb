@@ -14,6 +14,7 @@ module Payments
       result    = core.list_customers(merchant_code: current_user.merchant_code)
       customers = result.success? ? (result.body["data"] || []) : []
       customers = filter_customers(customers)
+      customers = filter_by_via(customers)
 
       # merchant_customer_ref is the MoMo MSISDN for mobile-money customers —
       # the same value stored as payment.customer_msisdn. c["msisdn"] is the
@@ -26,6 +27,7 @@ module Payments
       render Payments::Customers::IndexView.new(
         customers: customers,
         query:     params[:q],
+        via:       params[:via],
         stats:     stats,
         networks:  networks
       )
@@ -89,6 +91,13 @@ module Payments
         [ c["merchant_customer_ref"], c["id"], c["name"], c["msisdn"], c["email"] ]
           .any? { |v| v.to_s.downcase.include?(q) }
       end
+    end
+
+    def filter_by_via(customers)
+      via = params[:via].presence
+      return customers unless %w[payment_link api invoice].include?(via)
+
+      customers.select { |c| c["first_seen_via"] == via }
     end
 
     def core

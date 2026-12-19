@@ -51,7 +51,11 @@ defmodule YagyeCore.Payments do
     customer_attrs = %{
       name: Map.get(attrs, :customer_name) || Map.get(attrs, "customer_name"),
       email: Map.get(attrs, :customer_email) || Map.get(attrs, "customer_email"),
-      phone: Map.get(attrs, :customer_phone) || Map.get(attrs, "customer_phone")
+      phone: Map.get(attrs, :customer_phone) || Map.get(attrs, "customer_phone"),
+      first_seen_via:
+        Map.get(attrs, :customer_first_seen_via) ||
+          Map.get(attrs, "customer_first_seen_via") ||
+          "api"
     }
 
     with {:ok, customer_id} <- resolve_customer(merchant_id, customer_ref, customer_attrs),

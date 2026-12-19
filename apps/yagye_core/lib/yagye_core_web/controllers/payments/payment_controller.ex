@@ -25,6 +25,7 @@ defmodule YagyeCoreWeb.Controllers.Payments.PaymentController do
       conn.body_params
       |> Map.from_struct()
       |> Map.put(:mode, conn.assigns.mode)
+      |> Map.put(:customer_first_seen_via, "api")
 
     with {:ok, {payment, _event}} <- Payments.create_payment(merchant_id, attrs) do
       object = PaymentJSON.data(payment)

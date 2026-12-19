@@ -149,6 +149,7 @@ module Payments
               list.row("Contact phone", @c["msisdn"] || "—", mono: true) if @c["msisdn"].present? && @c["msisdn"] != @c["merchant_customer_ref"]
               list.row("Payment method") { payment_method_row }
               network_row(list) if mobile_money_customer? && @network.present?
+              list.row("First seen via") { first_seen_via_row }
               ts = @c["inserted_at"] || @c["created_at"]
               list.row("Created", fmt_datetime_utc(ts ? Time.parse(ts) : nil))
             end
@@ -298,6 +299,23 @@ module Payments
             div(class: "h-full rounded-full transition-all",
                 style: "width:#{pct}%;background:#{color}")
           end
+        end
+      end
+
+      VIA_CFG = {
+        "payment_link" => { label: "Payment Link", css: "bg-indigo-50 text-indigo-700" },
+        "api"          => { label: "API",           css: "bg-gray-100 text-gray-600" },
+        "invoice"      => { label: "Invoice",       css: "bg-amber-50 text-amber-700" }
+      }.freeze
+
+      def first_seen_via_row
+        cfg = VIA_CFG[@c["first_seen_via"]]
+        if cfg
+          span(class: "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium #{cfg[:css]}") do
+            plain cfg[:label]
+          end
+        else
+          plain "—"
         end
       end
 

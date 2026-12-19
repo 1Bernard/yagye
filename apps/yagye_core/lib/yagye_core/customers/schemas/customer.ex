@@ -7,6 +7,7 @@ defmodule YagyeCore.Customers.Schemas.Customer do
   alias YagyeCore.Merchants.Schemas.Merchant
 
   @valid_kyc_tiers ~w[tier_1 tier_2 tier_3]
+  @valid_first_seen_via ~w[payment_link api invoice]
   @public_id_prefix "cus_"
 
   @type t :: %__MODULE__{}
@@ -16,6 +17,7 @@ defmodule YagyeCore.Customers.Schemas.Customer do
     field(:merchant_customer_ref, :string)
     field(:kyc_tier, :string, default: "tier_1")
     field(:kyc_verified_at, :utc_datetime_usec)
+    field(:first_seen_via, :string, default: "api")
     field(:email, :string)
     field(:phone, :string)
     field(:name, :string)
@@ -27,10 +29,11 @@ defmodule YagyeCore.Customers.Schemas.Customer do
 
   def create_changeset(customer, attrs) do
     customer
-    |> cast(attrs, [:merchant_customer_ref, :kyc_tier, :name, :email, :phone])
+    |> cast(attrs, [:merchant_customer_ref, :kyc_tier, :first_seen_via, :name, :email, :phone])
     |> put_change(:merchant_id, attrs[:merchant_id])
     |> validate_required([:merchant_id, :merchant_customer_ref])
     |> validate_inclusion(:kyc_tier, @valid_kyc_tiers)
+    |> validate_inclusion(:first_seen_via, @valid_first_seen_via)
     |> foreign_key_constraint(:merchant_id)
     |> unique_constraint(:public_id)
     |> unique_constraint([:merchant_id, :merchant_customer_ref])

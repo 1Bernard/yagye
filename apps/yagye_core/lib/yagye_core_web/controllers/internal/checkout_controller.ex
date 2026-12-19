@@ -250,10 +250,13 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
   defp ensure_session_retriable(_session), do: {:error, :session_not_open}
 
   defp create_payment(session, params) do
+    first_seen_via = if session.payment_link_id, do: "payment_link", else: "api"
+
     attrs =
       base_payment_attrs(session, params)
       |> Map.merge(checkout_profile(params))
       |> maybe_put_customer_ref(params)
+      |> Map.put(:customer_first_seen_via, first_seen_via)
 
     case Payments.create_payment(session.merchant_id, attrs) do
       {:ok, _} = ok ->

@@ -19,9 +19,16 @@ module Payments
         unknown:   { label: "—",          css: "bg-gray-100 text-gray-400" }
       }.freeze
 
-      def initialize(customers:, query: nil, stats: {}, networks: {}, back_path: nil, merchant: nil)
+      VIA_CFG = {
+        "payment_link" => { label: "Payment Link", css: "bg-indigo-50 text-indigo-700" },
+        "api"          => { label: "API",           css: "bg-gray-100 text-gray-600" },
+        "invoice"      => { label: "Invoice",       css: "bg-amber-50 text-amber-700" }
+      }.freeze
+
+      def initialize(customers:, query: nil, via: nil, stats: {}, networks: {}, back_path: nil, merchant: nil)
         @customers = customers
         @query     = query
+        @via       = via
         @stats     = stats
         @networks  = networks
         @back_path = back_path
@@ -74,9 +81,9 @@ module Payments
             ref    = c["merchant_customer_ref"] || c["id"]&.first(12) || "—"
             name   = c["name"].presence
             email  = c["email"].presence
-            phone  = c["msisdn"].presence
             s      = stats[ref]
             segs   = seg_fn.call(s)
+            via    = VIA_CFG[c["first_seen_via"]]
             div do
               div(class: "flex items-center gap-1.5 flex-wrap") do
                 p(class: "text-[13px] font-medium text-gray-900 #{name ? '' : 'font-mono'}") { plain(name || ref) }
@@ -84,6 +91,11 @@ module Payments
                   cfg = SEGMENT_CFG[seg]
                   span(class: "inline-flex items-center px-1.5 py-px rounded text-[10px] font-semibold #{cfg[:css]}") do
                     plain cfg[:label]
+                  end
+                end
+                if via
+                  span(class: "inline-flex items-center px-1.5 py-px rounded text-[10px] font-medium #{via[:css]}") do
+                    plain via[:label]
                   end
                 end
               end
@@ -215,15 +227,37 @@ module Payments
         end
       end
 
+      VIA_FILTERS = [
+        { key: nil,            label: "All" },
+        { key: "payment_link", label: "Payment Link" },
+        { key: "api",          label: "API" },
+        { key: "invoice",      label: "Invoice" }
+      ].freeze
+
       def toolbar
-        form(action: customers_path, method: "get") do
-          div(class: FILTER_SEARCH_WRAP) do
-            span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
-              render UI::Icon.new(:search, class: "w-full h-full")
+        div(class: "flex items-center gap-3 flex-wrap") do
+          form(action: customers_path, method: "get") do
+            input(type: "hidden", name: "via", value: @via) if @via.present?
+            div(class: FILTER_SEARCH_WRAP) do
+              span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
+                render UI::Icon.new(:search, class: "w-full h-full")
+              end
+              input(type: "search", name: "q", value: @query,
+                    placeholder: "Search by name, phone, email or ref…",
+                    class: FILTER_SEARCH_INPUT)
             end
-            input(type: "search", name: "q", value: @query,
-                  placeholder: "Search by name, phone, email or ref…",
-                  class: FILTER_SEARCH_INPUT)
+          end
+
+          div(class: "flex items-center gap-1.5") do
+            VIA_FILTERS.each do |f|
+              active = @via == f[:key]
+              a(
+                href: customers_path(q: @query.presence, via: f[:key]),
+                class: "inline-flex items-center px-2.5 h-7 rounded-lg text-[12px] font-medium " \
+                       "transition-colors no-underline " \
+                       "#{active ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}"
+              ) { plain f[:label] }
+            end
           end
         end
       end

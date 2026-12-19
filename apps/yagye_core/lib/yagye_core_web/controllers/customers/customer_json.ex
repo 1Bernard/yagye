@@ -15,6 +15,7 @@ defmodule YagyeCoreWeb.Controllers.Customers.CustomerJSON do
       merchant_customer_ref: c.merchant_customer_ref,
       kyc_tier: c.kyc_tier,
       kyc_verified_at: c.kyc_verified_at,
+      first_seen_via: c.first_seen_via,
       msisdn: c.phone,
       email: c.email,
       name: c.name,

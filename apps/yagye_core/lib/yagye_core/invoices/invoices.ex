@@ -232,7 +232,7 @@ defmodule YagyeCore.Invoices do
   defp resolve_customer_by_ref(_merchant_id, nil), do: {:error, :customer_reference_required}
 
   defp resolve_customer_by_ref(merchant_id, ref) do
-    case Customers.find_or_create(merchant_id, ref, %{}) do
+    case Customers.find_or_create(merchant_id, ref, %{first_seen_via: "invoice"}) do
       {:ok, customer} -> {:ok, customer.id}
       {:error, _} = err -> err
     end

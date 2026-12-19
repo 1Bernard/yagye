@@ -1163,6 +1163,7 @@ Table customers [headercolor: #1F6B4A] {
   external_reference text [note: 'the merchant s own customer id']
   kyc_tier text [not null, note: 'tier_1|tier_2|tier_3 — BoG KYC mandate for mobile money; also used for card velocity. CHECK kyc_tier IN (tier_1, tier_2, tier_3).']
   kyc_verified_at timestamptz [note: 'set when kyc_tier last updated from a successful name enquiry or ID verification']
+  first_seen_via text [not null, default: 'api', note: 'payment_link|api|invoice — acquisition channel at first customer creation. Set once; never updated. CHECK first_seen_via IN (payment_link, api, invoice).']
   first_seen_at timestamptz [not null]
   last_seen_at timestamptz [not null]
   lifetime_payment_count integer [not null]
