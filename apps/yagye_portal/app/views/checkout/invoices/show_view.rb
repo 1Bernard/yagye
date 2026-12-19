@@ -32,9 +32,8 @@ module Checkout
         ) do
           style { raw safe(canvas_css) }
           style { raw safe(panel_styles) }
-          div(id: "inv-show-canvas",
-              class: "relative w-full overflow-hidden",
-              style: "height: 100vh") do
+          div(class: "relative h-full overflow-hidden inv-canvas-wrap") do
+            div(id: "inv-show-canvas", class: "absolute inset-0")
             floating_toolbar
             div(id: "inv-show-wrap", class: "absolute top-[76px] left-0 right-0 bottom-0") do
               left_panel
@@ -60,7 +59,8 @@ module Checkout
           @page { size: auto; margin: 12mm 15mm; }
           @media print {
             .inv-no-print    { display: none !important; }
-            #inv-show-canvas { background: none !important; position: static !important; height: auto !important; overflow: visible !important; }
+            #inv-show-canvas { display: none !important; }
+            .inv-canvas-wrap { position: static !important; height: auto !important; overflow: visible !important; }
             #inv-show-wrap   { position: static !important; height: auto !important; overflow: visible !important; }
             .inv-right-area  { position: static !important; left: 0 !important; top: 0 !important; right: 0 !important; overflow: visible !important; padding: 0 !important; }
             .inv-doc-inner   { min-height: auto !important; padding: 0 !important; display: block !important; }
@@ -180,9 +180,9 @@ module Checkout
       # ── Left panel ───────────────────────────────────────────────────────────
 
       def left_panel
-        div(class: "absolute top-5 left-5 z-20 w-[340px] flex flex-col " \
+        div(class: "absolute top-5 left-5 bottom-5 z-20 w-[340px] flex flex-col " \
                    "bg-white border border-gray-200/70 rounded-2xl overflow-hidden " \
-                   "h-[calc(100%-40px)] inv-no-print " \
+                   "inv-no-print " \
                    "shadow-[0_8px_32px_rgba(0,0,0,0.07),0_2px_8px_rgba(0,0,0,0.04)]") do
           div(class: "px-5 pt-[14px] pb-[10px] flex-shrink-0") do
             panel_header
