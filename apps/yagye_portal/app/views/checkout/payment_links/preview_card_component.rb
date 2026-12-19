@@ -224,7 +224,8 @@ module Checkout
             data:  { payment_link_compose_target: "pvPayButton", "pv-brand-bg": true }
           ) { plain cta }
 
-          div(class: "flex items-center justify-center gap-1.5 mb-2") do
+          div(class: "flex items-center justify-center gap-1.5 mb-2",
+              hidden: @escrow_enabled || nil) do
             span(class: "text-[10px] text-gray-400") { plain "🔒" }
             span(class: "text-[10px] text-gray-400") { plain "Secure & encrypted payment" }
           end

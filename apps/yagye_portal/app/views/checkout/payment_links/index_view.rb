@@ -211,12 +211,8 @@ module Checkout
 
         t.actions do |link|
           a(href: payment_link_path(link["id"]), class: DROPDOWN_ITEM) do
-            render UI::Icon.new(:eye, class: ICON_SM)
-            plain "View"
-          end
-          a(href: payment_link_path(link["id"], edit: 1), class: DROPDOWN_ITEM) do
             render UI::Icon.new(:edit, class: ICON_SM)
-            plain "Edit layout"
+            plain "Open"
           end
           if link["active"] && link["kind"] != "invoice"
             form(action: deactivate_payment_link_path(link["id"]), method: "post", style: "display:contents") do
