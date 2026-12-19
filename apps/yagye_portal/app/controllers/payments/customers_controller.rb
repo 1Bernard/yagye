@@ -54,6 +54,43 @@ module Payments
       )
     end
 
+    def ai_insight
+      authorize :customer, :show?, policy_class: CustomerPolicy
+
+      result = core.get_customer(params[:id])
+      return head :not_found unless result.success?
+
+      customer = result.body
+      beh_res  = core.get_customer_behaviour(params[:id])
+      behaviour = beh_res.success? ? beh_res.body : nil
+
+      merchant_code = current_user.merchant_code
+      insight = CustomerAiInsight.find_or_initialize_by(
+        merchant_code: merchant_code,
+        customer_id:   params[:id]
+      )
+
+      if insight.new_record? || insight.stale?
+        query = Payments::CustomerStatsQuery.new(payment_scope)
+        ref   = customer["merchant_customer_ref"]
+        stat  = ref.present? ? query.call(refs: [ ref ])[ref] : nil
+
+        insight = Customers::InsightService.new(
+          merchant_code: merchant_code,
+          customer:      customer.merge("behaviour" => behaviour),
+          behaviour:     behaviour,
+          stat:          stat
+        ).call
+      end
+
+      customer_with_behaviour = customer.merge("behaviour" => behaviour)
+
+      render Payments::Customers::AiInsightDrawerView.new(
+        customer: customer_with_behaviour,
+        insight:  insight
+      )
+    end
+
     private
 
     def payment_scope

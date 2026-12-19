@@ -350,6 +350,18 @@ module Payments
                 end
               end
             end
+
+            customer_id = @customer["id"]
+            if customer_id.present?
+              a(href:  ai_insight_customer_path(customer_id),
+                class: "flex items-center justify-center gap-2 w-full py-3 border-t border-gray-100 " \
+                       "text-[12.5px] font-semibold transition-colors hover:bg-gray-50 rounded-b-2xl no-underline",
+                style: "color:#{BRAND_DARK}",
+                data:  { turbo_frame: "drawer-frame" }) do
+                span(style: "color:#{BRAND_DARK}") { plain "✦" }
+                plain "AI Customer Insight"
+              end
+            end
           end
         end
       end

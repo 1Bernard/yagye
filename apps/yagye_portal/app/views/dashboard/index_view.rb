@@ -24,6 +24,7 @@ module Dashboard
                    upcoming_payout: nil, payout_balance: nil, wallet_balance: nil,
                    feed_stream_key: nil, dashboard_api_keys: [],
                    advisory_mode: nil, advisory: nil,
+                   ai_insight: nil,
                    show_kyb_modal: false, period: "mtd",
                    period_from: Date.current.beginning_of_month, period_to: Date.current)
       @volume                = volume
@@ -58,6 +59,7 @@ module Dashboard
       @dashboard_api_keys    = dashboard_api_keys
       @advisory_mode         = advisory_mode
       @advisory              = advisory
+      @ai_insight            = ai_insight
       @show_kyb_modal        = show_kyb_modal
       @period                = period
       @period_from           = period_from
@@ -77,6 +79,7 @@ module Dashboard
           kpi_row
           middle_row
           breakdown_row
+          ai_insights_row
         end
       end
     end
@@ -635,6 +638,62 @@ module Dashboard
         end
       end
       p(class: "#{TYPE_CAPTION} mt-1 px-0.5") { plain hint }
+    end
+
+    # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    # ROW 4: AI INSIGHTS ROW
+    # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    def ai_insights_row
+      return if @is_ops
+      insight = @ai_insight
+      return unless insight&.insights.present?
+
+      div(class: "mt-5") do
+        div(class: "bg-white border border-gray-100 rounded-2xl p-5") do
+          div(class: "flex items-center justify-between mb-4") do
+            div do
+              p(class: TYPE_TITLE) { plain "Merchant Intelligence" }
+              p(class: "#{TYPE_CAPTION} mt-[3px]") do
+                generated = insight.generated_at
+                plain generated ? "Updated #{time_ago_in_words(generated)} ago" : "AI-generated insights"
+              end
+            end
+            span(class: "inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full",
+                 style: "color:#{BRAND_DARK};background:#{TINT_BRAND}") do
+              plain "✦ AI"
+            end
+          end
+
+          div(class: "grid grid-cols-1 @md:grid-cols-2 gap-3") do
+            insight.insights.each do |i|
+              ai_insight_tile(i)
+            end
+          end
+        end
+      end
+    end
+
+    INSIGHT_CATEGORY_CFG = {
+      "Churn risk" => { color: "#DC2626", bg: "rgba(220,38,38,0.07)" },
+      "Revenue"    => { color: "#059669", bg: "rgba(5,150,105,0.07)" },
+      "Operations" => { color: "#7C3AED", bg: "rgba(124,58,237,0.07)" },
+      "Growth"     => { color: "#D97706", bg: "rgba(217,119,6,0.07)"  }
+    }.freeze
+
+    def ai_insight_tile(insight)
+      cfg = INSIGHT_CATEGORY_CFG[insight["category"]] || { color: BRAND_DARK, bg: TINT_BRAND }
+
+      div(class: "rounded-xl p-4", style: "background:#{cfg[:bg]};border:1px solid #{cfg[:color]}1a") do
+        div(class: "flex items-center gap-2 mb-2") do
+          span(class: "text-[10px] font-bold uppercase tracking-wider px-2 py-[2px] rounded-full",
+               style: "color:#{cfg[:color]};background:#{cfg[:bg]}") do
+            plain insight["category"]
+          end
+        end
+        p(class: "text-[13px] font-semibold text-gray-900 mb-1") { plain insight["headline"] }
+        p(class: "text-[12px] text-gray-600 leading-relaxed")     { plain insight["body"] }
+      end
     end
 
     # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

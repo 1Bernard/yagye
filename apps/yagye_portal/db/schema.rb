@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_210002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -85,6 +85,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000001) do
     t.index ["user_id"], name: "index_audit_logs_on_user_id"
   end
 
+  create_table "customer_ai_insights", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "merchant_code", null: false
+    t.string "customer_id", null: false
+    t.text "content", null: false
+    t.jsonb "suggested_actions", default: []
+    t.datetime "generated_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["merchant_code", "customer_id"], name: "index_customer_ai_insights_on_merchant_code_and_customer_id", unique: true
+  end
+
   create_table "merchant_advisories", force: :cascade do |t|
     t.decimal "airteltigo_share", precision: 5, scale: 4
     t.integer "completed_live_weeks", default: 0, null: false
@@ -112,6 +123,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_000001) do
     t.date "week_start", null: false
     t.index ["merchant_code", "week_end"], name: "index_merchant_advisories_on_merchant_code_and_week_end", unique: true
     t.index ["merchant_code"], name: "index_merchant_advisories_on_merchant_code"
+  end
+
+  create_table "merchant_ai_insights", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "merchant_code", null: false
+    t.jsonb "insights", default: [], null: false
+    t.string "model_version"
+    t.datetime "generated_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["merchant_code"], name: "index_merchant_ai_insights_on_merchant_code", unique: true
   end
 
   create_table "merchant_memberships", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

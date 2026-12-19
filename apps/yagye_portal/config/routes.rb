@@ -58,8 +58,9 @@ Rails.application.routes.draw do
     post   "disputes/:id/resolve",          to: "disputes#resolve",                as: :resolve_dispute
     get    "disputes/:id/resolve/:outcome/confirm-modal", to: "disputes#resolve_confirm_modal", as: :resolve_confirm_modal_dispute
 
-    get "customers",        to: "customers#index", as: :customers
-    get "customers/:id",    to: "customers#show",  as: :customer
+    get "customers",              to: "customers#index",      as: :customers
+    get "customers/:id",          to: "customers#show",       as: :customer
+    get "customers/:id/ai-insight", to: "customers#ai_insight", as: :ai_insight_customer
 
     get "settlement-batches",     to: "settlement_batches#index", as: :settlement_batches
     get "settlement-batches/:id", to: "settlement_batches#show",  as: :settlement_batch

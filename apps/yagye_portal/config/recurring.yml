@@ -28,3 +28,8 @@ production:
     class: ProcessedEventSweepJob
     queue: background
     schedule: at 4am every day
+
+  refresh_merchant_ai_insights:
+    class: Merchants::InsightsRefreshJob
+    queue: background
+    schedule: at 5am every day
