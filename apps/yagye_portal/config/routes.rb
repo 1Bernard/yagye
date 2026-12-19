@@ -351,6 +351,7 @@ get "payouts/:id/statement",            to: "payouts#statement",               a
     get   "settings/receipt",              to: "settings#receipt_settings",       as: :settings_receipt
     patch "settings/receipt",              to: "settings#update_receipt_settings", as: :settings_update_receipt
     patch "settings/fee-policy",           to: "settings#update_fee_policy",       as: :settings_fee_policy
+    patch "settings/escrow-policy",        to: "settings#update_escrow_policy",    as: :settings_escrow_policy
 
     # Payout destinations management (dedicated page, merchant-only)
     post   "settings/payout-destinations",              to: "payout_destinations#create",      as: :settings_payout_destinations

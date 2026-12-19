@@ -12,6 +12,8 @@ module Settings
                    payout_controls: {}, payout_destinations: [], next_value_date: nil,
                    unsettled_amount: 0, payout_currency: "GHS",
                    psp_connections: [], checkout_allowed: nil, checkout_default_charge: "merchant",
+                   checkout_escrow_enabled: false, checkout_escrow_auto_release_days: 7,
+                   checkout_escrow_dispute_window_hours: 48,
                    receipt_settings: nil, password_error: nil, password_error_field: nil)
       @tab                    = tab
       @current_user           = current_user
@@ -37,6 +39,9 @@ module Settings
       @psp_connections        = psp_connections
       @checkout_allowed       = checkout_allowed
       @checkout_default_charge = checkout_default_charge
+      @checkout_escrow_enabled              = checkout_escrow_enabled
+      @checkout_escrow_auto_release_days    = checkout_escrow_auto_release_days
+      @checkout_escrow_dispute_window_hours = checkout_escrow_dispute_window_hours
       @receipt_settings       = receipt_settings
       @password_error         = password_error
       @password_error_field   = password_error_field
@@ -97,7 +102,15 @@ module Settings
                 )
               end
             when "checkout"
-              render Settings::CheckoutPanel.new(psp_connections: @psp_connections, allowed_methods: @checkout_allowed, default_charge_bearer: @checkout_default_charge, tier: @tier) if @current_user&.merchant_user?
+              render Settings::CheckoutPanel.new(
+                psp_connections: @psp_connections,
+                allowed_methods: @checkout_allowed,
+                default_charge_bearer: @checkout_default_charge,
+                escrow_enabled: @checkout_escrow_enabled,
+                escrow_auto_release_days: @checkout_escrow_auto_release_days,
+                escrow_dispute_window_hours: @checkout_escrow_dispute_window_hours,
+                tier: @tier
+              ) if @current_user&.merchant_user?
             when "receipt"
               render Settings::ReceiptPanel.new(settings: @receipt_settings || {}) if @current_user&.merchant_user?
             end

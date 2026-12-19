@@ -32,9 +32,9 @@ defmodule YagyeCore.Escrow.Schemas.EscrowHold do
     timestamps(inserted_at: :inserted_at)
   end
 
-  @required ~w[payment_id payment_link_id merchant_id amount currency mode
+  @required ~w[payment_id merchant_id amount currency mode
                auto_release_at dispute_window_ends_at]a
-  @optional ~w[buyer_confirmed_at released_at refunded_at metadata]a
+  @optional ~w[payment_link_id buyer_confirmed_at released_at refunded_at metadata]a
 
   def changeset(hold, attrs) do
     hold

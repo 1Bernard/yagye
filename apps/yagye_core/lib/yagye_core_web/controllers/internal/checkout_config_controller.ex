@@ -20,7 +20,8 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutConfigController do
   @allowed_config_fields ~w[allowed_methods logo_url display_name brand_colour default_locale
                              support_email support_phone website_url terms_url privacy_url
                              refund_policy_url refund_window_days partial_refunds_enabled
-                             requires_approval_above_pesewas default_charge_bearer]a
+                             requires_approval_above_pesewas default_charge_bearer
+                             escrow_enabled escrow_auto_release_days escrow_dispute_window_hours]a
 
   # PATCH /internal/merchants/:merchant_code/checkout-config
   def update(conn, %{"merchant_code" => merchant_code} = params) do
@@ -57,6 +58,9 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutConfigController do
       logo_url: config.logo_url,
       default_locale: config.default_locale,
       default_charge_bearer: config.default_charge_bearer || "merchant",
+      escrow_enabled: config.escrow_enabled,
+      escrow_auto_release_days: config.escrow_auto_release_days,
+      escrow_dispute_window_hours: config.escrow_dispute_window_hours,
       refund_window_days: config.refund_window_days,
       partial_refunds_enabled: config.partial_refunds_enabled,
       requires_approval_above_pesewas: config.requires_approval_above_pesewas

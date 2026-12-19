@@ -6,7 +6,7 @@ defmodule YagyeCore.Escrow do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias YagyeCore.Checkout.Schemas.CheckoutSession
+  alias YagyeCore.Checkout.Schemas.{CheckoutSession, MerchantCheckoutConfig}
   alias YagyeCore.Escrow.Schemas.{EscrowDisputeEvent, EscrowHold}
   alias YagyeCore.Escrow.Workers.EscrowAutoReleaseWorker
   alias YagyeCore.Ledger
@@ -18,20 +18,45 @@ defmodule YagyeCore.Escrow do
   # ── Public API ───────────────────────────────────────────────────────────────
 
   @doc """
-  Creates an escrow hold for a payment that succeeded via an escrow-enabled payment link.
+  Creates an escrow hold for a payment.
+  Source can be a PaymentLink (payment-link session) or a MerchantCheckoutConfig (API session).
   Transitions the payment to escrow_held and posts the ledger entry.
   Called inside handle_provider_response/3 (within the Multi transaction context).
   """
   def create_hold(%Payment{} = payment, %PaymentAttempt{} = attempt, %PaymentLink{} = link) do
+    do_create_hold(
+      payment,
+      attempt,
+      link.id,
+      link.escrow_auto_release_days,
+      link.escrow_dispute_window_hours
+    )
+  end
+
+  def create_hold(
+        %Payment{} = payment,
+        %PaymentAttempt{} = attempt,
+        %MerchantCheckoutConfig{} = config
+      ) do
+    do_create_hold(
+      payment,
+      attempt,
+      nil,
+      config.escrow_auto_release_days,
+      config.escrow_dispute_window_hours
+    )
+  end
+
+  defp do_create_hold(payment, attempt, payment_link_id, auto_release_days, dispute_window_hours) do
     now = DateTime.utc_now()
-    auto_release_at = DateTime.add(now, link.escrow_auto_release_days * 86_400, :second)
-    dispute_window_ends_at = DateTime.add(now, link.escrow_dispute_window_hours * 3600, :second)
+    auto_release_at = DateTime.add(now, auto_release_days * 86_400, :second)
+    dispute_window_ends_at = DateTime.add(now, dispute_window_hours * 3600, :second)
 
     Multi.new()
     |> Multi.insert(:hold, fn _ ->
       EscrowHold.changeset(%EscrowHold{}, %{
         payment_id: payment.id,
-        payment_link_id: link.id,
+        payment_link_id: payment_link_id,
         merchant_id: payment.merchant_id,
         amount: payment.amount,
         currency: payment.currency,
@@ -329,18 +354,41 @@ defmodule YagyeCore.Escrow do
   end
 
   @doc """
-  Checks whether the given payment was made through an escrow-enabled payment link.
-  Returns {:ok, %{enabled: true, payment_link: link}} | {:ok, %{enabled: false, payment_link: nil}}
+  Checks whether the given payment should be held in escrow.
+  Cascade: payment link escrow setting → merchant checkout config default.
+  Returns:
+    {:ok, %{enabled: true,  payment_link: %PaymentLink{}, merchant_config: nil}}
+    {:ok, %{enabled: true,  payment_link: nil, merchant_config: %MerchantCheckoutConfig{}}}
+    {:ok, %{enabled: false, payment_link: nil, merchant_config: nil}}
   """
   def escrow_info_for(payment) do
     with session_id when is_binary(session_id) <-
            get_in(payment.metadata, ["checkout_session_id"]),
-         %CheckoutSession{payment_link_id: link_id} when is_binary(link_id) <-
-           Repo.get_by(CheckoutSession, public_id: session_id),
-         %PaymentLink{escrow_enabled: true} = link <- Repo.get(PaymentLink, link_id) do
-      {:ok, %{enabled: true, payment_link: link}}
+         %CheckoutSession{} = session <- Repo.get_by(CheckoutSession, public_id: session_id) do
+      resolve_escrow_source(session)
     else
-      _ -> {:ok, %{enabled: false, payment_link: nil}}
+      _ -> {:ok, %{enabled: false, payment_link: nil, merchant_config: nil}}
+    end
+  end
+
+  defp resolve_escrow_source(%CheckoutSession{payment_link_id: link_id} = _session)
+       when is_binary(link_id) do
+    case Repo.get(PaymentLink, link_id) do
+      %PaymentLink{escrow_enabled: true} = link ->
+        {:ok, %{enabled: true, payment_link: link, merchant_config: nil}}
+
+      _ ->
+        {:ok, %{enabled: false, payment_link: nil, merchant_config: nil}}
+    end
+  end
+
+  defp resolve_escrow_source(%CheckoutSession{merchant_id: merchant_id}) do
+    case Repo.get(MerchantCheckoutConfig, merchant_id) do
+      %MerchantCheckoutConfig{escrow_enabled: true} = config ->
+        {:ok, %{enabled: true, payment_link: nil, merchant_config: config}}
+
+      _ ->
+        {:ok, %{enabled: false, payment_link: nil, merchant_config: nil}}
     end
   end
 

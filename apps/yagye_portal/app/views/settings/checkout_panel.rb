@@ -10,11 +10,16 @@ module Settings
       { key: "bank_transfer", label: "Bank Transfer",  icon: :bank,         desc: "Direct bank account transfers" }
     ].freeze
 
-    def initialize(psp_connections: [], allowed_methods: nil, default_charge_bearer: "merchant", tier: 1)
+    def initialize(psp_connections: [], allowed_methods: nil, default_charge_bearer: "merchant",
+                   escrow_enabled: false, escrow_auto_release_days: 7,
+                   escrow_dispute_window_hours: 48, tier: 1)
       @psp_connections      = Array(psp_connections)
       @has_psps             = @psp_connections.any?
       @allowed_methods      = allowed_methods || %w[mobile_money card bank_transfer]
       @default_charge_bearer = default_charge_bearer.to_s.presence_in(%w[merchant customer]) || "merchant"
+      @escrow_enabled              = escrow_enabled == true
+      @escrow_auto_release_days    = escrow_auto_release_days.to_i.clamp(1, 90)
+      @escrow_dispute_window_hours = escrow_dispute_window_hours.to_i.clamp(1, 720)
       @tier                 = tier.to_i
       @method_psps          = METHODS.each_with_object({}) do |m, h|
         h[m[:key]] = @psp_connections
@@ -28,6 +33,7 @@ module Settings
       div(class: "flex flex-col gap-5") do
         methods_card
         fee_policy_card
+        escrow_policy_card
         psp_panel if @has_psps
       end
     end
@@ -156,6 +162,85 @@ module Settings
                     p(class: "text-[11.5px] text-gray-400 mt-1 leading-snug") { plain hint }
                   end
                 end
+              end
+            end
+          end
+
+          div(class: "px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end") do
+            render UI::Button.new(variant: :primary, type: "submit") do
+              render UI::Icon.new(:check, class: ICON_SM)
+              plain "Save default"
+            end
+          end
+        end
+      end
+    end
+
+    def escrow_policy_card
+      div(class: "bg-white border border-gray-100 rounded-2xl overflow-hidden") do
+        div(class: "px-6 py-5 border-b border-gray-100") do
+          p(class: TYPE_TITLE) { plain "Escrow protection default" }
+          p(class: "#{TYPE_CAPTION} mt-[3px] leading-snug") do
+            plain "When enabled, all payments — whether via payment links or API-created sessions — " \
+                  "are held in trust until the customer confirms receipt. Payment links can override this per link."
+          end
+        end
+
+        form(action: settings_escrow_policy_path, method: "post") do
+          input(type: "hidden", name: "_method", value: "patch")
+          input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
+
+          div(class: "px-6 py-5 flex flex-col gap-5") do
+            div(class: "flex items-center justify-between gap-4") do
+              div do
+                p(class: "text-[13px] font-semibold text-gray-800 leading-tight") { plain "Enable escrow by default" }
+                p(class: "#{TYPE_CAPTION} mt-[2px] leading-snug") do
+                  plain "Customers receive funds release controls and a shareable tracking link after every payment."
+                end
+              end
+              input(
+                type:    "checkbox",
+                name:    "escrow_enabled",
+                value:   "1",
+                id:      "escrow_enabled",
+                checked: @escrow_enabled || nil,
+                class:   "w-4 h-4 rounded border-gray-300 text-[#3D47F5] accent-[#3D47F5] cursor-pointer"
+              )
+            end
+
+            div(class: "grid grid-cols-2 gap-3") do
+              div do
+                label(for: "escrow_auto_release_days", class: "block text-[12px] font-medium text-gray-600 mb-1.5") do
+                  plain "Auto-release after (days)"
+                end
+                input(
+                  type:        "number",
+                  name:        "escrow_auto_release_days",
+                  id:          "escrow_auto_release_days",
+                  value:       @escrow_auto_release_days,
+                  min:         "1",
+                  max:         "90",
+                  class:       "w-full border border-gray-200 rounded-lg px-3 py-2 text-[13px] text-gray-800 " \
+                               "focus:outline-none focus:ring-2 focus:ring-[#3D47F5]/30 focus:border-[#3D47F5]"
+                )
+                p(class: "#{TYPE_CAPTION} mt-1") { plain "Funds auto-release to merchant if customer takes no action. Max 90 days." }
+              end
+
+              div do
+                label(for: "escrow_dispute_window_hours", class: "block text-[12px] font-medium text-gray-600 mb-1.5") do
+                  plain "Dispute window (hours)"
+                end
+                input(
+                  type:        "number",
+                  name:        "escrow_dispute_window_hours",
+                  id:          "escrow_dispute_window_hours",
+                  value:       @escrow_dispute_window_hours,
+                  min:         "1",
+                  max:         "720",
+                  class:       "w-full border border-gray-200 rounded-lg px-3 py-2 text-[13px] text-gray-800 " \
+                               "focus:outline-none focus:ring-2 focus:ring-[#3D47F5]/30 focus:border-[#3D47F5]"
+                )
+                p(class: "#{TYPE_CAPTION} mt-1") { plain "How long customers have to open a dispute. Max 720 hours (30 days)." }
               end
             end
           end

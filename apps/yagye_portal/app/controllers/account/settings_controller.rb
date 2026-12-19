@@ -36,6 +36,9 @@ module Account
         checkout_config_body    = checkout_config_res.success? ? checkout_config_res.body : {}
         checkout_allowed        = Array(checkout_config_body["allowed_methods"]).presence
         checkout_default_charge = checkout_config_body["default_charge_bearer"].presence || "merchant"
+        checkout_escrow_enabled         = checkout_config_body["escrow_enabled"] == true
+        checkout_escrow_auto_release_days    = checkout_config_body["escrow_auto_release_days"]&.to_i || 7
+        checkout_escrow_dispute_window_hours = checkout_config_body["escrow_dispute_window_hours"]&.to_i || 48
       end
 
       payout_controls, payout_destinations, next_value_date, unsettled_amount, payout_currency =
@@ -56,6 +59,9 @@ module Account
         psp_connections: psp_connections,
         checkout_allowed: checkout_allowed,
         checkout_default_charge: checkout_default_charge,
+        checkout_escrow_enabled: checkout_escrow_enabled,
+        checkout_escrow_auto_release_days: checkout_escrow_auto_release_days,
+        checkout_escrow_dispute_window_hours: checkout_escrow_dispute_window_hours,
         receipt_settings: receipt_settings
       )
     end
@@ -141,15 +147,6 @@ module Account
       redirect_to settings_path(tab: "security"), notice: notice
     end
 
-    private
-
-    def load_receipt_settings(merchant_code)
-      result = CoreApiClient.new.get_receipt_settings(merchant_code)
-      result.success? ? result.body : {}
-    rescue StandardError
-      {}
-    end
-
     def update_fee_policy
       authorize :settings, :update?
       return redirect_to settings_path(tab: "checkout"), alert: "Only available to merchants." unless current_user.merchant_user?
@@ -162,6 +159,37 @@ module Account
       else
         redirect_to settings_path(tab: "checkout"), alert: "Could not save fee policy."
       end
+    end
+
+    def update_escrow_policy
+      authorize :settings, :update?
+      return redirect_to settings_path(tab: "checkout"), alert: "Only available to merchants." unless current_user.merchant_user?
+
+      enabled       = params[:escrow_enabled] == "1"
+      release_days  = params[:escrow_auto_release_days].to_i.clamp(1, 90)
+      dispute_hours = params[:escrow_dispute_window_hours].to_i.clamp(1, 720)
+
+      result = CoreApiClient.new.update_checkout_config(
+        current_user.merchant_code,
+        escrow_enabled: enabled,
+        escrow_auto_release_days: release_days,
+        escrow_dispute_window_hours: dispute_hours
+      )
+
+      if result.success?
+        redirect_to settings_path(tab: "checkout"), notice: "Escrow policy updated."
+      else
+        redirect_to settings_path(tab: "checkout"), alert: "Could not save escrow policy."
+      end
+    end
+
+    private
+
+    def load_receipt_settings(merchant_code)
+      result = CoreApiClient.new.get_receipt_settings(merchant_code)
+      result.success? ? result.body : {}
+    rescue StandardError
+      {}
     end
 
     def load_active_psp_connections

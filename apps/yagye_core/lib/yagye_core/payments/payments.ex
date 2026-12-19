@@ -164,8 +164,11 @@ defmodule YagyeCore.Payments do
 
   def handle_provider_response(payment, attempt, {:ok, result}) do
     case YagyeCore.Escrow.escrow_info_for(payment) do
-      {:ok, %{enabled: true, payment_link: link}} ->
+      {:ok, %{enabled: true, payment_link: link, merchant_config: nil}} ->
         handle_escrow_payment(payment, attempt, result, link)
+
+      {:ok, %{enabled: true, payment_link: nil, merchant_config: config}} ->
+        handle_escrow_payment(payment, attempt, result, config)
 
       _ ->
         handle_standard_payment(payment, attempt, result)

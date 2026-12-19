@@ -21,6 +21,11 @@ defmodule YagyeCore.Checkout.Schemas.MerchantCheckoutConfig do
     field :allowed_methods, {:array, :string}, default: ["mobile_money"]
     field :default_charge_bearer, :string, default: "merchant"
 
+    # Escrow defaults (apply to API-created sessions without a payment link)
+    field :escrow_enabled, :boolean, default: false
+    field :escrow_auto_release_days, :integer, default: 7
+    field :escrow_dispute_window_hours, :integer, default: 48
+
     # Refund policy
     field :refund_window_days, :integer, default: 180
     field :partial_refunds_enabled, :boolean, default: true
@@ -48,11 +53,16 @@ defmodule YagyeCore.Checkout.Schemas.MerchantCheckoutConfig do
       :default_locale,
       :allowed_methods,
       :default_charge_bearer,
+      :escrow_enabled,
+      :escrow_auto_release_days,
+      :escrow_dispute_window_hours,
       :refund_window_days,
       :partial_refunds_enabled,
       :requires_approval_above_pesewas
     ])
     |> validate_inclusion(:default_charge_bearer, ~w[merchant customer])
+    |> validate_number(:escrow_auto_release_days, greater_than: 0, less_than_or_equal_to: 90)
+    |> validate_number(:escrow_dispute_window_hours, greater_than: 0, less_than_or_equal_to: 720)
     |> validate_number(:refund_window_days, greater_than: 0, less_than_or_equal_to: 365)
     |> validate_number(:requires_approval_above_pesewas, greater_than: 0)
     |> validate_subset(:allowed_methods, @valid_methods)

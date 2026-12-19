@@ -1,6 +1,7 @@
 defmodule YagyeCore.EscrowTest do
   use YagyeCore.DataCase, async: true
 
+  alias YagyeCore.Checkout.Schemas.{CheckoutSession, MerchantCheckoutConfig}
   alias YagyeCore.Escrow
   alias YagyeCore.Escrow.Schemas.{EscrowDisputeEvent, EscrowHold}
   alias YagyeCore.Fixtures
@@ -22,6 +23,49 @@ defmodule YagyeCore.EscrowTest do
           amount: 10_000,
           currency: "GHS",
           description: "Test link"
+        },
+        attrs
+      )
+    )
+    |> Repo.insert!()
+  end
+
+  defp insert_checkout_config(merchant, attrs) do
+    base = %{
+      merchant_id: merchant.id,
+      display_name: merchant.trading_name || "Test Merchant",
+      default_locale: "en",
+      escrow_enabled: false,
+      escrow_auto_release_days: 7,
+      escrow_dispute_window_hours: 48
+    }
+
+    %MerchantCheckoutConfig{}
+    |> MerchantCheckoutConfig.changeset(Map.merge(base, attrs))
+    |> Repo.insert!(
+      on_conflict: {:replace_all_except, [:merchant_id]},
+      conflict_target: :merchant_id
+    )
+  end
+
+  defp insert_checkout_session(merchant, attrs \\ %{}) do
+    %CheckoutSession{}
+    |> CheckoutSession.changeset(
+      Map.merge(
+        %{
+          merchant_id: merchant.id,
+          mode: "simulation",
+          total_amount: 10_000,
+          subtotal_amount: 10_000,
+          currency: "GHS",
+          collect_email: false,
+          collect_phone: false,
+          collect_name: false,
+          merchant_reference: "ref_#{System.unique_integer([:positive])}",
+          url_token_hash: :crypto.strong_rand_bytes(32) |> Base.encode64(),
+          expires_at: DateTime.add(DateTime.utc_now(), 3600, :second),
+          success_url: "https://example.com/success",
+          cancel_url: "https://example.com/cancel"
         },
         attrs
       )
@@ -546,6 +590,61 @@ defmodule YagyeCore.EscrowTest do
     end
   end
 
+  # ── create_hold/3 with MerchantCheckoutConfig (API session) ─────────────────
+
+  describe "create_hold/3 with MerchantCheckoutConfig" do
+    test "creates hold without payment_link_id when source is merchant config" do
+      merchant = Fixtures.merchant_fixture()
+      provider = Fixtures.provider_fixture()
+      payment = Fixtures.payment_fixture(merchant)
+
+      {:ok, payment} = payment |> Payment.transition_changeset("authorised") |> Repo.update()
+
+      attempt = insert_attempt(payment, provider)
+
+      config =
+        insert_checkout_config(merchant, %{
+          escrow_enabled: true,
+          escrow_auto_release_days: 14,
+          escrow_dispute_window_hours: 72
+        })
+
+      assert {:ok, hold} = Escrow.create_hold(payment, attempt, config)
+
+      assert hold.state == "held"
+      assert hold.payment_link_id == nil
+      assert hold.merchant_id == payment.merchant_id
+
+      refreshed = Repo.get!(Payment, payment.id)
+      assert refreshed.state == "escrow_held"
+    end
+
+    test "uses config timing values for auto_release_at and dispute_window_ends_at" do
+      merchant = Fixtures.merchant_fixture()
+      provider = Fixtures.provider_fixture()
+      payment = Fixtures.payment_fixture(merchant)
+
+      {:ok, payment} = payment |> Payment.transition_changeset("authorised") |> Repo.update()
+
+      attempt = insert_attempt(payment, provider)
+
+      config =
+        insert_checkout_config(merchant, %{
+          escrow_enabled: true,
+          escrow_auto_release_days: 3,
+          escrow_dispute_window_hours: 24
+        })
+
+      assert {:ok, hold} = Escrow.create_hold(payment, attempt, config)
+
+      expected_release = DateTime.add(DateTime.utc_now(), 3 * 86_400, :second)
+      expected_dispute = DateTime.add(DateTime.utc_now(), 24 * 3600, :second)
+
+      assert DateTime.diff(hold.auto_release_at, expected_release) < 5
+      assert DateTime.diff(hold.dispute_window_ends_at, expected_dispute) < 5
+    end
+  end
+
   # ── escrow_info_for/1 ────────────────────────────────────────────────────────
 
   describe "escrow_info_for/1" do
@@ -563,6 +662,69 @@ defmodule YagyeCore.EscrowTest do
         Fixtures.payment_fixture(merchant, %{metadata: %{"checkout_session_id" => "cks_notreal"}})
 
       assert {:ok, %{enabled: false}} = Escrow.escrow_info_for(payment)
+    end
+
+    test "returns enabled: false for API session when merchant config has escrow disabled" do
+      merchant = Fixtures.merchant_fixture()
+      _config = insert_checkout_config(merchant, %{escrow_enabled: false})
+      session = insert_checkout_session(merchant)
+
+      payment =
+        Fixtures.payment_fixture(merchant, %{
+          metadata: %{"checkout_session_id" => session.public_id}
+        })
+
+      assert {:ok, %{enabled: false, payment_link: nil, merchant_config: nil}} =
+               Escrow.escrow_info_for(payment)
+    end
+
+    test "returns enabled: true with merchant_config for API session when merchant config has escrow enabled" do
+      merchant = Fixtures.merchant_fixture()
+      config = insert_checkout_config(merchant, %{escrow_enabled: true})
+      session = insert_checkout_session(merchant)
+
+      payment =
+        Fixtures.payment_fixture(merchant, %{
+          metadata: %{"checkout_session_id" => session.public_id}
+        })
+
+      assert {:ok, %{enabled: true, payment_link: nil, merchant_config: ^config}} =
+               Escrow.escrow_info_for(payment)
+    end
+
+    test "payment link with escrow disabled ignores merchant config escrow enabled" do
+      merchant = Fixtures.merchant_fixture()
+      _config = insert_checkout_config(merchant, %{escrow_enabled: true})
+
+      link = insert_payment_link(merchant, %{escrow_enabled: false})
+
+      session = insert_checkout_session(merchant, %{payment_link_id: link.id})
+
+      payment =
+        Fixtures.payment_fixture(merchant, %{
+          metadata: %{"checkout_session_id" => session.public_id}
+        })
+
+      assert {:ok, %{enabled: false, payment_link: nil, merchant_config: nil}} =
+               Escrow.escrow_info_for(payment)
+    end
+
+    test "payment link with escrow enabled wins regardless of merchant config" do
+      merchant = Fixtures.merchant_fixture()
+      _config = insert_checkout_config(merchant, %{escrow_enabled: false})
+
+      link = insert_payment_link(merchant, %{escrow_enabled: true})
+      session = insert_checkout_session(merchant, %{payment_link_id: link.id})
+
+      payment =
+        Fixtures.payment_fixture(merchant, %{
+          metadata: %{"checkout_session_id" => session.public_id}
+        })
+
+      assert {:ok, %{enabled: true, payment_link: fetched_link, merchant_config: nil}} =
+               Escrow.escrow_info_for(payment)
+
+      assert fetched_link.id == link.id
     end
   end
 end

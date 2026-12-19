@@ -329,8 +329,18 @@ defmodule YagyeCore.CheckoutSessions do
   Returns the escrow settings for a session's payment link.
   Used to include escrow metadata in the session JSON response.
   """
-  def fetch_escrow_meta(%CheckoutSession{payment_link_id: nil}) do
-    %{escrow_enabled: false, escrow_auto_release_days: 7, escrow_dispute_window_hours: 48}
+  def fetch_escrow_meta(%CheckoutSession{payment_link_id: nil, merchant_id: merchant_id}) do
+    case get_checkout_config(merchant_id) do
+      {:ok, config} ->
+        %{
+          escrow_enabled: config.escrow_enabled,
+          escrow_auto_release_days: config.escrow_auto_release_days,
+          escrow_dispute_window_hours: config.escrow_dispute_window_hours
+        }
+
+      _ ->
+        %{escrow_enabled: false, escrow_auto_release_days: 7, escrow_dispute_window_hours: 48}
+    end
   end
 
   def fetch_escrow_meta(%CheckoutSession{payment_link_id: link_id}) do
