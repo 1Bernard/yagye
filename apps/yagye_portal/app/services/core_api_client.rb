@@ -776,6 +776,11 @@ class CoreApiClient
     get("/internal/customers/#{public_id}")
   end
 
+  # GET /internal/customers/:id/behaviour
+  def get_customer_behaviour(public_id)
+    get("/internal/customers/#{public_id}/behaviour")
+  end
+
   # ── Cross-domain activity feed ───────────────────────────────────────────
 
   # GET /internal/merchants/:code/activity

@@ -12,6 +12,7 @@ defmodule YagyeCore.Invoices.Workers.InvoiceReconciliationWorker do
 
   alias YagyeCore.CheckoutSessions
   alias YagyeCore.Customers
+  alias YagyeCore.Customers.Workers.CustomerBehaviourWorker
   alias YagyeCore.Invoices
   alias YagyeCore.Invoices.Schemas.Invoice
   alias YagyeCore.Outbox.EventEnvelope
@@ -42,6 +43,8 @@ defmodule YagyeCore.Invoices.Workers.InvoiceReconciliationWorker do
           )
 
           maybe_enrich_customer(invoice.customer_id, payment_id)
+          maybe_expire_stale_sessions(session, updated_invoice)
+          maybe_enqueue_behaviour(invoice.customer_id)
           :ok
 
         {:error, reason} ->
@@ -118,4 +121,25 @@ defmodule YagyeCore.Invoices.Workers.InvoiceReconciliationWorker do
   defp maybe_add_contact(map, _key, nil), do: map
   defp maybe_add_contact(map, _key, ""), do: map
   defp maybe_add_contact(map, key, val), do: Map.put(map, key, val)
+
+  # Only expire stale sessions when the invoice transitions to fully paid.
+  # Partial payments leave the other sessions open so the customer can return.
+  defp maybe_expire_stale_sessions(session, %{state: "paid"}) do
+    if session.payment_link_id do
+      CheckoutSessions.expire_stale_link_sessions(session.payment_link_id, session.id)
+    end
+  end
+
+  defp maybe_expire_stale_sessions(_session, _invoice), do: :ok
+
+  defp maybe_enqueue_behaviour(nil), do: :ok
+
+  defp maybe_enqueue_behaviour(customer_id) do
+    CustomerBehaviourWorker.new(%{"customer_id" => customer_id})
+    |> Oban.insert()
+
+    :ok
+  rescue
+    _ -> :ok
+  end
 end

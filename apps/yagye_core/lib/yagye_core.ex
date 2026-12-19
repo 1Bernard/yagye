@@ -38,6 +38,7 @@ defmodule YagyeCore do
       Settlement.Schemas.SettlementItem,
       Customers,
       Customers.Schemas.Customer,
+      CustomerFeatures,
       Payments.Schemas.AccountVerification,
       Payouts,
       Payouts.Schemas.Payout,

@@ -12,11 +12,12 @@ module Payments
         churned:    { label: "Churned",    css: "bg-gray-100 text-gray-500 border-gray-200" }
       }.freeze
 
-      def initialize(customer:, stat: nil, network: nil, back_path: nil)
+      def initialize(customer:, stat: nil, network: nil, back_path: nil, behaviour: nil)
         @c         = customer
         @stat      = stat
         @network   = network
         @back_path = back_path
+        @beh       = behaviour
       end
 
       def view_template
@@ -49,6 +50,7 @@ module Payments
       def right_column
         div(class: "flex flex-col gap-5") do
           kyc_card
+          behaviour_card if @beh&.fetch("computed", false)
           velocity_card if !card_customer? && velocity_limits_for(@c["kyc_tier"])
         end
       end
@@ -242,6 +244,84 @@ module Payments
                      style: "background:#{cfg[:badge_bg]};color:#{cfg[:accent]}") { plain "Current" }
               else
                 span(class: "#{BADGE} #{STATUS_NEUTRAL} flex-shrink-0") { plain "Locked" }
+              end
+            end
+          end
+        end
+      end
+
+      CLV_TREND_CFG = {
+        "growing"  => { label: "Growing",   css: "bg-green-50 text-green-700" },
+        "stable"   => { label: "Stable",    css: "bg-blue-50 text-blue-700" },
+        "declining"=> { label: "Declining", css: "bg-amber-50 text-amber-700" },
+        "new"      => { label: "New",       css: "bg-gray-100 text-gray-500" }
+      }.freeze
+
+      def behaviour_card
+        b = @beh
+        return unless b&.fetch("computed", false)
+
+        render UI::Card.new do |card|
+          card.header("Behavioural Signals")
+          card.body(padding: false) do
+            render UI::DetailList.new do |list|
+              # Recency
+              days = b["days_since_last_payment"]
+              list.row("Last payment") do
+                if b["last_payment_at"]
+                  span(class: "text-[12.5px] text-gray-700") do
+                    plain fmt_date(Time.parse(b["last_payment_at"]))
+                    plain " (#{days}d ago)" if days
+                  end
+                else
+                  plain "—"
+                end
+              end
+
+              # Volume trend
+              trend = b["clv_trend"]
+              list.row("Volume trend") do
+                cfg = CLV_TREND_CFG[trend]
+                if cfg
+                  span(class: "#{BADGE} #{cfg[:css]}") { plain cfg[:label] }
+                else
+                  plain "—"
+                end
+              end
+
+              # Activity
+              if b["payment_count_total"].to_i.positive?
+                list.row("Activity (30d / 90d / all)") do
+                  plain "#{b["payment_count_30d"]} / #{b["payment_count_90d"]} / #{b["payment_count_total"]}"
+                end
+              end
+
+              # Preferred method
+              list.row("Preferred method") { plain b["preferred_method"]&.humanize || "—" }
+
+              # Invoice intelligence (shown only when the customer has invoices)
+              if b["invoice_count"].to_i.positive?
+                rate = b["invoice_response_rate"]
+                rate_pct = rate ? "#{(rate.to_f * 100).round}%" : "—"
+                list.row("Invoice response rate") { plain rate_pct }
+
+                days_to_pay = b["avg_invoice_payment_days"]
+                list.row("Avg days to pay invoice") do
+                  plain days_to_pay ? "#{days_to_pay.to_f.round(1)}d" : "—"
+                end
+              end
+
+              # Checkout friction (shown only for invoice customers with sessions)
+              fric = b["avg_sessions_per_payment"]
+              if fric
+                list.row("Avg checkout attempts") { plain fric.to_f.round(1).to_s }
+              end
+
+              # Lapsed flag
+              if b["is_lapsed"]
+                list.row("Status") do
+                  span(class: "#{BADGE} #{STATUS_NEUTRAL}") { plain "Lapsed (60d+ silent)" }
+                end
               end
             end
           end

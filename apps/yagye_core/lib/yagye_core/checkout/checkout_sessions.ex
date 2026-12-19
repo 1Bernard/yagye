@@ -276,6 +276,25 @@ defmodule YagyeCore.CheckoutSessions do
   end
 
   @doc """
+  Expires all `open` sessions for a payment link, excluding the one that just
+  completed. Called after an invoice is fully paid so stale sessions don't
+  mislead the merchant's checkout funnel metrics.
+  """
+  def expire_stale_link_sessions(payment_link_id, completed_session_id) do
+    stale =
+      from(cs in CheckoutSession,
+        where:
+          cs.payment_link_id == ^payment_link_id and
+            cs.state == "open" and
+            cs.id != ^completed_session_id
+      )
+      |> Repo.all()
+
+    Enum.each(stale, &expire_session/1)
+    :ok
+  end
+
+  @doc """
   Transitions a session from `processing` back to `open` so the customer can
   retry after a failed payment.  Clears `payment_id` so the next `pay` call
   can set a fresh one.

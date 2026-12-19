@@ -38,13 +38,20 @@ module Payments
       result = core.get_customer(params[:id])
       return redirect_to(customers_path, alert: "Customer not found.") unless result.success?
 
-      customer = result.body
-      ref      = customer["merchant_customer_ref"]
-      query    = Payments::CustomerStatsQuery.new(payment_scope)
-      stat     = ref.present? ? query.call(refs: [ ref ])[ref] : nil
-      network  = ref.present? ? query.primary_networks(refs: [ ref ])[ref] : nil
+      customer  = result.body
+      ref       = customer["merchant_customer_ref"]
+      query     = Payments::CustomerStatsQuery.new(payment_scope)
+      stat      = ref.present? ? query.call(refs: [ ref ])[ref] : nil
+      network   = ref.present? ? query.primary_networks(refs: [ ref ])[ref] : nil
+      beh_res   = core.get_customer_behaviour(params[:id])
+      behaviour = beh_res.success? ? beh_res.body : nil
 
-      render Payments::Customers::ShowView.new(customer: customer, stat: stat, network: network)
+      render Payments::Customers::ShowView.new(
+        customer:  customer,
+        stat:      stat,
+        network:   network,
+        behaviour: behaviour
+      )
     end
 
     private

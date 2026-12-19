@@ -9,6 +9,7 @@ defmodule YagyeCore.Payments do
   alias Ecto.Multi
   alias YagyeCore.Customers
   alias YagyeCore.Customers.Rules.VelocityChecker
+  alias YagyeCore.Customers.Workers.CustomerBehaviourWorker
   alias YagyeCore.Ledger
   alias YagyeCore.Merchants.Schemas.Merchant
   alias YagyeCore.Outbox
@@ -550,6 +551,7 @@ defmodule YagyeCore.Payments do
     |> case do
       {:ok, %{succeeded: payment}} ->
         maybe_complete_checkout_session(payment)
+        maybe_enqueue_behaviour_job(payment)
         {:ok, payment}
 
       {:error, _step, reason, _changes} ->
@@ -577,6 +579,17 @@ defmodule YagyeCore.Payments do
   end
 
   defp maybe_complete_checkout_session(_), do: :ok
+
+  defp maybe_enqueue_behaviour_job(%Payment{customer_id: nil}), do: :ok
+
+  defp maybe_enqueue_behaviour_job(%Payment{customer_id: customer_id}) do
+    CustomerBehaviourWorker.new(%{"customer_id" => customer_id})
+    |> Oban.insert()
+
+    :ok
+  rescue
+    _ -> :ok
+  end
 
   defp build_succeeded_outbox_payload(p, result, attempt, fr, c) do
     provider =

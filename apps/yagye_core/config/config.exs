@@ -116,7 +116,9 @@ config :yagye_core, Oban,
        # Continuous ledger invariant & stuck-transit audit every 15 minutes
        {"*/15 * * * *", YagyeCore.Ledger.Workers.LedgerIntegrityWorker},
        # Apply scheduled platform default changes hourly
-       {"0 * * * *", YagyeCore.Pricing.Workers.PricingPlanDefaultActivationWorker}
+       {"0 * * * *", YagyeCore.Pricing.Workers.PricingPlanDefaultActivationWorker},
+       # Recompute customer behavioural features nightly at 03:30 UTC
+       {"30 3 * * *", YagyeCore.Customers.Workers.CustomerBehaviourRefreshWorker}
      ]}
   ],
   queues: [

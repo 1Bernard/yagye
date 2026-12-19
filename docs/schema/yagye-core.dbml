@@ -1180,6 +1180,30 @@ Table customers [headercolor: #1F6B4A] {
   Note: 'Payer record scoped to a merchant. KYC tier drives velocity limits on mobile money and card transactions. Tier 1 = phone only (lowest limits, BoG mandated). Tier 2 = phone + ID number unverified. Tier 3 = full KYC. Updated from name_enquiry results at checkout time. Was a gap. Without it, repeat-customer velocity, customer-level dispute history and invoice addressing are all impossible, and the fraud model loses its best feature family.'
 }
 
+Table customer_features [headercolor: #1F6B4A] {
+  id uuid [pk]
+  customer_id uuid [not null, unique, note: 'one row per customer; computed nightly + on each payment.succeeded']
+  payment_count_30d integer [not null, default: 0]
+  payment_count_90d integer [not null, default: 0]
+  payment_count_total integer [not null, default: 0]
+  first_payment_at timestamptz
+  last_payment_at timestamptz
+  days_since_last_payment integer
+  preferred_method text [note: 'mobile_money|card|bank_transfer — most-used rail']
+  invoice_count integer [note: 'NULL when customer has no invoices']
+  invoice_paid_count integer
+  invoice_response_rate decimal(5,4) [note: 'paid/total invoices — NULL if no invoices']
+  avg_invoice_payment_days decimal(8,2) [note: 'avg days from issue_date to paid_at — NULL if no paid invoices']
+  avg_sessions_per_payment decimal(8,2) [note: 'checkout sessions opened / completed — NULL if no invoice sessions']
+  is_lapsed boolean [not null, default: false, note: 'true when 60+ days silent with ≥2 prior payments']
+  clv_trend text [note: 'new|growing|stable|declining']
+  computed_at timestamptz [not null]
+  inserted_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes { customer_id [unique] }
+  Note: 'Per-customer behavioural feature store. Written by CustomerBehaviourWorker (Oban, projections queue) on every payment.succeeded and nightly at 03:30 UTC. Exposed via GET /internal/customers/:id/behaviour → portal customer show page Behavioural Signals card.'
+}
+
 Table velocity_limits [headercolor: #1F6B4A] {
   id uuid [pk]
   entity_type text [not null, note: 'merchant|customer']
@@ -1801,6 +1825,7 @@ Ref: ledger_postings.account_id > ledger_accounts.id
 // ledger_balances.account_id intentionally omitted because DBML does not allow nullable non-unique FK references
 // ledger_entries.reverses_entry_id omitted: nullable many-to-one on a non-unique FK is not representable in DBML as `-`
 Ref: customers.merchant_id > merchants.id
+Ref: customer_features.customer_id > customers.id [delete: cascade]
 Ref: account_verifications.merchant_id > merchants.id
 // account_verifications.payment_id omitted: nullable many-to-one on a non-unique FK is not representable in DBML as `-`
 Ref: pricing_rules.plan_id > pricing_plans.id

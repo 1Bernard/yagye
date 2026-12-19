@@ -451,6 +451,7 @@ defmodule YagyeCoreWeb.Router do
     # P11 — Customers (portal read-only via service token)
     get("/merchants/:merchant_code/customers", InternalCustomersController, :index)
     get("/customers/:id", InternalCustomersController, :show)
+    get("/customers/:id/behaviour", InternalCustomersController, :behaviour)
 
     # Cross-domain activity feed
     get("/merchants/:merchant_code/activity", InternalActivityController, :index)
