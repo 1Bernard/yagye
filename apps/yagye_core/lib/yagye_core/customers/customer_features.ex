@@ -122,7 +122,7 @@ defmodule YagyeCore.CustomerFeatures do
       -- Lapsed: silent 60+ days with ≥2 lifetime payments
       (c.total_count >= 2 AND COALESCE(c.days_since, 0) >= 60)             AS is_lapsed,
       CASE
-        WHEN c.total_count = 0 THEN 'new'
+        WHEN c.total_count <= 1 THEN 'new'
         WHEN c.count_90d = 0   THEN 'new'
         WHEN c.count_30d::FLOAT / NULLIF(c.count_90d, 0) > 0.45 THEN 'growing'
         WHEN c.count_30d::FLOAT / NULLIF(c.count_90d, 0) >= 0.25 THEN 'stable'

@@ -289,11 +289,18 @@ module Payments
                 end
               end
 
-              # Activity
-              if b["payment_count_total"].to_i.positive?
-                list.row("Activity (30d / 90d / all)") do
-                  plain "#{b["payment_count_30d"]} / #{b["payment_count_90d"]} / #{b["payment_count_total"]}"
-                end
+              # Activity counts — three separate rows for readability
+              total = b["payment_count_total"].to_i
+              if total.positive?
+                list.row("Payments (last 30d)") { plain b["payment_count_30d"].to_s }
+                list.row("Payments (last 90d)") { plain b["payment_count_90d"].to_s }
+                list.row("Payments (all time)") { plain total.to_s }
+              end
+
+              # Total spend from customer stat
+              if @stat && (@stat[:volumes] || {}).any? { |_, v| v.to_i.positive? }
+                parts = (@stat[:volumes] || {}).filter_map { |cur, v| format_money(v, currency: cur) if v.to_i.positive? }
+                list.row("Total spend") { plain parts.join(" + ") }
               end
 
               # Preferred method
