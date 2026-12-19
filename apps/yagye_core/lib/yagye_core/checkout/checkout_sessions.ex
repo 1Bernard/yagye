@@ -343,17 +343,27 @@ defmodule YagyeCore.CheckoutSessions do
     end
   end
 
-  def fetch_escrow_meta(%CheckoutSession{payment_link_id: link_id}) do
+  def fetch_escrow_meta(%CheckoutSession{payment_link_id: link_id, merchant_id: merchant_id}) do
     case Repo.get(PaymentLink, link_id) do
-      nil ->
-        %{escrow_enabled: false, escrow_auto_release_days: 7, escrow_dispute_window_hours: 48}
-
-      link ->
+      %PaymentLink{escrow_enabled: true} = link ->
         %{
-          escrow_enabled: link.escrow_enabled == true,
+          escrow_enabled: true,
           escrow_auto_release_days: link.escrow_auto_release_days || 7,
           escrow_dispute_window_hours: link.escrow_dispute_window_hours || 48
         }
+
+      _ ->
+        case get_checkout_config(merchant_id) do
+          {:ok, config} ->
+            %{
+              escrow_enabled: config.escrow_enabled,
+              escrow_auto_release_days: config.escrow_auto_release_days,
+              escrow_dispute_window_hours: config.escrow_dispute_window_hours
+            }
+
+          _ ->
+            %{escrow_enabled: false, escrow_auto_release_days: 7, escrow_dispute_window_hours: 48}
+        end
     end
   end
 

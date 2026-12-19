@@ -692,12 +692,27 @@ defmodule YagyeCore.EscrowTest do
                Escrow.escrow_info_for(payment)
     end
 
-    test "payment link with escrow disabled ignores merchant config escrow enabled" do
+    test "payment link with escrow disabled falls back to merchant config (enabled)" do
       merchant = Fixtures.merchant_fixture()
-      _config = insert_checkout_config(merchant, %{escrow_enabled: true})
+      config = insert_checkout_config(merchant, %{escrow_enabled: true})
 
       link = insert_payment_link(merchant, %{escrow_enabled: false})
+      session = insert_checkout_session(merchant, %{payment_link_id: link.id})
 
+      payment =
+        Fixtures.payment_fixture(merchant, %{
+          metadata: %{"checkout_session_id" => session.public_id}
+        })
+
+      assert {:ok, %{enabled: true, payment_link: nil, merchant_config: ^config}} =
+               Escrow.escrow_info_for(payment)
+    end
+
+    test "payment link with escrow disabled falls back to merchant config (disabled)" do
+      merchant = Fixtures.merchant_fixture()
+      _config = insert_checkout_config(merchant, %{escrow_enabled: false})
+
+      link = insert_payment_link(merchant, %{escrow_enabled: false})
       session = insert_checkout_session(merchant, %{payment_link_id: link.id})
 
       payment =

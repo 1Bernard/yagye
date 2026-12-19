@@ -371,18 +371,22 @@ defmodule YagyeCore.Escrow do
     end
   end
 
-  defp resolve_escrow_source(%CheckoutSession{payment_link_id: link_id} = _session)
+  defp resolve_escrow_source(%CheckoutSession{payment_link_id: link_id, merchant_id: merchant_id})
        when is_binary(link_id) do
     case Repo.get(PaymentLink, link_id) do
       %PaymentLink{escrow_enabled: true} = link ->
         {:ok, %{enabled: true, payment_link: link, merchant_config: nil}}
 
       _ ->
-        {:ok, %{enabled: false, payment_link: nil, merchant_config: nil}}
+        resolve_escrow_from_merchant(merchant_id)
     end
   end
 
   defp resolve_escrow_source(%CheckoutSession{merchant_id: merchant_id}) do
+    resolve_escrow_from_merchant(merchant_id)
+  end
+
+  defp resolve_escrow_from_merchant(merchant_id) do
     case Repo.get(MerchantCheckoutConfig, merchant_id) do
       %MerchantCheckoutConfig{escrow_enabled: true} = config ->
         {:ok, %{enabled: true, payment_link: nil, merchant_config: config}}
