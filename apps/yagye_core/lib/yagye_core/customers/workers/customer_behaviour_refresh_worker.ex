@@ -24,7 +24,7 @@ defmodule YagyeCore.Customers.Workers.CustomerBehaviourRefreshWorker do
         on: p.customer_id == c.id,
         where: p.state == "succeeded" and p.inserted_at >= ^cutoff,
         distinct: true,
-        select: c.id
+        select: type(c.id, :string)
       )
       |> Repo.all()
 
