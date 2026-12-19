@@ -34,8 +34,12 @@ module Checkout
 
       line_items = parse_line_items(params[:line_items] || [])
       if line_items.empty?
-        return render Checkout::Invoices::FormView.new(errors: [ "Add at least one line item." ], mode: Current.mode, logo_url: merchant_logo_url),
-                      status: :unprocessable_entity
+        return render Checkout::Invoices::FormView.new(
+                        errors:           [ "Add at least one line item." ],
+                        mode:             Current.mode,
+                        logo_url:         merchant_logo_url,
+                        submitted_params: invoice_params_for_repopulate
+                      ), status: :unprocessable_entity
       end
 
       result = core.create_invoice(
@@ -61,8 +65,12 @@ module Checkout
           redirect_to invoice_path(invoice_id), notice: "Invoice issued — share the link with your customer."
         end
       else
-        render Checkout::Invoices::FormView.new(errors: extract_errors(result), mode: Current.mode, logo_url: merchant_logo_url),
-               status: :unprocessable_entity
+        render Checkout::Invoices::FormView.new(
+                 errors:           extract_errors(result),
+                 mode:             Current.mode,
+                 logo_url:         merchant_logo_url,
+                 submitted_params: invoice_params_for_repopulate
+               ), status: :unprocessable_entity
       end
     end
 
@@ -84,10 +92,11 @@ module Checkout
       if line_items.empty?
         re = core.get_invoice(params[:id])
         return render Checkout::Invoices::FormView.new(
-          invoice:  re.success? ? re.body : nil,
-          errors:   [ "Add at least one line item." ],
-          mode:     Current.mode,
-          logo_url: extract_logo_url(re.success? ? re.body : nil)
+          invoice:          re.success? ? re.body : nil,
+          errors:           [ "Add at least one line item." ],
+          mode:             Current.mode,
+          logo_url:         extract_logo_url(re.success? ? re.body : nil),
+          submitted_params: invoice_params_for_repopulate
         ), status: :unprocessable_entity
       end
 
@@ -115,10 +124,11 @@ module Checkout
       else
         re = core.get_invoice(params[:id])
         render Checkout::Invoices::FormView.new(
-          invoice:  re.success? ? re.body : nil,
-          errors:   extract_errors(result),
-          mode:     Current.mode,
-          logo_url: extract_logo_url(re.success? ? re.body : nil)
+          invoice:          re.success? ? re.body : nil,
+          errors:           extract_errors(result),
+          mode:             Current.mode,
+          logo_url:         extract_logo_url(re.success? ? re.body : nil),
+          submitted_params: invoice_params_for_repopulate
         ), status: :unprocessable_entity
       end
     end
@@ -176,6 +186,20 @@ module Checkout
     end
 
     private
+
+    def invoice_params_for_repopulate
+      {
+        "customer_reference" => params[:customer_reference].to_s,
+        "number"             => params[:number].to_s,
+        "currency"           => params[:currency].presence,
+        "issue_date"         => params[:issue_date].to_s,
+        "due_date"           => params[:due_date].to_s,
+        "discount_amount"    => params[:discount_amount].to_s,
+        "notes"              => params[:notes].to_s,
+        "terms"              => params[:terms].to_s,
+        "line_items"         => params[:line_items].respond_to?(:to_unsafe_h) ? params[:line_items].to_unsafe_h : {}
+      }
+    end
 
     def payment_config_from_params
       {

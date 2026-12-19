@@ -25,14 +25,15 @@ module Checkout
         terms: "Payment is due within 30 days of this invoice date."
       }.freeze
 
-      def initialize(errors: [], mode: "test", invoice: nil, prefill: nil, logo_url: nil)
-        @errors   = errors
-        @mode     = mode
-        @invoice  = invoice
-        @prefill  = prefill
-        @editing  = invoice.present?
-        @logo_url = logo_url
-        @default_number = "INV-#{Time.now.strftime('%Y%m%d%H%M%S%L')}"
+      def initialize(errors: [], mode: "test", invoice: nil, prefill: nil, logo_url: nil, submitted_params: nil)
+        @errors           = errors
+        @mode             = mode
+        @invoice          = invoice
+        @prefill          = prefill
+        @editing          = invoice.present?
+        @logo_url         = logo_url
+        @submitted_params = submitted_params
+        @default_number   = "INV-#{Time.now.strftime('%Y%m%d%H%M%S%L')}"
       end
 
       def view_template
@@ -353,7 +354,7 @@ module Checkout
           input(
             type:        "text",
             name:        "customer_reference",
-            value:       @editing ? @invoice["customer_reference"].to_s : (@prefill ? @prefill["customer_reference"].to_s : ""),
+            value:       field_value("customer_reference"),
             placeholder: "Company name or contact email",
             class:       panel_input_cls,
             data:        { action: "input->invoice-compose#syncPreview" }
@@ -444,7 +445,7 @@ module Checkout
                 placeholder: "e.g. Thank you for your business.",
                 class:       panel_textarea_cls,
                 data:        { action: "input->invoice-compose#syncPreview" }
-              ) { plain @editing ? @invoice["notes"].to_s : (@prefill ? @prefill["notes"].to_s : "") }
+              ) { plain field_value("notes") }
             end
             div do
               span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Terms" }
@@ -454,7 +455,7 @@ module Checkout
                 placeholder: "e.g. Payment due within 30 days.",
                 class:       panel_textarea_cls,
                 data:        { action: "input->invoice-compose#syncPreview" }
-              ) { plain @editing ? @invoice["terms"].to_s : (@prefill ? @prefill["terms"].to_s : "") }
+              ) { plain field_value("terms") }
             end
           end
         end
@@ -468,7 +469,7 @@ module Checkout
             div do
               span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Invoice #" }
               input(type: "text", name: "number",
-                    value: @editing ? @invoice["number"].to_s : (@prefill ? @prefill["number"].to_s : @default_number),
+                    value: field_value("number", default: @default_number),
                     placeholder: "INV-00001", class: panel_input_cls,
                     data: { action: "input->invoice-compose#syncPreview" })
             end
@@ -477,7 +478,7 @@ module Checkout
               span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Currency" }
               select(name: "currency", class: "#{panel_input_cls} appearance-none cursor-pointer",
                      data: { action: "change->invoice-compose#syncPreview" }) do
-                selected_currency = @editing ? @invoice["currency"] : (@prefill ? @prefill["currency"] : DEMO[:currency])
+                selected_currency = field_value("currency", default: DEMO[:currency])
                 CURRENCIES.each do |c|
                   option(value: c[:code], selected: c[:code] == selected_currency) { plain c[:label] }
                 end
@@ -487,34 +488,35 @@ module Checkout
             div(class: "grid grid-cols-2 gap-2") do
               div do
                 span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Issue date" }
+                issue_val = field_value("issue_date", default: Date.today.to_s)
                 input(
                   type:  "text",
                   name:  "issue_date",
-                  value: @editing ? @invoice["issue_date"].to_s : Date.today.to_s,
-                  class: panel_input_cls,
-                  data:  {
-                    controller:            "flatpickr",
-                    flatpickr_date_format: "Y-m-d",
-                    flatpickr_alt_format:  "M j, Y",
-                    flatpickr_default_date: @editing ? @invoice["issue_date"].to_s : Date.today.to_s,
-                    action: "change->invoice-compose#syncPreview"
-                  }
-                )
-              end
-              div do
-                span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Due date" }
-                due_default = @editing ? @invoice["due_date"].to_s : (Date.today + 30).to_s
-                input(
-                  type:  "text",
-                  name:  "due_date",
-                  value: due_default,
+                  value: issue_val,
                   class: panel_input_cls,
                   data:  {
                     controller:             "flatpickr",
                     flatpickr_date_format:  "Y-m-d",
                     flatpickr_alt_format:   "M j, Y",
-                    flatpickr_default_date: due_default,
-                    action: "change->invoice-compose#syncPreview"
+                    flatpickr_default_date: issue_val,
+                    action:                 "change->invoice-compose#syncPreview"
+                  }
+                )
+              end
+              div do
+                span(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 block mb-[5px]") { plain "Due date" }
+                due_val = field_value("due_date", default: (Date.today + 30).to_s)
+                input(
+                  type:  "text",
+                  name:  "due_date",
+                  value: due_val,
+                  class: panel_input_cls,
+                  data:  {
+                    controller:             "flatpickr",
+                    flatpickr_date_format:  "Y-m-d",
+                    flatpickr_alt_format:   "M j, Y",
+                    flatpickr_default_date: due_val,
+                    action:                 "change->invoice-compose#syncPreview"
                   }
                 )
               end
@@ -528,7 +530,7 @@ module Checkout
                 min:         "0",
                 step:        "0.01",
                 placeholder: "0.00",
-                value:       @editing ? sprintf("%.2f", @invoice["discount_amount"].to_i / 100.0) : (@prefill ? sprintf("%.2f", @prefill["discount_amount"].to_i / 100.0) : ""),
+                value:       discount_field_value,
                 class:       "#{panel_input_cls} tabular-nums",
                 data:        { action: "input->invoice-compose#syncPreview" }
               )
@@ -610,7 +612,7 @@ module Checkout
             p(class: "text-[34px] font-black text-gray-900 leading-none tracking-tight") { plain "Invoice" }
             p(class: "text-[13px] text-gray-400 mt-1.5 font-mono",
               data: { invoice_compose_target: "pvNumber" }) do
-              plain "#" + (@editing ? @invoice["number"].to_s : (@prefill ? @prefill["number"].to_s : @default_number))
+              plain "#" + field_value("number", default: @default_number)
             end
           end
           # Right: logo + merchant name
@@ -632,9 +634,7 @@ module Checkout
 
       def preview_billing_strip
         merchant_name = current_user.active_membership&.merchant_name.to_s.presence || "Your business"
-        bill_to_value = @editing ? @invoice["customer_reference"].to_s
-                      : (@prefill  ? @prefill["customer_reference"].to_s
-                                   : DEMO[:customer])
+        bill_to_value = field_value("customer_reference", default: DEMO[:customer])
 
         # ── Divider 1
         div(class: "h-px bg-gray-100 mx-10")
@@ -810,19 +810,35 @@ module Checkout
       # ── Edit-mode helpers ─────────────────────────────────────────────────────
 
       def fill_rows
-        source = @editing ? @invoice : @prefill
-        if source
-          rows = Array(source["line_items"]).map do |li|
+        if @submitted_params
+          items_hash = @submitted_params["line_items"] || {}
+          items = items_hash.respond_to?(:each_value) ? items_hash.values : Array(items_hash)
+          rows = items.filter_map do |item|
+            next if item["description"].blank?
+            qty_f = item["quantity"].to_f
             {
-              description: li["description"].to_s,
-              qty:         li["quantity"].to_f,
-              unit:        li["unit_amount"].to_f / 100.0,
-              tax:         li["tax_rate_bps"].to_i
+              description: item["description"].to_s,
+              qty:         qty_f.positive? ? qty_f : 1.0,
+              unit:        item["unit_amount"].presence,
+              tax:         item["tax_rate_bps"].to_i
             }
           end
           rows.any? ? rows : [ { description: "", qty: 1, unit: nil, tax: 0 } ]
         else
-          [ { description: "", qty: 1, unit: nil, tax: 0 } ]
+          source = @editing ? @invoice : @prefill
+          if source
+            rows = Array(source["line_items"]).map do |li|
+              {
+                description: li["description"].to_s,
+                qty:         li["quantity"].to_f,
+                unit:        li["unit_amount"].to_f / 100.0,
+                tax:         li["tax_rate_bps"].to_i
+              }
+            end
+            rows.any? ? rows : [ { description: "", qty: 1, unit: nil, tax: 0 } ]
+          else
+            [ { description: "", qty: 1, unit: nil, tax: 0 } ]
+          end
         end
       end
 
@@ -842,6 +858,33 @@ module Checkout
               });
             })();
           JS
+        end
+      end
+
+      # ── Field value helpers ───────────────────────────────────────────────────
+      # Priority: submitted_params (re-render on error) > invoice (edit) > prefill (duplicate) > default
+
+      def field_value(key, default: "")
+        if @submitted_params
+          @submitted_params[key.to_s].to_s
+        elsif @editing
+          @invoice[key.to_s].to_s
+        elsif @prefill
+          @prefill[key.to_s].to_s
+        else
+          default.to_s
+        end
+      end
+
+      def discount_field_value
+        if @submitted_params
+          @submitted_params["discount_amount"].to_s
+        elsif @editing
+          sprintf("%.2f", @invoice["discount_amount"].to_i / 100.0)
+        elsif @prefill
+          sprintf("%.2f", @prefill["discount_amount"].to_i / 100.0)
+        else
+          ""
         end
       end
 
