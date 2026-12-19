@@ -281,13 +281,17 @@ defmodule YagyeCore.CheckoutSessions do
   mislead the merchant's checkout funnel metrics.
   """
   def expire_stale_link_sessions(payment_link_id, completed_session_id) do
-    stale =
+    base =
       from(cs in CheckoutSession,
-        where:
-          cs.payment_link_id == ^payment_link_id and
-            cs.state == "open" and
-            cs.id != ^completed_session_id
+        where: cs.payment_link_id == ^payment_link_id and cs.state == "open"
       )
+
+    stale =
+      if is_binary(completed_session_id) do
+        where(base, [cs], cs.id != ^completed_session_id)
+      else
+        base
+      end
       |> Repo.all()
 
     Enum.each(stale, &expire_session/1)

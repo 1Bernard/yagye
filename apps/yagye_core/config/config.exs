@@ -97,6 +97,8 @@ config :yagye_core, Oban,
        {"0 */6 * * *", YagyeCore.Reserves.Workers.ReserveReleaseWorker},
        # Auto-activate reserve policies whose 7-day notice window has elapsed
        {"0 * * * *", YagyeCore.Reserves.Workers.AutoActivateReserveWorker},
+       # Expire timed-out checkout sessions every 15 minutes
+       {"*/15 * * * *", YagyeCore.Checkout.Workers.CheckoutSessionExpiryWorker},
        # Recover processing-orphaned payments every 5 minutes
        {"*/5 * * * *", YagyeCore.Payments.Workers.StuckPaymentScannerWorker},
        # Fetch FX rates daily at 06:00 UTC (06:00 WAT — Ghana does not observe DST)

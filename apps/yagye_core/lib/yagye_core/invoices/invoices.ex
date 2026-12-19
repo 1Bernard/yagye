@@ -202,8 +202,12 @@ defmodule YagyeCore.Invoices do
       end)
       |> Repo.transaction()
       |> case do
-        {:ok, %{invoice: voided}} -> {:ok, voided}
-        {:error, _step, reason, _} -> {:error, reason}
+        {:ok, %{invoice: voided}} ->
+          maybe_expire_sessions_for_link(voided.payment_link_id)
+          {:ok, voided}
+
+        {:error, _step, reason, _} ->
+          {:error, reason}
       end
     end
   end
@@ -223,6 +227,15 @@ defmodule YagyeCore.Invoices do
     |> repo.update_all(set: [active: false])
 
     {:ok, :deactivated}
+  end
+
+  defp maybe_expire_sessions_for_link(nil), do: :ok
+
+  defp maybe_expire_sessions_for_link(payment_link_id) do
+    # nil session ID excludes nothing — expire all open sessions for this link.
+    YagyeCore.CheckoutSessions.expire_stale_link_sessions(payment_link_id, nil)
+  rescue
+    _ -> :ok
   end
 
   # Accept a pre-resolved customer_id (internal callers) or resolve from a reference string.

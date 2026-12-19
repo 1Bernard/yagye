@@ -12,7 +12,6 @@ defmodule YagyeCore.Customers.Workers.CustomerBehaviourRefreshWorker do
   import Ecto.Query
 
   alias YagyeCore.Customers.Workers.CustomerBehaviourWorker
-  alias YagyeCore.Merchants.Schemas.Merchant
   alias YagyeCore.Repo
 
   @impl Oban.Worker
