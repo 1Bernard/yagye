@@ -25,6 +25,13 @@ module Payments
         "invoice"      => { label: "Invoice",       css: "bg-amber-50 text-amber-700" }
       }.freeze
 
+      VIA_TABS = [
+        { key: nil,            label: "All" },
+        { key: "payment_link", label: "Payment Link" },
+        { key: "api",          label: "API" },
+        { key: "invoice",      label: "Invoice" }
+      ].freeze
+
       def initialize(customers:, query: nil, via: nil, stats: {}, networks: {}, back_path: nil, merchant: nil)
         @customers = customers
         @query     = query
@@ -69,6 +76,14 @@ module Payments
         seg_fn     = method(:customer_segments)
         vel_fn     = method(:velocity_status)
         fmt_ghs    = method(:format_ghs)
+
+        render UI::Tabs.new do |t|
+          VIA_TABS.each do |tab|
+            t.tab tab[:label],
+                  href:   customers_path(q: @query.presence, via: tab[:key]),
+                  active: @via == tab[:key]
+          end
+        end
 
         render UI::Datatable.new(
           records:       @customers,
@@ -227,37 +242,16 @@ module Payments
         end
       end
 
-      VIA_FILTERS = [
-        { key: nil,            label: "All" },
-        { key: "payment_link", label: "Payment Link" },
-        { key: "api",          label: "API" },
-        { key: "invoice",      label: "Invoice" }
-      ].freeze
-
       def toolbar
-        div(class: "flex items-center gap-3 flex-wrap") do
-          form(action: customers_path, method: "get") do
-            input(type: "hidden", name: "via", value: @via) if @via.present?
-            div(class: FILTER_SEARCH_WRAP) do
-              span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
-                render UI::Icon.new(:search, class: "w-full h-full")
-              end
-              input(type: "search", name: "q", value: @query,
-                    placeholder: "Search by name, phone, email or ref…",
-                    class: FILTER_SEARCH_INPUT)
+        form(action: customers_path, method: "get") do
+          input(type: "hidden", name: "via", value: @via) if @via.present?
+          div(class: FILTER_SEARCH_WRAP) do
+            span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
+              render UI::Icon.new(:search, class: "w-full h-full")
             end
-          end
-
-          div(class: "flex items-center gap-1.5") do
-            VIA_FILTERS.each do |f|
-              active = @via == f[:key]
-              a(
-                href: customers_path(q: @query.presence, via: f[:key]),
-                class: "inline-flex items-center px-2.5 h-7 rounded-lg text-[12px] font-medium " \
-                       "transition-colors no-underline " \
-                       "#{active ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}"
-              ) { plain f[:label] }
-            end
+            input(type: "search", name: "q", value: @query,
+                  placeholder: "Search by name, phone, email or ref…",
+                  class: FILTER_SEARCH_INPUT)
           end
         end
       end
