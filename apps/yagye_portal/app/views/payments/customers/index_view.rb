@@ -101,7 +101,7 @@ module Payments
             via    = VIA_CFG[c["first_seen_via"] || "api"]
             div do
               div(class: "flex items-center gap-1.5 flex-wrap") do
-                p(class: "text-[13px] font-medium text-gray-900 #{name ? '' : 'font-mono'}") { plain(name || ref) }
+                p(class: "text-[13px] font-medium text-gray-800 #{name ? '' : 'font-mono'}") { plain(name || ref) }
                 segs.each do |seg|
                   cfg = SEGMENT_CFG[seg]
                   span(class: "inline-flex items-center px-1.5 py-px rounded text-[10px] font-semibold #{cfg[:css]}") do
@@ -109,7 +109,7 @@ module Payments
                   end
                 end
                 if via
-                  span(class: "inline-flex items-center px-1.5 py-px rounded text-[10px] font-medium #{via[:css]}") do
+                  span(class: "inline-flex items-center px-1.5 py-px rounded text-[10px] font-semibold #{via[:css]}") do
                     plain via[:label]
                   end
                 end
@@ -128,17 +128,17 @@ module Payments
                 span(class: "w-4 h-4 text-gray-400 flex-shrink-0") do
                   render UI::Icon.new(:credit_card, class: "w-full h-full")
                 end
-                span(class: "text-[11.5px] text-gray-600") { plain "Card" }
+                span(class: TYPE_BODY_MD) { plain "Card" }
               end
             elsif networks[ref].present? || ref.to_s.match?(/\A\+?\d[\d\s\-]{6,}\z/)
               div(class: "flex items-center gap-1.5") do
                 span(class: "w-4 h-4 text-gray-400 flex-shrink-0") do
                   render UI::Icon.new(:phone, class: "w-full h-full")
                 end
-                span(class: "text-[11.5px] text-gray-600") { plain "Mobile Money" }
+                span(class: TYPE_BODY_MD) { plain "Mobile Money" }
               end
             else
-              span(class: "text-gray-400 text-[12px]") { plain "—" }
+              span(class: TYPE_CAPTION) { plain "—" }
             end
           end
 
@@ -149,9 +149,7 @@ module Payments
             when 1 then "bg-amber-50 text-amber-700"
             else        "bg-gray-100 text-gray-500"
             end
-            span(class: "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium #{css}") do
-              plain "Tier #{tier}"
-            end
+            span(class: "#{BADGE} #{css}") { plain "Tier #{tier}" }
           end
 
           t.column("Velocity") do |c|

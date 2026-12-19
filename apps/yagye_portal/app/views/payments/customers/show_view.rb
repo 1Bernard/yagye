@@ -70,9 +70,7 @@ module Payments
                 div(class: "flex items-center gap-1.5 mt-2 flex-wrap") do
                   segs.each do |seg|
                     cfg = SEGMENT_CFG[seg]
-                    span(class: "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border #{cfg[:css]}") do
-                      plain cfg[:label]
-                    end
+                    span(class: "#{BADGE} border #{cfg[:css]}") { plain cfg[:label] }
                   end
                 end
               end
@@ -84,9 +82,7 @@ module Payments
                   img(src: asset_path(logo), alt: Payment::PROVIDERS.fetch(@network.to_s, @network.to_s), class: "w-full h-full object-contain")
                 end
               end
-              span(class: "inline-flex items-center px-2.5 py-1 rounded-full text-[12px] font-semibold #{css}") do
-                plain "KYC Tier #{tier}"
-              end
+              span(class: "#{BADGE} #{css}") { plain "KYC Tier #{tier}" }
             end
           end
 
@@ -242,7 +238,7 @@ module Payments
               if done
                 span(class: "#{BADGE} #{STATUS_SUCCESS} flex-shrink-0") { plain "Done" }
               elsif current
-                span(class: "text-[11px] font-semibold px-[9px] py-[3px] rounded-full flex-shrink-0",
+                span(class: "#{BADGE} flex-shrink-0",
                      style: "background:#{cfg[:badge_bg]};color:#{cfg[:accent]}") { plain "Current" }
               else
                 span(class: "#{BADGE} #{STATUS_NEUTRAL} flex-shrink-0") { plain "Locked" }
@@ -311,9 +307,7 @@ module Payments
       def first_seen_via_row
         cfg = VIA_CFG[@c["first_seen_via"] || "api"]
         if cfg
-          span(class: "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium #{cfg[:css]}") do
-            plain cfg[:label]
-          end
+          span(class: "#{BADGE} #{cfg[:css]}") { plain cfg[:label] }
         else
           plain "—"
         end
