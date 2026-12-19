@@ -12,11 +12,7 @@ defmodule YagyeCoreWeb.Controllers.Invoices.InvoiceJSON do
         _ -> nil
       end
 
-    customer_ref =
-      case invoice.customer do
-        %{merchant_customer_ref: ref} -> ref
-        _ -> nil
-      end
+    {customer_ref, customer_name} = extract_customer_fields(invoice.customer)
 
     line_items =
       case invoice.line_items do
@@ -32,6 +28,7 @@ defmodule YagyeCoreWeb.Controllers.Invoices.InvoiceJSON do
       state: invoice.state,
       currency: invoice.currency,
       customer_reference: customer_ref,
+      customer_name: customer_name,
       subtotal_amount: invoice.subtotal_amount,
       tax_amount: invoice.tax_amount,
       discount_amount: invoice.discount_amount,
@@ -59,6 +56,12 @@ defmodule YagyeCoreWeb.Controllers.Invoices.InvoiceJSON do
       inserted_at: invoice.inserted_at
     }
   end
+
+  defp extract_customer_fields(%{merchant_customer_ref: ref, name: name}) when is_binary(name),
+    do: {ref, name}
+
+  defp extract_customer_fields(%{merchant_customer_ref: ref}), do: {ref, nil}
+  defp extract_customer_fields(_), do: {nil, nil}
 
   defp payment_link_send_config(%Ecto.Association.NotLoaded{}), do: nil
 

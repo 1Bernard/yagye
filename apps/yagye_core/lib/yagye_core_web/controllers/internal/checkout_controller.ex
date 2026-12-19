@@ -250,12 +250,19 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
   defp ensure_session_retriable(_session), do: {:error, :session_not_open}
 
   defp create_payment(session, params) do
-    first_seen_via = if session.payment_link_id, do: "payment_link", else: "api"
+    invoice_billing_ref = session.metadata["invoice_billing_customer_ref"]
+
+    first_seen_via =
+      cond do
+        is_binary(invoice_billing_ref) -> "invoice"
+        session.payment_link_id -> "payment_link"
+        true -> "api"
+      end
 
     attrs =
       base_payment_attrs(session, params)
       |> Map.merge(checkout_profile(params))
-      |> maybe_put_customer_ref(params)
+      |> maybe_put_customer_ref(params, invoice_billing_ref)
       |> Map.put(:customer_first_seen_via, first_seen_via)
 
     case Payments.create_payment(session.merchant_id, attrs) do
@@ -372,7 +379,14 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
     |> Map.new()
   end
 
-  defp maybe_put_customer_ref(attrs, params) do
+  # For invoice payments, the billing entity is the canonical customer — not the payer.
+  # The payer's contact info is still captured in checkout_metadata for receipt purposes.
+  defp maybe_put_customer_ref(attrs, _params, invoice_billing_ref)
+       when is_binary(invoice_billing_ref) do
+    Map.put(attrs, :customer_reference, invoice_billing_ref)
+  end
+
+  defp maybe_put_customer_ref(attrs, params, _invoice_billing_ref) do
     # Mobile money: MSISDN is the payment instrument — use it as the customer key.
     # Card / bank transfer: email is the stable, portable identifier; phone is
     # just a contact field and is NOT stored as customer_msisdn on the payment.

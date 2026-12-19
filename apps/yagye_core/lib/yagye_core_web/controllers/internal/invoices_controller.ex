@@ -30,7 +30,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.InvoicesController do
     end
   end
 
-  @allowed_create_fields ~w[customer_reference number currency issue_date due_date
+  @allowed_create_fields ~w[customer_reference customer_name number currency issue_date due_date
                              notes terms payment_link_id discount_amount pdf_s3_key line_items]
 
   # POST /internal/invoices

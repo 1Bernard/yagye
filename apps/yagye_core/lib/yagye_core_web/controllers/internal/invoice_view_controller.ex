@@ -46,16 +46,18 @@ defmodule YagyeCoreWeb.Controllers.Internal.InvoiceViewController do
       end
   end
 
+  defp extract_customer_fields(%{merchant_customer_ref: ref, name: name}) when is_binary(name),
+    do: {ref, name}
+
+  defp extract_customer_fields(%{merchant_customer_ref: ref}) when is_binary(ref), do: {ref, nil}
+  defp extract_customer_fields(_), do: {nil, nil}
+
   defp presence(nil), do: nil
   defp presence(""), do: nil
   defp presence(val), do: val
 
   defp render_invoice(invoice, merchant, logo_url) do
-    customer_ref =
-      case invoice.customer do
-        %{merchant_customer_ref: ref} when is_binary(ref) -> ref
-        _ -> nil
-      end
+    {customer_ref, customer_name} = extract_customer_fields(invoice.customer)
 
     payment_link_slug =
       case invoice.payment_link do
@@ -77,6 +79,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.InvoiceViewController do
       amount_due: invoice.amount_due,
       notes: invoice.notes,
       terms: invoice.terms,
+      customer_name: customer_name,
       customer_reference: customer_ref,
       merchant: %{
         name: merchant && merchant.trading_name,

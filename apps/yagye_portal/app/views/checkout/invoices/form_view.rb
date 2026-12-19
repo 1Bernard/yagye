@@ -350,17 +350,29 @@ module Checkout
       # ── Bill to ──────────────────────────────────────────────────────────────
 
       def bill_to_section
-        div(class: "px-4 pt-3 pb-4") do
-          input(
-            type:        "text",
-            name:        "customer_reference",
-            value:       field_value("customer_reference"),
-            placeholder: "Company name or contact email",
-            class:       panel_input_cls,
-            data:        { action: "input->invoice-compose#syncPreview" }
-          )
-          p(class: "text-[10.5px] text-gray-400 mt-[6px] leading-snug") do
-            plain "Name or email your customer is known by."
+        div(class: "px-4 pt-3 pb-4 flex flex-col gap-3") do
+          div do
+            p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[5px]") { plain "Company / entity name" }
+            input(
+              type:        "text",
+              name:        "customer_name",
+              value:       field_value("customer_name"),
+              placeholder: "Acme Corp Ltd.",
+              class:       panel_input_cls,
+              data:        { action: "input->invoice-compose#syncPreview" }
+            )
+            p(class: "text-[10px] text-gray-400 mt-[5px] leading-snug") { plain "Displayed on the invoice PDF." }
+          end
+          div do
+            p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[5px]") { plain "Contact email or phone" }
+            input(
+              type:        "text",
+              name:        "customer_reference",
+              value:       field_value("customer_reference"),
+              placeholder: "billing@acme.com or +233241234567",
+              class:       panel_input_cls
+            )
+            p(class: "text-[10px] text-gray-400 mt-[5px] leading-snug") { plain "Used to identify this customer in your records." }
           end
         end
       end
@@ -638,7 +650,8 @@ module Checkout
 
       def preview_billing_strip
         merchant_name = current_user.active_membership&.merchant_name.to_s.presence || "Your business"
-        bill_to_value = field_value("customer_reference", default: DEMO[:customer])
+        bill_to_value = field_value("customer_name").presence ||
+                        field_value("customer_reference", default: DEMO[:customer])
 
         # ── Divider 1
         div(class: "h-px bg-gray-100 mx-10")

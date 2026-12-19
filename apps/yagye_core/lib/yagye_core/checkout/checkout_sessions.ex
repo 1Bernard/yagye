@@ -625,7 +625,7 @@ defmodule YagyeCore.CheckoutSessions do
       charge_bearer: link.charge_bearer || merchant_default_charge_bearer(link.merchant_id),
       success_url: n.success_url,
       cancel_url: n.cancel_url,
-      metadata: link.metadata,
+      metadata: maybe_merge_invoice_billing(link.metadata, link),
       expires_at: resolve_expires_at(link, attrs)
     }
   end
@@ -650,6 +650,23 @@ defmodule YagyeCore.CheckoutSessions do
       cancel_url: Map.get(attrs, :cancel_url) || checkout_base_url()
     }
   end
+
+  defp maybe_merge_invoice_billing(metadata, %PaymentLink{kind: "invoice", id: link_id}) do
+    query =
+      from(i in YagyeCore.Invoices.Schemas.Invoice,
+        where: i.payment_link_id == ^link_id,
+        join: c in assoc(i, :customer),
+        select: c.merchant_customer_ref,
+        limit: 1
+      )
+
+    case Repo.one(query) do
+      ref when is_binary(ref) -> Map.put(metadata, "invoice_billing_customer_ref", ref)
+      _ -> metadata
+    end
+  end
+
+  defp maybe_merge_invoice_billing(metadata, _link), do: metadata
 
   defp resolve_effective_link_amount(%PaymentLink{kind: "invoice", id: link_id, amount: fallback}) do
     case Repo.get_by(YagyeCore.Invoices.Schemas.Invoice, payment_link_id: link_id) do

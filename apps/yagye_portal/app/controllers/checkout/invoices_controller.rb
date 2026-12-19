@@ -45,6 +45,7 @@ module Checkout
       result = core.create_invoice(
         merchant_code:      current_user.merchant_code,
         customer_reference: params[:customer_reference],
+        customer_name:      params[:customer_name].presence,
         number:             params[:number],
         currency:           params[:currency].presence || "GHS",
         issue_date:         params[:issue_date],
@@ -103,6 +104,7 @@ module Checkout
       result = core.update_invoice(
         params[:id],
         customer_reference: params[:customer_reference],
+        customer_name:      params[:customer_name].presence,
         number:             params[:number],
         currency:           params[:currency].presence || "GHS",
         issue_date:         params[:issue_date],
@@ -190,6 +192,7 @@ module Checkout
     def invoice_params_for_repopulate
       {
         "customer_reference" => params[:customer_reference].to_s,
+        "customer_name"      => params[:customer_name].to_s,
         "number"             => params[:number].to_s,
         "currency"           => params[:currency].presence,
         "issue_date"         => params[:issue_date].to_s,

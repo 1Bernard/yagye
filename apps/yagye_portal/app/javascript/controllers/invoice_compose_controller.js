@@ -216,6 +216,7 @@ export default class extends Controller {
       }
 
       const f = data.fields || {}
+      this.#setField("customer_name",      f.customer_name)
       this.#setField("customer_reference", f.customer_reference)
       this.#setField("number",             f.number)
       this.#setField("issue_date",         f.issue_date)
@@ -302,9 +303,9 @@ export default class extends Controller {
   syncPreview() {
     const currency = this.#val("currency") || "GHS"
 
-    // Bill to
+    // Bill to — prefer company name, fall back to contact identifier
     if (this.hasPvBillToTarget) {
-      const v = this.#val("customer_reference")
+      const v = this.#val("customer_name") || this.#val("customer_reference")
       this.pvBillToTarget.textContent = v || "Your customer"
       this.pvBillToTarget.style.fontStyle = v ? "normal" : "italic"
       this.pvBillToTarget.style.color     = v ? "" : "#9ca3af"

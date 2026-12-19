@@ -12,7 +12,7 @@ module Checkout
       ].freeze
 
       SECTION_EDITABLE_FIELDS = {
-        "customer" => %w[customer_reference],
+        "customer" => %w[customer_reference customer_name],
         "dates"    => %w[issue_date due_date],
         "notes"    => %w[notes terms]
       }.freeze
@@ -313,6 +313,7 @@ module Checkout
       def inv_base_hidden(except_fields: [])
         preserve = {
           "customer_reference" => @inv["customer_reference"].to_s,
+          "customer_name"      => @inv["customer_name"].to_s,
           "issue_date"         => @inv["issue_date"].to_s,
           "due_date"           => @inv["due_date"].to_s,
           "notes"              => @inv["notes"].to_s,
@@ -361,26 +362,39 @@ module Checkout
       # ── Accordion sections ────────────────────────────────────────────────────
 
       def customer_accordion
-        draft   = @inv["state"] == "draft"
-        ref_val = @inv["customer_reference"].presence || "No customer"
+        draft        = @inv["state"] == "draft"
+        display_name = @inv["customer_name"].presence || @inv["customer_reference"].presence
+        ref_val      = display_name || "No customer"
 
         inv_panel_section(id: "customer", title: "Customer", summary: ref_val, open: true) do
           inv_view_area("customer", editable: draft) do
-            if @inv["customer_reference"].present?
-              p(class: "text-[12.5px] font-medium text-gray-800 leading-snug") { plain @inv["customer_reference"] }
+            if display_name.present?
+              p(class: "text-[12.5px] font-medium text-gray-800 leading-snug") { plain display_name }
+              if @inv["customer_name"].present? && @inv["customer_reference"].present?
+                p(class: "text-[11px] text-gray-400 mt-0.5") { plain @inv["customer_reference"] }
+              end
             else
               p(class: "text-[12.5px] text-gray-400 italic") { plain "No customer reference" }
             end
-            p(class: "text-[11px] text-gray-400 mt-0.5") { plain "Bill-to reference" }
+            p(class: "text-[11px] text-gray-400 mt-0.5") { plain "Bill-to" }
           end
           if draft
             inv_edit_area("customer") do
               inv_mini_form(section: "customer") do
+                p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[4px]") { plain "Company / entity name" }
+                input(
+                  type:        "text",
+                  name:        "customer_name",
+                  value:       @inv["customer_name"].to_s,
+                  placeholder: "Acme Corp Ltd.",
+                  class:       inv_input_cls
+                )
+                p(class: "text-[9px] font-bold uppercase tracking-[0.1em] text-gray-400 mb-[4px] mt-2") { plain "Contact email or phone" }
                 input(
                   type:        "text",
                   name:        "customer_reference",
                   value:       @inv["customer_reference"].to_s,
-                  placeholder: "Company name or email",
+                  placeholder: "billing@acme.com",
                   class:       inv_input_cls
                 )
                 inv_save_cancel("customer")
@@ -506,11 +520,13 @@ module Checkout
 
       def customer_section
         merchant_name = current_user.active_membership&.merchant_name.to_s.presence || "Your business"
+        display_name  = @inv["customer_name"].presence || @inv["customer_reference"].presence
         div(class: "flex flex-col gap-1") do
           p(class: "text-[10px] font-bold uppercase tracking-[0.12em] text-gray-400") { plain "Bill to" }
-          if @inv["customer_reference"].present?
-            p(class: "text-[13px] font-semibold text-gray-800 leading-snug") do
-              plain @inv["customer_reference"]
+          if display_name.present?
+            p(class: "text-[13px] font-semibold text-gray-800 leading-snug") { plain display_name }
+            if @inv["customer_name"].present? && @inv["customer_reference"].present?
+              p(class: "text-[11px] text-gray-400 mt-0.5") { plain @inv["customer_reference"] }
             end
           else
             p(class: "text-[12.5px] text-gray-400 italic") { plain "No customer reference" }
@@ -817,7 +833,7 @@ module Checkout
 
       def billing_strip_section
         merchant_name = current_user.active_membership&.merchant_name.to_s.presence || "Your business"
-        customer_ref  = @inv["customer_reference"].presence || "—"
+        customer_ref  = @inv["customer_name"].presence || @inv["customer_reference"].presence || "—"
 
         div(class: "h-px bg-gray-100 mx-10")
 

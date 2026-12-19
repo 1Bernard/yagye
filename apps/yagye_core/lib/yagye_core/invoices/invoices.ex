@@ -39,7 +39,9 @@ defmodule YagyeCore.Invoices do
 
   defp do_create_invoice(merchant_id, mode, customer_id, attrs) do
     line_item_attrs = Map.get(attrs, :line_items, [])
-    invoice_attrs = Map.drop(attrs, [:line_items, :customer_reference, :merchant_customer_ref])
+
+    invoice_attrs =
+      Map.drop(attrs, [:line_items, :customer_reference, :merchant_customer_ref, :customer_name])
 
     {subtotal, tax, total_before_discount} = compute_totals(line_item_attrs)
     discount = max(Map.get(invoice_attrs, :discount_amount, 0), 0)
@@ -96,7 +98,9 @@ defmodule YagyeCore.Invoices do
   defp run_update_transaction(invoice, attrs) do
     line_item_attrs = Map.get(attrs, :line_items, [])
 
-    invoice_attrs = Map.drop(attrs, [:line_items, :customer_reference, :merchant_customer_ref])
+    invoice_attrs =
+      Map.drop(attrs, [:line_items, :customer_reference, :merchant_customer_ref, :customer_name])
+
     {subtotal, tax, total_before_discount} = compute_totals(line_item_attrs)
     discount = max(Map.get(invoice_attrs, :discount_amount, 0), 0)
     total = max(total_before_discount - discount, 0)
@@ -226,13 +230,18 @@ defmodule YagyeCore.Invoices do
 
   defp resolve_customer_id(merchant_id, attrs) do
     ref = Map.get(attrs, :customer_reference) || Map.get(attrs, :merchant_customer_ref)
-    resolve_customer_by_ref(merchant_id, ref)
+    name = Map.get(attrs, :customer_name)
+    resolve_customer_by_ref(merchant_id, ref, name)
   end
 
-  defp resolve_customer_by_ref(_merchant_id, nil), do: {:error, :customer_reference_required}
+  defp resolve_customer_by_ref(_merchant_id, nil, _name),
+    do: {:error, :customer_reference_required}
 
-  defp resolve_customer_by_ref(merchant_id, ref) do
-    case Customers.find_or_create(merchant_id, ref, %{first_seen_via: "invoice"}) do
+  defp resolve_customer_by_ref(merchant_id, ref, name) do
+    extra = %{first_seen_via: "invoice"}
+    extra = if name, do: Map.put(extra, :name, name), else: extra
+
+    case Customers.find_or_create(merchant_id, ref, extra) do
       {:ok, customer} -> {:ok, customer.id}
       {:error, _} = err -> err
     end
