@@ -465,6 +465,7 @@
     merchant     = @receipt["merchant"]
     customer     = @receipt["customer"]
     config       = @receipt["checkout_config"]
+    hold         = @receipt["escrow_hold"]
     settings     = merchant["receipt_settings"] || %{}
     network      = Map.get(payment["metadata"] || %{}, "network")
     short_ref    = payment["public_id"] |> String.slice(-8, 8) |> String.upcase()
@@ -474,6 +475,9 @@
                      |> Enum.map(&String.first/1) |> Enum.join() |> String.upcase()
     custom_note  = Map.get(settings, "custom_note")
     is_refunded  = payment["state"] in ["refunded", "partially_refunded"]
+    is_escrow    = payment["state"] in ["escrow_held", "escrow_disputed"]
+    hold_id      = hold && hold["public_id"]
+    tracker_path = hold_id && "/escrow/#{hold_id}"
     refunded_amt =
       cond do
         is_integer(payment["refunded_amount"]) and payment["refunded_amount"] > 0 ->
@@ -531,25 +535,39 @@
 
     <!-- ② Hero -->
     <div class="hero">
-      <%= if is_refunded do %>
-        <div class="party-icon">
-          <div style="width:56px;height:56px;border-radius:50%;background:#F3E8FF;display:flex;align-items:center;justify-content:center;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24"
-                 fill="none" stroke="#7C3AED" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/>
-            </svg>
+      <%= cond do %>
+        <% is_refunded -> %>
+          <div class="party-icon">
+            <div style="width:56px;height:56px;border-radius:50%;background:#F3E8FF;display:flex;align-items:center;justify-content:center;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24"
+                   fill="none" stroke="#7C3AED" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/>
+              </svg>
+            </div>
           </div>
-        </div>
-        <h1 class="thankyou"><%= if is_partial_refund, do: "Payment partially refunded", else: "Payment refunded" %></h1>
-        <p class="confirm-msg">
-          A refund of <strong><%= format_amount(refunded_amt, payment["currency"]) %></strong> has been issued for reference <strong class="ref-accent"><%= short_ref %></strong>.
-        </p>
-      <% else %>
-        <div class="party-icon">🎉</div>
-        <h1 class="thankyou">Thank you for your payment!</h1>
-        <p class="confirm-msg">
-          Your reference <strong class="ref-accent"><%= short_ref %></strong> has been confirmed.<%= if customer && customer["name"] do %> We appreciate your business, <%= customer["name"] %>.<% end %>
-        </p>
+          <h1 class="thankyou"><%= if is_partial_refund, do: "Payment partially refunded", else: "Payment refunded" %></h1>
+          <p class="confirm-msg">
+            A refund of <strong><%= format_amount(refunded_amt, payment["currency"]) %></strong> has been issued for reference <strong class="ref-accent"><%= short_ref %></strong>.
+          </p>
+        <% is_escrow -> %>
+          <div class="party-icon">
+            <div style="width:56px;height:56px;border-radius:50%;background:#FEF3C7;display:flex;align-items:center;justify-content:center;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24"
+                   fill="none" stroke="#B45309" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+            </div>
+          </div>
+          <h1 class="thankyou">Payment held in escrow</h1>
+          <p class="confirm-msg">
+            Your funds are secured while your order is on its way. Ref: <strong class="ref-accent"><%= short_ref %></strong>.<%= if tracker_path do %> <a href={tracker_path} style="color:#3D47F5;font-weight:600;text-decoration:none;">Track your escrow →</a><% end %>
+          </p>
+        <% true -> %>
+          <div class="party-icon">🎉</div>
+          <h1 class="thankyou">Thank you for your payment!</h1>
+          <p class="confirm-msg">
+            Your reference <strong class="ref-accent"><%= short_ref %></strong> has been confirmed.<%= if customer && customer["name"] do %> We appreciate your business, <%= customer["name"] %>.<% end %>
+          </p>
       <% end %>
     </div>
 

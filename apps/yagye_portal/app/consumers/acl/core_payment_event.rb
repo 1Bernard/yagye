@@ -77,6 +77,7 @@ module Acl
     # net_amount = amount - platform_fee. When nil the event predates fee recording.
     # fee_kind: "psp_margin" (Yagye is the PSP, platform credentials) or
     #           "orchestration_fee" (merchant's own PSP credentials, Yagye routes only).
+    def hold_public_id    = @p["hold_public_id"]
     def net_amount        = @p.key?("net_amount") ? @p["net_amount"].to_i : nil
     def fee_amount        = net_amount.nil? ? nil : (amount - net_amount)
     def fee_kind          = @p["fee_kind"].presence || "psp_margin"

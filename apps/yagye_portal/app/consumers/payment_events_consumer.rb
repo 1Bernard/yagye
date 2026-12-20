@@ -164,7 +164,7 @@ class PaymentEventsConsumer < ApplicationConsumer
         urgency:         "info",
         source_event_id: "#{event.public_id}:payment_escrow_held"
       )
-      dispatch_customer_receipt(event)
+      dispatch_escrow_receipt(event)
     when "escrow_released"
       amt = payment.amount ? format_minor_units(payment.amount, payment.currency) : ""
       Notifications::DeliveryService.schedule(
@@ -242,6 +242,46 @@ class PaymentEventsConsumer < ApplicationConsumer
     Turbo::StreamsChannel.broadcast_replace_to(stream, target: target, html: html)
   rescue StandardError => e
     Rails.logger.warn("[PaymentEventsConsumer] status broadcast failed: #{e.message}")
+  end
+
+  def dispatch_escrow_receipt(event)
+    receipt_base = (ENV["RECEIPT_BASE_URL"].presence || "http://localhost:4010").delete_suffix("/")
+    cur_label    = event.currency == "GHS" ? "GH₵" : "#{event.currency} "
+    amount_str   = format("#{cur_label}%.2f", event.amount / 100.0)
+    ref_short    = event.public_id.to_s.last(8).upcase
+
+    tracker_url =
+      if event.hold_public_id.present?
+        "#{receipt_base}/escrow/#{event.hold_public_id}"
+      else
+        "#{receipt_base}/r/#{event.public_id}"
+      end
+
+    if event.customer_msisdn.present?
+      content = "#{amount_str} held in escrow. Ref: #{ref_short}. Track: #{tracker_url}"
+      content = content.first(157) + "..." if content.length > 160
+      SmsNotifierJob.perform_later(to: event.customer_msisdn, content: content, tag: "escrow_receipt")
+    end
+
+    if event.customer_email.present?
+      merchant      = PortalMerchant.find_for(event.merchant_code)
+      merchant_name = merchant&.trading_name.presence || event.merchant_code
+      network       = event.metadata["network"].presence
+
+      ReceiptMailer.escrow_held(
+        to:            event.customer_email,
+        amount:        event.amount,
+        currency:      event.currency,
+        public_id:     event.public_id,
+        hold_public_id: event.hold_public_id,
+        merchant_name: merchant_name,
+        method:        event.payment_method,
+        network:       network,
+        tracker_url:   tracker_url
+      ).deliver_later
+    end
+  rescue StandardError => e
+    Rails.logger.warn("[PaymentEventsConsumer] escrow receipt dispatch failed: #{e.message}")
   end
 
   def dispatch_customer_receipt(event)

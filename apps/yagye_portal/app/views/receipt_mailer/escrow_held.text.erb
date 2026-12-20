@@ -1,0 +1,16 @@
+Payment held in escrow – <%= @currency %> <%= @amount %>
+<%= "=" * 50 %>
+
+Your payment is secured in escrow while your order is on its way.
+Confirm delivery when it arrives or open a dispute if something is wrong.
+
+  Amount:         <%= @currency %> <%= @amount %>
+  Merchant:       <%= @merchant_name %>
+  Payment method: <%= @network.present? ? "#{@method} · #{@network}" : @method %>
+  Reference:      <%= @public_id %>
+
+Open your escrow tracker:
+<%= @tracker_url %>
+
+---
+Powered by Yagye · Secure payment infrastructure for Ghana.

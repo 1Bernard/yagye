@@ -481,7 +481,7 @@ defmodule YagyeCore.Payments do
     |> Multi.run(:escrow, fn _repo, %{authorised: p} ->
       YagyeCore.Escrow.create_hold(p, attempt, link)
     end)
-    |> Multi.insert(:escrow_held_outbox, fn %{authorised: p, fee_record: fr} ->
+    |> Multi.insert(:escrow_held_outbox, fn %{authorised: p, fee_record: fr, escrow: hold} ->
       net_amount = if fr, do: p.amount - fr.amount, else: p.amount
 
       Outbox.build_changeset(
@@ -500,6 +500,7 @@ defmodule YagyeCore.Payments do
           currency: p.currency,
           net_amount: net_amount,
           paid_at: DateTime.utc_now() |> DateTime.to_iso8601(),
+          hold_public_id: hold.public_id,
           customer_msisdn: get_in(p.metadata, ["msisdn"]),
           customer_email: get_in(p.metadata, ["customer_email"]),
           fee_kind: (fr && fr.fee_kind) || "psp_margin",
