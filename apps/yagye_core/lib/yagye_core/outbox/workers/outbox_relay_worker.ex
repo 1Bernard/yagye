@@ -115,7 +115,7 @@ defmodule YagyeCore.Outbox.Workers.OutboxRelayWorker do
       PaymentSummaryProjection
     )
     |> maybe_add(
-      event_type in ~w[payment.succeeded payment.failed payment.refunded payment.partially_refunded],
+      event_type in ~w[payment.succeeded payment.failed payment.refunded payment.partially_refunded payment.escrow_released],
       MerchantBalanceProjection
     )
     |> maybe_add(event_type == "settlement.batch.settled", ReconciliationTriggerWorker)

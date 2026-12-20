@@ -57,8 +57,6 @@ class DashboardController < ApplicationController
     summary      = Payments::VolumeSummaryQuery.new(scope, from: period[:from], to: period[:to], currency: fx_currency).call
     chart    = merchant_chart_data(period, currency: fx_currency) || { dates: summary[:chart_dates], values: summary[:chart_values] }
     advisory    = merchant_advisory_data
-    ai_insight  = current_user.merchant_user? ? merchant_ai_insight_data : nil
-
     render Dashboard::IndexView.new(
       volume:             summary[:volume],
       net_volume:         summary[:net_volume],
@@ -70,6 +68,8 @@ class DashboardController < ApplicationController
       success_count:      summary[:success_count],
       success_rate:       summary[:success_rate],
       pending_count:      summary[:pending_count],
+      escrow_held_count:  summary[:escrow_held_count],
+      escrow_held_amount: summary[:escrow_held_amount],
       failed_count:       summary[:failed_count],
       disputes_count:     disputes_count,
       kyb_pending_count:  current_user.internal_staff? ? kyb_pending_count : nil,
@@ -92,7 +92,6 @@ class DashboardController < ApplicationController
       dashboard_api_keys: load_dashboard_api_keys,
       advisory_mode:      advisory&.dig(:mode),
       advisory:           advisory&.dig(:advisory),
-      ai_insight:         ai_insight,
       show_kyb_modal:     show_modal,
       period:             period[:key],
       period_from:        period[:from].to_date,
@@ -262,14 +261,6 @@ class DashboardController < ApplicationController
     app.nil? || (!app.approved? && !app.pending?)
   end
 
-  def merchant_ai_insight_data
-    code = current_user.merchant_code
-    return nil unless code.present?
-
-    MerchantAiInsight.find_by(merchant_code: code)
-  rescue StandardError
-    nil
-  end
 
   def merchant_advisory_data
     return nil if current_user.internal_staff?

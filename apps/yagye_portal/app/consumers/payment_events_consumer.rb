@@ -21,8 +21,11 @@ class PaymentEventsConsumer < ApplicationConsumer
     "failed"             => 4,
     "cancelled"          => 4,
     "paid"               => 5,
+    "escrow_held"        => 5,
     "disputed"           => 6,
+    "escrow_disputed"    => 6,
     "partially_refunded" => 7,
+    "escrow_released"    => 7,
     "refunded"           => 8,
     "chargebacked"       => 8
   }.freeze
@@ -67,7 +70,7 @@ class PaymentEventsConsumer < ApplicationConsumer
       notify_payment(p, event)
       # For orchestration_fee (Model B), the merchant's PSP settles directly to their bank.
       # Yagye never holds those funds so the Yagye balance must not be credited.
-      update_balance(event) if event.status == "paid" && event.fee_kind != "orchestration_fee"
+      update_balance(event) if event.status.in?(%w[paid escrow_released]) && event.fee_kind != "orchestration_fee"
       deduct_refund_balance(p, event) if event.status.in?(%w[refunded partially_refunded])
       broadcast_risk_badge if event.event_type == "payment.risk_flagged"
     end
@@ -148,6 +151,46 @@ class PaymentEventsConsumer < ApplicationConsumer
         source_event_id: "#{event.public_id}:payment_success"
       )
       dispatch_customer_receipt(event)
+    when "escrow_held"
+      amt = payment.amount ? format_minor_units(payment.amount, payment.currency) : ""
+      Notifications::DeliveryService.schedule(
+        merchant_code:   payment.merchant_code,
+        event_type:      "payment_escrow_held",
+        title:           "Payment held in escrow",
+        body:            "#{amt} from #{payment.customer_msisdn || payment.customer_email || 'a customer'} · Ref: #{payment.reference}",
+        link:            "/payments/#{payment.id}",
+        metadata:        { payment_id: payment.id, reference: payment.reference },
+        mode:            event.mode,
+        urgency:         "info",
+        source_event_id: "#{event.public_id}:payment_escrow_held"
+      )
+      dispatch_customer_receipt(event)
+    when "escrow_released"
+      amt = payment.amount ? format_minor_units(payment.amount, payment.currency) : ""
+      Notifications::DeliveryService.schedule(
+        merchant_code:   payment.merchant_code,
+        event_type:      "payment_escrow_released",
+        title:           "Escrow released",
+        body:            "#{amt} released to your account · Ref: #{payment.reference}",
+        link:            "/payments/#{payment.id}",
+        metadata:        { payment_id: payment.id, reference: payment.reference },
+        mode:            event.mode,
+        urgency:         "info",
+        source_event_id: "#{event.public_id}:payment_escrow_released"
+      )
+    when "escrow_disputed"
+      amt = payment.amount ? format_minor_units(payment.amount, payment.currency) : ""
+      Notifications::DeliveryService.schedule(
+        merchant_code:   payment.merchant_code,
+        event_type:      "payment_escrow_disputed",
+        title:           "Escrow dispute opened",
+        body:            "#{amt} · Ref: #{payment.reference}",
+        link:            "/payments/#{payment.id}",
+        metadata:        { payment_id: payment.id, reference: payment.reference },
+        mode:            event.mode,
+        urgency:         "warning",
+        source_event_id: "#{event.public_id}:payment_escrow_disputed"
+      )
     when "failed"
       Notifications::DeliveryService.schedule(
         merchant_code:   payment.merchant_code,

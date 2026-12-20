@@ -337,6 +337,10 @@ module UI
       "confirmed_pep"      => STATUS_PENDING,
       "potential_match"    => STATUS_PENDING,
       # ── Amber: warnings / partial states / needs attention ───────────────
+      # Escrow lifecycle
+      "escrow_held"        => STATUS_WARNING,   # amber — captured, held pending customer confirmation
+      "escrow_released"    => STATUS_SUCCESS,   # green — funds released to merchant
+      "escrow_disputed"    => STATUS_FAILED,    # red — under dispute
       "awaiting_funds"     => STATUS_WARNING,  # disbursement queued; waiting for settlement to fund it
       "submitted"          => STATUS_WARNING,  # application awaiting initial review
       "uploaded"           => STATUS_WARNING,  # document uploaded, awaiting review

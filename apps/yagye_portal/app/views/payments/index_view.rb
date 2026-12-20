@@ -46,13 +46,15 @@ module Payments
     private
 
     def stat_band
-      cleared = @stats[:volume_mtd].to_i
-      ref_amt = @stats[:refunded_mtd].to_i
-      ccy     = @stats[:volume_currency] || "GHS"
-      txn_mtd = @stats[:transactions_mtd].to_i
-      ref_cnt = @stats[:refunded_count_mtd].to_i
-      pending = @stats[:pending].to_i
-      failed  = @stats[:failed].to_i
+      cleared      = @stats[:volume_mtd].to_i
+      ref_amt      = @stats[:refunded_mtd].to_i
+      ccy          = @stats[:volume_currency] || "GHS"
+      txn_mtd      = @stats[:transactions_mtd].to_i
+      ref_cnt      = @stats[:refunded_count_mtd].to_i
+      pending      = @stats[:pending].to_i
+      failed       = @stats[:failed].to_i
+      escrow_count = @stats[:escrow_held_count].to_i
+      escrow_amt   = @stats[:escrow_held_amount].to_i
 
       vol_sub = if ref_amt > 0
         "Cleared volume (#{format_money(ref_amt, currency: ccy)} refunded)"
@@ -60,10 +62,18 @@ module Payments
         "Cleared volume this month"
       end
 
+      pending_sub = if escrow_count.positive?
+        "#{format_money(escrow_amt, currency: ccy)} held in escrow"
+      elsif pending.zero?
+        "All payments settled"
+      else
+        "Awaiting confirmation"
+      end
+
       render UI::Grid.new(columns: 4) do
         stat_cell("Volume (MTD)",       format_money(cleared, currency: ccy), sub: vol_sub)
         stat_cell("Transactions (MTD)", number_with_delimiter(txn_mtd),       sub: ref_cnt.zero? ? "Total payments this month" : "#{ref_cnt} refunded this month")
-        stat_cell("Pending",            number_with_delimiter(pending),        sub: pending.zero? ? "All payments settled" : "Awaiting confirmation")
+        stat_cell("Pending",            number_with_delimiter(pending),        sub: pending_sub)
         stat_cell("Failed",             number_with_delimiter(failed),         sub: failed.zero? ? "Zero failures recorded" : "Failed attempts (MTD)")
       end
     end

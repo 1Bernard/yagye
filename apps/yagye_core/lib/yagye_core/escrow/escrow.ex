@@ -10,9 +10,11 @@ defmodule YagyeCore.Escrow do
   alias YagyeCore.Escrow.Schemas.{EscrowDisputeEvent, EscrowHold}
   alias YagyeCore.Escrow.Workers.EscrowAutoReleaseWorker
   alias YagyeCore.Ledger
+  alias YagyeCore.Merchants.Schemas.Merchant
   alias YagyeCore.Outbox
   alias YagyeCore.PaymentLinks.Schemas.PaymentLink
   alias YagyeCore.Payments.Schemas.{Payment, PaymentAttempt, PaymentEvent}
+  alias YagyeCore.Pricing.Schemas.FeeRecord
   alias YagyeCore.Repo
 
   # ── Public API ───────────────────────────────────────────────────────────────
@@ -73,8 +75,8 @@ defmodule YagyeCore.Escrow do
       |> Payment.transition_changeset("escrow_held")
       |> Repo.update()
     end)
-    |> Multi.run(:event, fn _repo, %{hold: hold} ->
-      insert_event(payment, hold, "escrow.held")
+    |> Multi.run(:event, fn _repo, %{hold: hold, transition: updated_payment} ->
+      insert_event(updated_payment, hold, "escrow.held")
     end)
     |> Multi.insert(:outbox, fn %{hold: hold} ->
       Outbox.build_changeset(
@@ -128,8 +130,9 @@ defmodule YagyeCore.Escrow do
       |> Multi.run(:escrow_ledger, fn _repo, %{hold: h} ->
         Ledger.post_escrow_release(payment, h.id)
       end)
-      |> Multi.run(:event, fn _repo, %{hold: h} ->
-        insert_event(payment, h, "escrow.released")
+      |> Multi.run(:fee_ledger, fn _repo, _ -> deduct_escrow_fee(payment) end)
+      |> Multi.run(:event, fn _repo, %{hold: h, transition: updated_payment} ->
+        insert_event(updated_payment, h, "escrow.released")
       end)
       |> Multi.insert(:outbox, fn %{hold: h} ->
         Outbox.build_changeset(
@@ -144,6 +147,7 @@ defmodule YagyeCore.Escrow do
           correlation_id: payment.public_id
         )
       end)
+      |> Multi.insert(:payment_state_outbox, fn _ -> release_payment_outbox(payment) end)
       |> Repo.transaction()
       |> case do
         {:ok, %{hold: h}} -> {:ok, h}
@@ -177,8 +181,9 @@ defmodule YagyeCore.Escrow do
       |> Multi.run(:escrow_ledger, fn _repo, %{hold: h} ->
         Ledger.post_escrow_release(payment, h.id)
       end)
-      |> Multi.run(:event, fn _repo, %{hold: h} ->
-        insert_event(payment, h, "escrow.auto_released")
+      |> Multi.run(:fee_ledger, fn _repo, _ -> deduct_escrow_fee(payment) end)
+      |> Multi.run(:event, fn _repo, %{hold: h, transition: updated_payment} ->
+        insert_event(updated_payment, h, "escrow.auto_released")
       end)
       |> Multi.insert(:outbox, fn %{hold: h} ->
         Outbox.build_changeset(
@@ -193,6 +198,7 @@ defmodule YagyeCore.Escrow do
           correlation_id: payment.public_id
         )
       end)
+      |> Multi.insert(:payment_state_outbox, fn _ -> release_payment_outbox(payment) end)
       |> Repo.transaction()
       |> case do
         {:ok, %{hold: h}} -> {:ok, h}
@@ -225,8 +231,8 @@ defmodule YagyeCore.Escrow do
           note: note
         })
       end)
-      |> Multi.run(:event, fn _repo, %{hold: h} ->
-        insert_event(payment, h, "escrow.disputed")
+      |> Multi.run(:event, fn _repo, %{hold: h, transition: updated_payment} ->
+        insert_event(updated_payment, h, "escrow.disputed")
       end)
       |> Multi.insert(:outbox, fn %{hold: h} ->
         Outbox.build_changeset(
@@ -237,6 +243,21 @@ defmodule YagyeCore.Escrow do
             payment_public_id: payment.public_id,
             merchant_id: payment.merchant_id,
             actor: actor
+          },
+          correlation_id: payment.public_id
+        )
+      end)
+      |> Multi.insert(:payment_state_outbox, fn _ ->
+        Outbox.build_changeset(
+          payment,
+          "payment.escrow_disputed",
+          %{
+            public_id: payment.public_id,
+            state: "escrow_disputed",
+            mode: payment.mode,
+            merchant_code: merchant_code(payment.merchant_id),
+            amount: payment.amount,
+            currency: payment.currency
           },
           correlation_id: payment.public_id
         )
@@ -257,48 +278,77 @@ defmodule YagyeCore.Escrow do
     with {:ok, hold} <- get_hold_for_update(hold_public_id, "disputed"),
          {:ok, outcome_atom} <- validate_outcome(outcome) do
       payment = Repo.get!(Payment, hold.payment_id)
-      new_hold_state = if outcome_atom == :release, do: "released", else: "refunded"
 
-      new_payment_state =
-        if outcome_atom == :release, do: "escrow_released", else: "escrow_disputed"
-
-      dispute_event_type =
-        if outcome_atom == :release, do: "resolved_for_merchant", else: "resolved_for_buyer"
-
-      ts_field = if outcome_atom == :release, do: :released_at, else: :refunded_at
-
-      Multi.new()
-      |> Multi.update(:hold, fn _ ->
-        hold
-        |> EscrowHold.transition_changeset(new_hold_state)
-        |> Ecto.Changeset.put_change(ts_field, DateTime.utc_now())
-      end)
-      |> Multi.run(:transition, fn _repo, _ ->
-        payment
-        |> Payment.transition_changeset(new_payment_state)
-        |> Repo.update()
-      end)
-      |> Multi.run(:ledger, fn _repo, %{hold: h} ->
-        post_resolution_ledger(outcome_atom, payment, attempt, h.id)
-      end)
-      |> Multi.insert(:dispute_event, fn _ ->
-        EscrowDisputeEvent.changeset(%EscrowDisputeEvent{}, %{
-          escrow_hold_id: hold.id,
-          merchant_id: hold.merchant_id,
-          event_type: dispute_event_type,
-          actor: actor,
-          note: note
-        })
-      end)
-      |> Multi.run(:event, fn _repo, %{hold: h} ->
-        insert_event(payment, h, "escrow.#{dispute_event_type}")
-      end)
+      build_resolve_multi(hold, payment, attempt, actor, note, outcome_atom)
       |> Repo.transaction()
       |> case do
         {:ok, %{hold: h}} -> {:ok, h}
         {:error, _step, reason, _changes} -> {:error, reason}
       end
     end
+  end
+
+  defp resolution_params(:release),
+    do: {"released", "escrow_released", "resolved_for_merchant", :released_at}
+
+  defp resolution_params(:refund),
+    do: {"refunded", "escrow_disputed", "resolved_for_buyer", :refunded_at}
+
+  defp build_resolve_multi(hold, payment, attempt, actor, note, outcome_atom) do
+    {hold_state, payment_state, event_type, ts_field} = resolution_params(outcome_atom)
+
+    Multi.new()
+    |> Multi.update(:hold, fn _ ->
+      hold
+      |> EscrowHold.transition_changeset(hold_state)
+      |> Ecto.Changeset.put_change(ts_field, DateTime.utc_now())
+    end)
+    |> Multi.run(:transition, fn _repo, _ ->
+      payment |> Payment.transition_changeset(payment_state) |> Repo.update()
+    end)
+    |> Multi.run(:ledger, fn _repo, %{hold: h} ->
+      post_resolution_ledger(outcome_atom, payment, attempt, h.id)
+    end)
+    |> Multi.insert(:dispute_event, fn _ ->
+      EscrowDisputeEvent.changeset(%EscrowDisputeEvent{}, %{
+        escrow_hold_id: hold.id,
+        merchant_id: hold.merchant_id,
+        event_type: event_type,
+        actor: actor,
+        note: note
+      })
+    end)
+    |> Multi.run(:event, fn _repo, %{hold: h, transition: updated_payment} ->
+      insert_event(updated_payment, h, "escrow.#{event_type}")
+    end)
+    |> Multi.insert(:payment_state_outbox, fn _ ->
+      build_resolution_outbox(payment, payment_state)
+    end)
+  end
+
+  defp build_resolution_outbox(payment, "escrow_released") do
+    release_payment_outbox(payment)
+  end
+
+  defp build_resolution_outbox(payment, portal_state) do
+    fr = fetch_fee_record(payment)
+    net_amount = if fr, do: payment.amount - fr.amount, else: payment.amount
+
+    Outbox.build_changeset(
+      payment,
+      "payment.#{portal_state}",
+      %{
+        public_id: payment.public_id,
+        state: portal_state,
+        mode: payment.mode,
+        merchant_code: merchant_code(payment.merchant_id),
+        amount: payment.amount,
+        currency: payment.currency,
+        net_amount: net_amount,
+        fee_kind: (fr && fr.fee_kind) || "psp_margin"
+      },
+      correlation_id: payment.public_id
+    )
   end
 
   @doc """
@@ -414,13 +464,65 @@ defmodule YagyeCore.Escrow do
   defp validate_outcome(_), do: {:error, :invalid_outcome}
 
   defp post_resolution_ledger(:release, payment, _attempt, hold_id) do
-    with {:ok, _} <- Ledger.post_escrow_release(payment, hold_id) do
+    with {:ok, _} <- Ledger.post_escrow_release(payment, hold_id),
+         {:ok, _} <- deduct_escrow_fee(payment) do
       {:ok, :released}
     end
   end
 
   defp post_resolution_ledger(:refund, payment, attempt, hold_id) do
     Ledger.post_escrow_refund(payment, attempt, hold_id)
+  end
+
+  defp deduct_escrow_fee(payment) do
+    case fetch_fee_record(payment) do
+      nil -> {:ok, :no_fee}
+      fr -> Ledger.post_fee_deduction(payment, fr)
+    end
+  end
+
+  defp release_payment_outbox(payment) do
+    fr = fetch_fee_record(payment)
+    net_amount = if fr, do: payment.amount - fr.amount, else: payment.amount
+
+    Outbox.build_changeset(
+      payment,
+      "payment.escrow_released",
+      %{
+        public_id: payment.public_id,
+        state: "escrow_released",
+        mode: payment.mode,
+        merchant_code: merchant_code(payment.merchant_id),
+        amount: payment.amount,
+        currency: payment.currency,
+        net_amount: net_amount,
+        paid_at: DateTime.utc_now() |> DateTime.to_iso8601(),
+        fee_kind: (fr && fr.fee_kind) || "psp_margin"
+      },
+      correlation_id: payment.public_id
+    )
+  end
+
+  defp fetch_fee_record(%Payment{} = payment) do
+    Repo.one(
+      from(fr in FeeRecord,
+        join: pa in PaymentAttempt,
+        on: pa.id == fr.source_id,
+        where:
+          fr.source_type == "payment_attempt" and
+            pa.payment_id == ^payment.id and
+            fr.party == "platform",
+        order_by: [asc: fr.inserted_at],
+        limit: 1
+      )
+    )
+  end
+
+  defp merchant_code(merchant_id) do
+    case Repo.get(Merchant, merchant_id) do
+      %Merchant{public_id: code} -> code
+      nil -> nil
+    end
   end
 
   defp insert_event(%Payment{} = payment, %EscrowHold{} = hold, event_type) do

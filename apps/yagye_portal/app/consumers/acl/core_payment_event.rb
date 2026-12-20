@@ -40,7 +40,12 @@ module Acl
       "disputed"           => "disputed",
       "refunded"           => "refunded",
       "partially_refunded" => "partially_refunded",
-      "chargebacked"       => "chargebacked"
+      "chargebacked"       => "chargebacked",
+      # Escrow lifecycle states
+      "escrow_held"      => "escrow_held",
+      "escrow_disputed"  => "escrow_disputed",
+      "escrow_released"  => "escrow_released",
+      "escrow_refunded"  => "refunded"
     }.freeze
 
     def status         = STATE_MAP.fetch(@p["state"].to_s, @p["state"].to_s)

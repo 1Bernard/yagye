@@ -51,13 +51,14 @@ module Payments
       window_days  = (@to.to_date - window_start).to_i + 1
 
       # Currency-neutral scopes (for counts only)
-      ever_paid_all   = @relation.where(status: %w[paid partially_refunded refunded])
-      window_paid_all = ever_paid_all.where(paid_at: @from..@to)
-      window_all      = @relation.where(created_at: @from..@to)
-      prev_all        = @relation.where(created_at: prev_start...@from)
+      cleared_statuses = %w[paid partially_refunded refunded escrow_released]
+      ever_paid_all    = @relation.where(status: cleared_statuses)
+      window_paid_all  = ever_paid_all.where(paid_at: @from..@to)
+      window_all       = @relation.where(created_at: @from..@to)
+      prev_all         = @relation.where(created_at: prev_start...@from)
 
       # Currency-scoped scopes (for all amount sums and breakdowns)
-      ever_paid_vol    = vol_scope.where(status: %w[paid partially_refunded refunded])
+      ever_paid_vol    = vol_scope.where(status: cleared_statuses)
       window_paid_vol  = ever_paid_vol.where(paid_at: @from..@to)
       prev_paid_vol    = ever_paid_vol.where(paid_at: prev_start...@from)
       window_refunded  = vol_scope.where(status: "refunded", updated_at: @from..@to)
@@ -90,7 +91,9 @@ module Payments
         tx_count:        tx_count,
         prev_tx_count:   prev_all.count,
         success_count:   success_count,
-        pending_count:   @relation.where(status: %w[created initiated processing requires_action]).count,
+        pending_count:   @relation.where(status: %w[created initiated processing requires_action escrow_held escrow_disputed]).count,
+        escrow_held_count:  @relation.where(status: "escrow_held").count,
+        escrow_held_amount: vol_scope.where(status: "escrow_held").sum(:amount),
         failed_count:    window_all.where(status: "failed").count,
         success_rate:    tx_count.positive? ? (success_count.to_f / tx_count * 100).round(1) : nil,
         chart_dates:     build_date_labels(window_start, window_days),

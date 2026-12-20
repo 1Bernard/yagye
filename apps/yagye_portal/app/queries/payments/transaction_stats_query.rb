@@ -12,22 +12,26 @@ module Payments
       # @scope: currency-neutral for counts — a pending USD payment still counts.
       vol_scope = @currency ? @scope.where(currency: @currency) : @scope
 
-      mtd_start       = Time.current.beginning_of_month
-      cleared_vol_mtd = vol_scope.where(status: %w[paid partially_refunded]).where("paid_at >= ?", mtd_start)
-      refunded_vol_mtd = vol_scope.where(status: "refunded").where("paid_at >= ?", mtd_start)
-      ever_paid_vol_mtd = vol_scope.where(status: %w[paid refunded partially_refunded]).where("paid_at >= ?", mtd_start)
+      cleared_statuses  = %w[paid partially_refunded escrow_released]
+      mtd_start         = Time.current.beginning_of_month
+      cleared_vol_mtd   = vol_scope.where(status: cleared_statuses).where("paid_at >= ?", mtd_start)
+      refunded_vol_mtd  = vol_scope.where(status: "refunded").where("paid_at >= ?", mtd_start)
+      ever_paid_vol_mtd = vol_scope.where(status: cleared_statuses + %w[refunded]).where("paid_at >= ?", mtd_start)
 
-      cleared_all_mtd = @scope.where(status: %w[paid partially_refunded]).where("paid_at >= ?", mtd_start)
+      cleared_all_mtd   = @scope.where(status: cleared_statuses).where("paid_at >= ?", mtd_start)
+      escrow_held_scope = @scope.where(status: "escrow_held")
 
       {
-        volume_mtd:         cleared_vol_mtd.sum(:amount),
-        gross_volume_mtd:   ever_paid_vol_mtd.sum(:amount),
-        refunded_mtd:       refunded_vol_mtd.sum(:amount),
-        volume_currency:    @currency || @scope.pick(:currency) || "GHS",
-        transactions_mtd:   cleared_all_mtd.count,
-        refunded_count_mtd: refunded_vol_mtd.count,
-        pending:            @scope.where(status: %w[created processing requires_action]).count,
-        failed:             @scope.where(status: %w[failed cancelled]).count
+        volume_mtd:          cleared_vol_mtd.sum(:amount),
+        gross_volume_mtd:    ever_paid_vol_mtd.sum(:amount),
+        refunded_mtd:        refunded_vol_mtd.sum(:amount),
+        volume_currency:     @currency || @scope.pick(:currency) || "GHS",
+        transactions_mtd:    cleared_all_mtd.count,
+        refunded_count_mtd:  refunded_vol_mtd.count,
+        pending:             @scope.where(status: %w[created initiated processing requires_action escrow_held escrow_disputed]).count,
+        failed:              @scope.where(status: %w[failed cancelled]).count,
+        escrow_held_count:   escrow_held_scope.count,
+        escrow_held_amount:  vol_scope.where(status: "escrow_held").sum(:amount)
       }
     end
   end

@@ -9,7 +9,8 @@ module Payments
   # Non-terminal statuses (created, processing, requires_action) are excluded so
   # in-flight payments don't skew the metric.
   class ProviderPerformanceQuery
-    TERMINAL_STATUSES = %w[paid failed cancelled indeterminate].freeze
+    TERMINAL_STATUSES  = %w[paid escrow_released failed cancelled indeterminate].freeze
+    SUCCEEDED_STATUSES = %w[paid escrow_released].freeze
 
     Result = Data.define(
       :provider,
@@ -40,14 +41,14 @@ module Payments
         .select(
           "#{group_col} AS provider",
           "COUNT(*) AS terminal_count",
-          "COUNT(*) FILTER (WHERE status = 'paid') AS succeeded_count",
+          "COUNT(*) FILTER (WHERE status IN ('paid', 'escrow_released')) AS succeeded_count",
           "COUNT(*) FILTER (WHERE status IN ('failed', 'cancelled', 'indeterminate')) AS failed_count",
-          "COALESCE(SUM(amount) FILTER (WHERE status = 'paid'), 0) AS gross_volume",
-          "COALESCE(SUM(fee_amount) FILTER (WHERE status = 'paid'), 0) AS total_fees",
+          "COALESCE(SUM(amount) FILTER (WHERE status IN ('paid', 'escrow_released')), 0) AS gross_volume",
+          "COALESCE(SUM(fee_amount) FILTER (WHERE status IN ('paid', 'escrow_released')), 0) AS total_fees",
           "ROUND(EXTRACT(EPOCH FROM AVG(paid_at - created_at) FILTER (WHERE status = 'paid' AND paid_at > created_at)))::bigint AS avg_latency_secs",
           "'#{sanitize_currency(currency)}'::text AS currency"
         )
-        .order(Arel.sql("COALESCE(SUM(amount) FILTER (WHERE status = 'paid'), 0) DESC"))
+        .order(Arel.sql("COALESCE(SUM(amount) FILTER (WHERE status IN ('paid', 'escrow_released')), 0) DESC"))
 
       rows.map do |r|
         terminal = r.terminal_count.to_i

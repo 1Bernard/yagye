@@ -418,9 +418,12 @@ module Payments
 
     def fallback_timeline
       events = [ [ "Payment initiated", @payment.created_at, BRAND ] ]
-      events << [ "Payment settled",  @payment.paid_at,    GREEN ] if @payment.paid_at.present?
-      events << [ "Payment failed",   @payment.updated_at, RED   ] if @payment.status == "failed"
-      events << [ "Refunded",         @payment.updated_at, AMBER ] if @payment.status == "refunded"
+      events << [ "Payment settled",       @payment.paid_at,    GREEN ] if @payment.paid_at.present?
+      events << [ "Payment failed",        @payment.updated_at, RED   ] if @payment.status == "failed"
+      events << [ "Refunded",              @payment.updated_at, AMBER ] if @payment.status == "refunded"
+      events << [ "Held in escrow",        @payment.updated_at, AMBER ] if @payment.status == "escrow_held"
+      events << [ "Escrow released",       @payment.updated_at, GREEN ] if @payment.status == "escrow_released"
+      events << [ "Escrow dispute opened", @payment.updated_at, RED   ] if @payment.status == "escrow_disputed"
       events
     end
 

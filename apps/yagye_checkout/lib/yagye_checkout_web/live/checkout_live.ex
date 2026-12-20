@@ -459,7 +459,8 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
           </div>
 
         <% :escrow_held -> %>
-          <% {whole, cents} = format_amount_parts(@total_amount) %>
+          <% held_amount = (@escrow_hold && @escrow_hold["amount"]) || @total_amount %>
+          <% {whole, cents} = format_amount_parts(held_amount) %>
           <div class="co-panel co-terminal-panel co-escrow-panel">
             <div class="co-escrow-icon-wrap">
               <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -469,61 +470,39 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
             <h2 class="co-terminal-title">Payment Held in Trust</h2>
             <div class="co-terminal-amount">{currency_symbol(@currency)}{whole}.{cents}</div>
             <p class="co-terminal-desc">
-              Your payment is safely held. Once you confirm you've received your order, the merchant will be paid. If something is wrong, open a dispute below.
+              Your payment is safely secured while your order is on its way. Once you receive it, you can confirm delivery from the escrow tracker.
             </p>
             <div class="co-escrow-notice">
               <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-              Funds release automatically in {@escrow_auto_release_days} days if you take no action.
-            </div>
-            <%= if @error do %>
-              <div class="co-error-banner">{@error}</div>
-            <% end %>
-            <button class="co-btn-primary co-escrow-confirm-btn" phx-click="escrow_show_confirm_modal" disabled={@escrow_confirming}>
-              <%= if @escrow_confirming do %>Confirming…<% else %>I've received my order ✓<% end %>
-            </button>
-            <div class="co-escrow-divider">or</div>
-            <div class="co-escrow-dispute-section">
-              <p class="co-escrow-dispute-label">Something went wrong with your order?</p>
-              <textarea
-                phx-change="escrow_change_note"
-                name="dispute_note"
-                placeholder="Describe the issue — e.g. item not received, wrong item..."
-                class="co-escrow-dispute-note"
-                rows="3"
-              >{@dispute_note}</textarea>
-              <button class="co-btn-secondary" phx-click="escrow_open_dispute" phx-disable-with="Opening dispute…" disabled={@escrow_disputing || String.trim(@dispute_note) == ""}>
-                Open a dispute
-              </button>
+              <%= if @escrow_hold && @escrow_hold["auto_release_at"] do %>
+                Auto-releases on {format_escrow_datetime(@escrow_hold["auto_release_at"])}
+              <% else %>
+                Funds release automatically in {@escrow_auto_release_days} days if you take no action.
+              <% end %>
             </div>
             <div class="co-receipt-box" style="margin-top:16px">
-              <div class="co-receipt-row">
-                <span>Reference</span>
-                <span class="co-receipt-mono">{@session && @session["public_id"]}</span>
-              </div>
+              <%= if @escrow_hold && @escrow_hold["public_id"] do %>
+                <div class="co-receipt-row">
+                  <span>Escrow reference</span>
+                  <span class="co-receipt-mono">{@escrow_hold["public_id"]}</span>
+                </div>
+              <% else %>
+                <div class="co-receipt-row">
+                  <span>Reference</span>
+                  <span class="co-receipt-mono">{@session && @session["public_id"]}</span>
+                </div>
+              <% end %>
               <div class="co-receipt-row">
                 <span>Status</span>
                 <span class="co-badge-escrow">Held in Trust</span>
               </div>
             </div>
             <%= if @escrow_hold && @escrow_hold["public_id"] do %>
-              <a href={"/escrow/#{@escrow_hold["public_id"]}"} class="co-escrow-track-link" target="_blank" rel="noopener">
-                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                Track this escrow — bookmark to check status later
+              <a href={"/escrow/#{@escrow_hold["public_id"]}"} class="co-btn-primary co-escrow-tracker-btn" target="_blank" rel="noopener">
+                Open escrow tracker
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:6px"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
               </a>
-            <% end %>
-            <%= if @escrow_confirm_modal do %>
-              <div class="co-modal-overlay" phx-click="escrow_hide_confirm_modal">
-                <div class="co-modal" phx-click-stop="">
-                  <h3 class="co-modal-title">Confirm receipt?</h3>
-                  <p class="co-modal-body">
-                    This is irreversible — once confirmed, the merchant will receive the funds immediately. Only confirm if you have fully received your order.
-                  </p>
-                  <div class="co-modal-actions">
-                    <button class="co-btn-ghost" phx-click="escrow_hide_confirm_modal">Cancel</button>
-                    <button class="co-btn-primary" phx-click="escrow_confirm_receipt" phx-disable-with="Confirming…">Yes, confirm receipt</button>
-                  </div>
-                </div>
-              </div>
+              <p class="co-terminal-hint" style="text-align:center;margin-top:8px">Confirm delivery or open a dispute from the tracker — bookmark the link.</p>
             <% end %>
           </div>
 
@@ -1632,6 +1611,21 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
   end
 
   defp parse_expires(_), do: nil
+
+  defp format_escrow_datetime(nil), do: "—"
+
+  defp format_escrow_datetime(iso) when is_binary(iso) do
+    case DateTime.from_iso8601(iso) do
+      {:ok, dt, _} ->
+        y = dt.year
+        mo = dt.month |> Integer.to_string() |> String.pad_leading(2, "0")
+        d = dt.day |> Integer.to_string() |> String.pad_leading(2, "0")
+        h = dt.hour |> Integer.to_string() |> String.pad_leading(2, "0")
+        mi = dt.minute |> Integer.to_string() |> String.pad_leading(2, "0")
+        "#{y}-#{mo}-#{d} #{h}:#{mi} UTC"
+      _ -> iso
+    end
+  end
 
   defp format_amount_parts(amount) when is_integer(amount) do
     whole = div(abs(amount), 100) |> Integer.to_string()

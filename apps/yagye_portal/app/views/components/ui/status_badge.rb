@@ -27,6 +27,10 @@ module UI
       "true_match_blocked"      => "Blocked",
       "confirmed_pep"           => "Confirmed PEP",
       "potential_match"         => "Potential Match",
+      # Escrow lifecycle
+      "escrow_held"             => "Held in Escrow",
+      "escrow_released"         => "Escrow Released",
+      "escrow_disputed"         => "Escrow Disputed",
       # Dispute terminal states
       "chargebacked"            => "Chargebacked",
       # Routing configuration lifecycle

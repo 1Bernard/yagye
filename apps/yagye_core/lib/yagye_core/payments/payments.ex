@@ -472,8 +472,41 @@ defmodule YagyeCore.Payments do
         correlation_id: p.public_id
       )
     end)
+    |> Multi.run(:fee, fn _repo, %{authorised: p} ->
+      fetch_payment_fee(p, provider_code_from_attempt(attempt))
+    end)
+    |> Multi.run(:fee_record, fn _repo, %{authorised: p, fee: fee} ->
+      record_payment_fee(attempt.id, p, fee, attempt.credential_source)
+    end)
     |> Multi.run(:escrow, fn _repo, %{authorised: p} ->
       YagyeCore.Escrow.create_hold(p, attempt, link)
+    end)
+    |> Multi.insert(:escrow_held_outbox, fn %{authorised: p, fee_record: fr} ->
+      net_amount = if fr, do: p.amount - fr.amount, else: p.amount
+
+      Outbox.build_changeset(
+        p,
+        "payment.escrow_held",
+        %{
+          public_id: p.public_id,
+          state: "escrow_held",
+          mode: p.mode,
+          method: p.method,
+          merchant_code: merchant_code(p.merchant_id),
+          merchant_reference: p.merchant_reference,
+          description: p.description,
+          provider: provider_code_from_attempt(attempt),
+          amount: p.amount,
+          currency: p.currency,
+          net_amount: net_amount,
+          paid_at: DateTime.utc_now() |> DateTime.to_iso8601(),
+          customer_msisdn: get_in(p.metadata, ["msisdn"]),
+          customer_email: get_in(p.metadata, ["customer_email"]),
+          fee_kind: (fr && fr.fee_kind) || "psp_margin",
+          credential_source: attempt.credential_source
+        },
+        correlation_id: p.public_id
+      )
     end)
     |> maybe_update_momo_financial_id(payment, result)
     |> Repo.transaction()

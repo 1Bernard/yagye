@@ -920,6 +920,12 @@ input:not([type="checkbox"]):not([type="radio"]) {
 }
 .co-escrow-track-link:hover { color: var(--brand); }
 
+.co-escrow-tracker-btn {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; text-decoration: none; border: none; cursor: pointer;
+  margin-top: 4px;
+}
+
 .co-badge-pending {
   background: #dbeafe; color: #1e40af;
   font-size: 0.6875rem; font-weight: 700;

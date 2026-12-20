@@ -15,7 +15,7 @@ module Payments
       group_col = group_by_method ? "payment_method" : "provider"
 
       base = @relation
-        .where(status: "paid", currency: currency)
+        .where(status: %w[paid escrow_released], currency: currency)
         .where("paid_at >= ? AND paid_at <= ?", from, to)
         .where("fee_amount IS NOT NULL AND fee_amount > 0")
         .where("#{group_col} IS NOT NULL")
