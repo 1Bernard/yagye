@@ -9,29 +9,32 @@ module PricingPlans
     # the Core API accepts; labels are portal-only.
     FEE_TYPE_OPTIONS = [
       [ "Acquiring fee — Yagye processes and settles",           "psp_margin"        ],
-      [ "Orchestration fee — merchant routes via their own PSP", "orchestration_fee" ]
+      [ "Orchestration fee — merchant routes via their own PSP", "orchestration_fee" ],
+      [ "Disbursement fee — outbound payout to recipient",       "disbursement_fee"  ]
     ].freeze
 
-    # Method options carry data-fee-types so the Stimulus controller can hide
-    # Bank Transfer when Orchestration fee is selected (merchant's PSP owns that path).
+    # Method options carry data-fee-types so the Stimulus controller can:
+    #   - hide Bank Transfer for orchestration_fee
+    #   - hide all collection methods for disbursement_fee (only Disbursement shown)
     METHOD_OPTIONS = [
-      { label: "Any method",    value: "",              fee_types: "" },
-      { label: "Mobile Money",  value: "mobile_money",  fee_types: "" },
-      { label: "Card",          value: "card",           fee_types: "" },
-      { label: "Bank Transfer", value: "bank_transfer",  fee_types: "psp_margin" }
+      { label: "Any method",    value: "",              fee_types: "psp_margin orchestration_fee" },
+      { label: "Mobile Money",  value: "mobile_money",  fee_types: "psp_margin orchestration_fee" },
+      { label: "Card",          value: "card",           fee_types: "psp_margin orchestration_fee" },
+      { label: "Bank Transfer", value: "bank_transfer",  fee_types: "psp_margin"                   },
+      { label: "Disbursement",  value: "disbursement",   fee_types: "disbursement_fee"              }
     ].freeze
 
     # Each provider carries data-fee-types and data-methods so the Stimulus controller
     # can filter the select without a server round-trip.
-    # Native rails (MTN, Telecel, AirtelTigo) are Yagye-owned — never valid for
-    # orchestration_fee rules where the merchant brings their own PSP.
+    # Native rails (MTN, Telecel, AirtelTigo) are Yagye-owned — valid for both acquiring
+    # and disbursement_fee rules (they handle both inbound collections and outbound payouts).
     ALL_PROVIDER_OPTIONS = [
-      { label: "MTN Mobile Money",  value: "mtn_momo_gh",          fee_types: "psp_margin",                   methods: "mobile_money" },
-      { label: "Telecel Cash",      value: "telecel_cash_gh",       fee_types: "psp_margin",                   methods: "mobile_money" },
-      { label: "AirtelTigo Money",  value: "airteltigo_money_gh",   fee_types: "psp_margin",                   methods: "mobile_money" },
-      { label: "Flutterwave",       value: "flutterwave",           fee_types: "psp_margin orchestration_fee", methods: "mobile_money card" },
-      { label: "Paystack",          value: "paystack",              fee_types: "psp_margin orchestration_fee", methods: "mobile_money card" },
-      { label: "Stripe",            value: "stripe",                fee_types: "psp_margin orchestration_fee", methods: "card" }
+      { label: "MTN Mobile Money",  value: "mtn_momo_gh",          fee_types: "psp_margin disbursement_fee",  methods: "mobile_money disbursement" },
+      { label: "Telecel Cash",      value: "telecel_cash_gh",       fee_types: "psp_margin disbursement_fee",  methods: "mobile_money disbursement" },
+      { label: "AirtelTigo Money",  value: "airteltigo_money_gh",   fee_types: "psp_margin disbursement_fee",  methods: "mobile_money disbursement" },
+      { label: "Flutterwave",       value: "flutterwave",           fee_types: "psp_margin orchestration_fee", methods: "mobile_money card"         },
+      { label: "Paystack",          value: "paystack",              fee_types: "psp_margin orchestration_fee", methods: "mobile_money card"         },
+      { label: "Stripe",            value: "stripe",                fee_types: "psp_margin orchestration_fee", methods: "card"                      }
     ].freeze
 
     PROVIDER_LABEL_MAP = ALL_PROVIDER_OPTIONS.to_h { |p| [ p[:value], p[:label] ] }.freeze
@@ -203,8 +206,9 @@ module PricingPlans
                   FEE_TYPE_OPTIONS.each { |(lbl, val)| option(value: val) { plain lbl } }
                 end
                 p(class: "#{TYPE_MICRO} text-gray-400 mt-1") do
-                  plain "Acquiring fee: Yagye processes and settles to the merchant. " \
-                        "Orchestration fee: merchant routes via their own Stripe, Paystack or Flutterwave account."
+                  plain "Acquiring: Yagye collects and settles. " \
+                        "Orchestration: merchant routes via their own PSP. " \
+                        "Disbursement: outbound payout to a recipient (charged to the paying merchant)."
                 end
               end
 
@@ -277,8 +281,16 @@ module PricingPlans
       rule_ref     = r["id"].to_s.first(8)
 
       fee_kind    = r["fee_kind"] || "psp_margin"
-      kind_label  = fee_kind == "orchestration_fee" ? "Orchestration" : "Acquiring"
-      kind_css    = fee_kind == "orchestration_fee" ? STATUS_INFO : STATUS_NEUTRAL
+      kind_label  = case fee_kind
+                    when "orchestration_fee" then "Orchestration"
+                    when "disbursement_fee"  then "Disbursement"
+                    else                          "Acquiring"
+                    end
+      kind_css    = case fee_kind
+                    when "orchestration_fee" then STATUS_INFO
+                    when "disbursement_fee"  then STATUS_WARNING
+                    else                          STATUS_NEUTRAL
+                    end
 
       div(class: "flex items-center gap-3 px-5 py-3.5") do
         div(class: "flex-1 min-w-0") do

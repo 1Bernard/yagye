@@ -3,16 +3,18 @@ import { Controller } from "@hotwired/stimulus"
 // Filters the Method and Provider selects based on the chosen Fee type.
 //
 // Fee type → valid methods:
-//   acquiring_fee   → all (Mobile Money, Card, Bank Transfer)
-//   orchestration_fee → Mobile Money, Card only (no Bank Transfer — merchant's PSP handles that)
+//   psp_margin        → Any, Mobile Money, Card, Bank Transfer
+//   orchestration_fee → Any, Mobile Money, Card (no Bank Transfer — merchant's PSP owns that)
+//   disbursement_fee  → Disbursement only (all collection methods hidden)
 //
 // Fee type + Method → valid providers:
-//   acquiring_fee   + mobile_money → MTN, Telecel, AirtelTigo, Flutterwave, Paystack
-//   acquiring_fee   + card         → Flutterwave, Paystack, Stripe
-//   acquiring_fee   + bank_transfer → (no provider specificity)
-//   orchestration_fee + mobile_money → Flutterwave, Paystack only (no native rails)
-//   orchestration_fee + card        → Flutterwave, Paystack, Stripe
-//   (method catch-all)              → providers valid for any method in that fee type
+//   psp_margin        + mobile_money  → MTN, Telecel, AirtelTigo, Flutterwave, Paystack
+//   psp_margin        + card          → Flutterwave, Paystack, Stripe
+//   psp_margin        + bank_transfer → (no provider specificity)
+//   orchestration_fee + mobile_money  → Flutterwave, Paystack only (no native rails)
+//   orchestration_fee + card          → Flutterwave, Paystack, Stripe
+//   disbursement_fee  + disbursement  → MTN, Telecel, AirtelTigo only (native rails handle payouts)
+//   (method catch-all)                → providers valid for any method in that fee type
 
 export default class extends Controller {
   static targets = ["feeType", "method", "provider"]
@@ -33,9 +35,11 @@ export default class extends Controller {
       return kinds.length === 0 || kinds.includes(feeType)
     })
 
-    // Reset method if it got hidden
+    // Reset method if it got hidden — select first available option, not blank,
+    // so disbursement_fee auto-lands on "Disbursement" (the only remaining choice).
     if (!this.#optionExists(this.methodTarget, method)) {
-      this.methodTarget.value = ""
+      const opts = Array.from(this.methodTarget.options)
+      this.methodTarget.value = opts.length > 0 ? opts[0].value : ""
     }
 
     const currentMethod = this.methodTarget.value
