@@ -4,13 +4,24 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
   use Oban.Worker, queue: :payouts, max_attempts: 5
 
   require Logger
+  import Ecto.Query
 
   alias YagyeCore.Ledger
   alias YagyeCore.Payments.Adapters.{MTNMomoAdapter, PaystackAdapter, SimulatorAdapter}
+  alias YagyeCore.Payments.Schemas.MomoNetworkConfig
   alias YagyeCore.Payouts
   alias YagyeCore.Payouts.Schemas.{Payout, PayoutDestination, PayoutRecipient}
   alias YagyeCore.Providers
   alias YagyeCore.Repo
+
+  # Network → PSP code mapping (mirrors Payouts context).
+  # Add entries here when new adapters are built.
+  @momo_psp_codes %{
+    "MTN" => "mtn_momo_gh",
+    "TELECEL" => "telecel_cash_gh",
+    "VODAFONE" => "telecel_cash_gh",
+    "AIRTELTIGO" => "airteltigo_money_gh"
+  }
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"payout_id" => payout_id}}) do
@@ -252,9 +263,9 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
   defp route_payout_dispatch(payout, "mobile_money", details) do
     msisdn = details["msisdn"] || details["phone_number"]
 
-    with {:ok, {credential, _source}} <-
-           Providers.fetch_credential_for_psp("mtn_momo_gh", payout.mode) do
-      MTNMomoAdapter.disburse(
+    with {:ok, psp_code} <- resolve_mobile_money_psp(details),
+         {:ok, {credential, _source}} <- Providers.fetch_credential_for_psp(psp_code, payout.mode) do
+      mobile_money_adapter(psp_code).disburse(
         %{
           amount: payout.amount,
           currency: payout.currency,
@@ -288,6 +299,36 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
   defp route_payout_dispatch(_payout, kind, _details) do
     {:error, {:unsupported_destination_kind, kind}}
   end
+
+  # Returns {:ok, psp_code} only for networks that have a live adapter.
+  # All others return an explicit error rather than silently routing to the wrong network.
+  defp resolve_mobile_money_psp(details) do
+    network =
+      derive_momo_network(details["network"], details["msisdn"] || details["phone_number"])
+
+    case Map.get(@momo_psp_codes, network) do
+      "mtn_momo_gh" -> {:ok, "mtn_momo_gh"}
+      nil -> {:error, {:unknown_network, network}}
+      other -> {:error, {:unsupported_network, other}}
+    end
+  end
+
+  defp derive_momo_network(network, _msisdn) when is_binary(network) and network != "" do
+    String.upcase(network)
+  end
+
+  defp derive_momo_network(_network, msisdn) when is_binary(msisdn) and byte_size(msisdn) >= 3 do
+    prefix = String.slice(msisdn, 0, 3)
+
+    case Repo.one(from(c in MomoNetworkConfig, where: ^prefix in c.msisdn_prefixes, limit: 1)) do
+      %{network: n} -> String.upcase(n)
+      nil -> nil
+    end
+  end
+
+  defp derive_momo_network(_network, _msisdn), do: nil
+
+  defp mobile_money_adapter("mtn_momo_gh"), do: MTNMomoAdapter
 
   defp normalize_disburse_result({:ok, %{provider_reference: ref}}), do: {:ok, ref}
   defp normalize_disburse_result({:pending, %{provider_reference: ref}}), do: {:pending, ref}
