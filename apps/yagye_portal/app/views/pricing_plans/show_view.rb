@@ -4,41 +4,37 @@ module PricingPlans
   class ShowView < ApplicationComponent
     include UI::Theme
 
+    # Fee type options — no internal architecture labels; wording matches what a PSP ops
+    # team would say. The underlying value (acquiring_fee / orchestration_fee) is what
+    # the Core API accepts; labels are portal-only.
+    FEE_TYPE_OPTIONS = [
+      [ "Acquiring fee — Yagye processes and settles",           "psp_margin"        ],
+      [ "Orchestration fee — merchant routes via their own PSP", "orchestration_fee" ]
+    ].freeze
+
+    # Method options carry data-fee-types so the Stimulus controller can hide
+    # Bank Transfer when Orchestration fee is selected (merchant's PSP owns that path).
     METHOD_OPTIONS = [
-      [ "— All methods (catch-all)", "" ],
-      [ "Mobile Money",  "mobile_money" ],
-      [ "Card",          "card" ],
-      [ "Bank Transfer", "bank_transfer" ]
+      { label: "Any method",    value: "",              fee_types: "" },
+      { label: "Mobile Money",  value: "mobile_money",  fee_types: "" },
+      { label: "Card",          value: "card",           fee_types: "" },
+      { label: "Bank Transfer", value: "bank_transfer",  fee_types: "psp_margin" }
     ].freeze
 
-    FEE_KIND_OPTIONS = [
-      [ "PSP margin (Model A — Yagye is PSP)",                    "psp_margin"       ],
-      [ "Orchestration fee (Model B — merchant's own PSP)",       "orchestration_fee" ]
+    # Each provider carries data-fee-types and data-methods so the Stimulus controller
+    # can filter the select without a server round-trip.
+    # Native rails (MTN, Telecel, AirtelTigo) are Yagye-owned — never valid for
+    # orchestration_fee rules where the merchant brings their own PSP.
+    ALL_PROVIDER_OPTIONS = [
+      { label: "MTN Mobile Money",  value: "mtn_momo_gh",          fee_types: "psp_margin",                   methods: "mobile_money" },
+      { label: "Telecel Cash",      value: "telecel_cash_gh",       fee_types: "psp_margin",                   methods: "mobile_money" },
+      { label: "AirtelTigo Money",  value: "airteltigo_money_gh",   fee_types: "psp_margin",                   methods: "mobile_money" },
+      { label: "Flutterwave",       value: "flutterwave",           fee_types: "psp_margin orchestration_fee", methods: "mobile_money card" },
+      { label: "Paystack",          value: "paystack",              fee_types: "psp_margin orchestration_fee", methods: "mobile_money card" },
+      { label: "Stripe",            value: "stripe",                fee_types: "psp_margin orchestration_fee", methods: "card" }
     ].freeze
 
-    PROVIDER_OPTIONS = {
-      "mobile_money" => [
-        [ "MTN MoMo (native rail)",    "mtn_momo_gh" ],
-        [ "Telecel Cash (native rail)", "telecel_cash_gh" ],
-        [ "AirtelTigo (native rail)",  "airteltigo_money_gh" ],
-        [ "Flutterwave (MoMo)",        "flutterwave" ],
-        [ "Paystack (MoMo)",           "paystack" ]
-      ],
-      "card" => [
-        [ "Flutterwave (card)",        "flutterwave" ],
-        [ "Paystack (card)",           "paystack" ],
-        [ "Stripe (USD card)",         "stripe" ]
-      ]
-    }.freeze
-
-    PROVIDER_LABEL_MAP = {
-      "mtn_momo_gh"        => "MTN MoMo",
-      "telecel_cash_gh"    => "Telecel Cash",
-      "airteltigo_money_gh" => "AirtelTigo Money",
-      "flutterwave"        => "Flutterwave",
-      "paystack"           => "Paystack",
-      "stripe"             => "Stripe"
-    }.freeze
+    PROVIDER_LABEL_MAP = ALL_PROVIDER_OPTIONS.to_h { |p| [ p[:value], p[:label] ] }.freeze
 
     def initialize(plan:)
       @plan = plan
@@ -194,37 +190,49 @@ module PricingPlans
       render UI::Card.new do |c|
         c.header("Add rule", icon: :plus)
         c.body do
-          form(action: pricing_plan_rules_path(@plan["id"]), method: "post") do
+          form(action: pricing_plan_rules_path(@plan["id"]), method: "post",
+               data: { controller: "pricing-rule-form" }) do
             input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
 
             div(class: "flex flex-col gap-4") do
               div do
-                label(class: "block #{TYPE_MICRO} text-gray-500 font-medium mb-1.5") { plain "Fee kind" }
-                select(name: "fee_kind", class: input_cls) do
-                  FEE_KIND_OPTIONS.each { |(lbl, val)| option(value: val) { plain lbl } }
+                label(class: "block #{TYPE_MICRO} text-gray-500 font-medium mb-1.5") { plain "Fee type" }
+                select(name: "fee_kind", class: input_cls,
+                       data: { pricing_rule_form_target: "feeType",
+                               action: "change->pricing-rule-form#filter" }) do
+                  FEE_TYPE_OPTIONS.each { |(lbl, val)| option(value: val) { plain lbl } }
                 end
                 p(class: "#{TYPE_MICRO} text-gray-400 mt-1") do
-                  plain "PSP margin = Yagye is the PSP. Orchestration fee = merchant uses their own PSP (Stripe/Paystack/Flutterwave), Yagye routes."
+                  plain "Acquiring fee: Yagye processes and settles to the merchant. " \
+                        "Orchestration fee: merchant routes via their own Stripe, Paystack or Flutterwave account."
                 end
               end
 
               div do
                 label(class: "block #{TYPE_MICRO} text-gray-500 font-medium mb-1.5") { plain "Payment method" }
-                select(name: "method", class: input_cls) do
-                  METHOD_OPTIONS.each { |(lbl, val)| option(value: val) { plain lbl } }
+                select(name: "method", class: input_cls,
+                       data: { pricing_rule_form_target: "method",
+                               action: "change->pricing-rule-form#filter" }) do
+                  METHOD_OPTIONS.each do |opt|
+                    attrs = { value: opt[:value] }
+                    attrs[:data] = { fee_types: opt[:fee_types] } if opt[:fee_types].present?
+                    option(**attrs) { plain opt[:label] }
+                  end
                 end
               end
 
               div do
-                label(class: "block #{TYPE_MICRO} text-gray-500 font-medium mb-1.5") { plain "Provider (optional — leave blank for catch-all)" }
-                select(name: "provider_code", class: input_cls) do
-                  option(value: "") { plain "— All providers (catch-all)" }
-                  PROVIDER_OPTIONS.each do |_m, opts|
-                    opts.each { |(lbl, val)| option(value: val) { plain lbl } }
+                label(class: "block #{TYPE_MICRO} text-gray-500 font-medium mb-1.5") { plain "Provider (optional)" }
+                select(name: "provider_code", class: input_cls,
+                       data: { pricing_rule_form_target: "provider" }) do
+                  option(value: "") { plain "Any provider (catch-all)" }
+                  ALL_PROVIDER_OPTIONS.each do |p|
+                    option(value: p[:value],
+                           data: { fee_types: p[:fee_types], methods: p[:methods] }) { plain p[:label] }
                   end
                 end
                 p(class: "#{TYPE_MICRO} text-gray-400 mt-1") do
-                  plain "PSP-specific rules beat catch-all rules of the same method (higher specificity)."
+                  plain "Provider-specific rules take priority over method-level catch-all rules of the same type."
                 end
               end
 
@@ -263,13 +271,13 @@ module PricingPlans
     def rule_row(r)
       cur          = @plan["currency"] || "GHS"
       method_label = r["method"] ? r["method"].tr("_", " ").split.map(&:capitalize).join(" ") : "All methods"
-      prov_label   = r["provider_code"]&.then { |c| PROVIDER_LABEL_MAP[c.upcase] || c } || "All providers"
+      prov_label   = r["provider_code"]&.then { |c| PROVIDER_LABEL_MAP[c] || c } || "All providers"
       pct          = r["percentage_bps"].to_i
       pct_label    = pct.positive? ? "#{sprintf('%.4f', pct / 100.0).sub(/0+$/, '').sub(/\.$/, '.0')}%" : "—"
       rule_ref     = r["id"].to_s.first(8)
 
       fee_kind    = r["fee_kind"] || "psp_margin"
-      kind_label  = fee_kind == "orchestration_fee" ? "Orchestration" : "PSP margin"
+      kind_label  = fee_kind == "orchestration_fee" ? "Orchestration" : "Acquiring"
       kind_css    = fee_kind == "orchestration_fee" ? STATUS_INFO : STATUS_NEUTRAL
 
       div(class: "flex items-center gap-3 px-5 py-3.5") do

@@ -9,6 +9,10 @@ defmodule YagyeCore.Pricing.Schemas.PricingRule do
   @valid_roundings ~w[half_up bankers]
   @valid_fee_kinds ~w[psp_margin orchestration_fee disbursement_fee]
 
+  # Native rails are Yagye-owned infrastructure — a merchant on orchestration_fee
+  # brings their own Stripe/Paystack/Flutterwave; they never route via native rails.
+  @native_rail_providers ~w[mtn_momo_gh telecel_cash_gh airteltigo_money_gh]
+
   @type t :: %__MODULE__{}
 
   schema "pricing_rules" do
@@ -59,6 +63,7 @@ defmodule YagyeCore.Pricing.Schemas.PricingRule do
     |> validate_rate_present()
     |> validate_inclusion(:fee_kind, @valid_fee_kinds)
     |> validate_inclusion(:rounding, @valid_roundings)
+    |> validate_fee_kind_compatibility()
     |> foreign_key_constraint(:plan_id)
     |> unique_constraint(
       [:plan_id, :method, :provider_code, :card_brand, :region, :amount_min, :amount_max],
@@ -98,6 +103,38 @@ defmodule YagyeCore.Pricing.Schemas.PricingRule do
   end
 
   defp put_specificity(cs), do: cs
+
+  defp validate_fee_kind_compatibility(cs) do
+    fee_kind = get_field(cs, :fee_kind)
+    provider = get_field(cs, :provider_code)
+    method = get_field(cs, :method)
+
+    cs
+    |> then(fn c ->
+      if fee_kind == "orchestration_fee" && provider in @native_rail_providers do
+        add_error(
+          c,
+          :provider_code,
+          "native rail providers (MTN, Telecel, AirtelTigo) cannot be used with an orchestration fee rule — " <>
+            "the merchant routes via their own PSP account"
+        )
+      else
+        c
+      end
+    end)
+    |> then(fn c ->
+      if fee_kind == "orchestration_fee" && method == "bank_transfer" do
+        add_error(
+          c,
+          :method,
+          "bank transfer is not supported for orchestration fee rules — " <>
+            "the merchant's PSP handles bank transfer settlement directly"
+        )
+      else
+        c
+      end
+    end)
+  end
 
   defp validate_rate_present(cs) do
     pct = get_field(cs, :percentage_bps) || 0
