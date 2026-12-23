@@ -24,6 +24,7 @@ defmodule YagyeCore.Escrow.Schemas.EscrowHold do
     field :released_at, :utc_datetime_usec
     field :refunded_at, :utc_datetime_usec
     field :metadata, :map, default: %{}
+    field :version, :integer, default: 0
 
     belongs_to :payment, Payment
     belongs_to :payment_link, PaymentLink
@@ -53,6 +54,7 @@ defmodule YagyeCore.Escrow.Schemas.EscrowHold do
 
   def transition_changeset(hold, to_state) when to_state in @valid_states do
     change(hold, state: to_state)
+    |> optimistic_lock(:version)
   end
 
   defp put_public_id(%{data: %{public_id: nil}} = cs) do

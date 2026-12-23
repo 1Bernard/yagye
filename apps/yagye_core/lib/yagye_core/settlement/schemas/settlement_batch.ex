@@ -33,6 +33,7 @@ defmodule YagyeCore.Settlement.Schemas.SettlementBatch do
     field :dispatch_rejected_at, :utc_datetime_usec
     field :dispatch_rejection_reason, :string
     field :reserved_amount, :integer, default: 0
+    field :version, :integer, default: 0
 
     belongs_to :merchant, Merchant
     belongs_to :provider, Provider
@@ -80,10 +81,12 @@ defmodule YagyeCore.Settlement.Schemas.SettlementBatch do
 
   def dispatch_changeset(batch, %{dispatch_ref: ref, dispatched_at: at}) do
     change(batch, bank_dispatch_ref: ref, bank_dispatched_at: at)
+    |> optimistic_lock(:version)
   end
 
   def awaiting_approval_changeset(batch) do
     change(batch, state: "awaiting_approval")
+    |> optimistic_lock(:version)
   end
 
   def approval_changeset(batch, approver_code) do
@@ -94,6 +97,7 @@ defmodule YagyeCore.Settlement.Schemas.SettlementBatch do
       dispatch_approved_by: approver_code,
       dispatch_approved_at: now
     )
+    |> optimistic_lock(:version)
   end
 
   def rejection_changeset(batch, rejector_code, reason) do
@@ -105,10 +109,12 @@ defmodule YagyeCore.Settlement.Schemas.SettlementBatch do
       dispatch_rejected_at: now,
       dispatch_rejection_reason: reason
     )
+    |> optimistic_lock(:version)
   end
 
   def transition_changeset(batch, to_state) when to_state in @valid_states do
     change(batch, state: to_state)
+    |> optimistic_lock(:version)
   end
 
   def valid_states, do: @valid_states

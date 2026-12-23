@@ -17,6 +17,7 @@ defmodule YagyeCore.MerchantWebhooks.Schemas.MerchantWebhookEndpoint do
     field :consecutive_failures, :integer, default: 0
     field :disabled_at, :utc_datetime_usec
     field :deregistered_at, :utc_datetime_usec
+    field :version, :integer, default: 0
 
     timestamps(type: :utc_datetime_usec)
   end
@@ -36,6 +37,7 @@ defmodule YagyeCore.MerchantWebhooks.Schemas.MerchantWebhookEndpoint do
 
   def deregister_changeset(endpoint) do
     change(endpoint, active: false, deregistered_at: DateTime.utc_now())
+    |> optimistic_lock(:version)
   end
 
   def disable_changeset(endpoint) do
@@ -44,13 +46,16 @@ defmodule YagyeCore.MerchantWebhooks.Schemas.MerchantWebhookEndpoint do
       disabled_at: DateTime.utc_now(),
       consecutive_failures: endpoint.consecutive_failures + 1
     )
+    |> optimistic_lock(:version)
   end
 
   def record_failure_changeset(endpoint) do
     change(endpoint, consecutive_failures: endpoint.consecutive_failures + 1)
+    |> optimistic_lock(:version)
   end
 
   def record_success_changeset(endpoint) do
     change(endpoint, consecutive_failures: 0)
+    |> optimistic_lock(:version)
   end
 end

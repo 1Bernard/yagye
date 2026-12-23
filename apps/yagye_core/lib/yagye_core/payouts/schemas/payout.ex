@@ -35,6 +35,7 @@ defmodule YagyeCore.Payouts.Schemas.Payout do
     field :recipient_name, :string
     field :is_disbursement, :boolean, default: false
     field :fee_amount, :integer, default: 0
+    field :version, :integer, default: 0
 
     belongs_to :merchant, Merchant
     belongs_to :destination, PayoutDestination
@@ -111,6 +112,7 @@ defmodule YagyeCore.Payouts.Schemas.Payout do
       :fee_amount
     ])
     |> put_change(:state, to_state)
+    |> optimistic_lock(:version)
   end
 
   def approve_changeset(payout, approved_by) do
