@@ -63,7 +63,7 @@ module Payments
       end
 
       pending_sub = if escrow_count.positive?
-        "#{format_money(escrow_amt, currency: ccy)} held in escrow"
+        "#{format_money(escrow_amt, currency: ccy)} in escrow or dispute"
       elsif pending.zero?
         "All payments settled"
       else
@@ -72,9 +72,9 @@ module Payments
 
       render UI::Grid.new(columns: 4) do
         stat_cell("Volume (MTD)",       format_money(cleared, currency: ccy), sub: vol_sub)
-        stat_cell("Transactions (MTD)", number_with_delimiter(txn_mtd),       sub: ref_cnt.zero? ? "Total payments this month" : "#{ref_cnt} refunded this month")
+        stat_cell("Transactions (MTD)", number_with_delimiter(txn_mtd),       sub: ref_cnt.zero? ? "Cleared payments this month" : "#{ref_cnt} refunded this month")
         stat_cell("Pending",            number_with_delimiter(pending),        sub: pending_sub)
-        stat_cell("Failed",             number_with_delimiter(failed),         sub: failed.zero? ? "Zero failures recorded" : "Failed attempts (MTD)")
+        stat_cell("Failed",             number_with_delimiter(failed),         sub: failed.zero? ? "Zero failures this month" : "Failed attempts this month")
       end
     end
 

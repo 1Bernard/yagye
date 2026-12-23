@@ -57,6 +57,15 @@ class PayoutEventsConsumer < ApplicationConsumer
       last_applied_at:         Time.current
     }.compact
 
-    PortalPayout.upsert(attrs, unique_by: :payout_code, update_only: attrs.keys - [ :payout_code ])
+    # Transition events (validating, reserving, submitted, etc.) omit scheduled_for
+    # because it doesn't change. PortalPayout.upsert generates an INSERT ... ON CONFLICT
+    # DO UPDATE, and PostgreSQL validates NOT NULL on the INSERT attempt before the
+    # conflict clause fires — causing a PG::NotNullViolation for missing columns.
+    # For existing records, update_columns avoids the INSERT entirely.
+    if existing
+      existing.update_columns(attrs.except(:payout_code))
+    else
+      PortalPayout.upsert(attrs, unique_by: :payout_code, update_only: attrs.keys - [ :payout_code ])
+    end
   end
 end

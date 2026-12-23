@@ -55,24 +55,37 @@ module Onboarding
     def update_settlement
       authorize :onboarding, :update?
 
-      attrs = case params[:kind]
-              when "bank"
-                {
-                  kind:                       "bank",
-                  bank_code:                  params[:bank_code].presence,
-                  account_number:             params[:account_number].presence,
-                  account_number_confirmation: params[:account_number_confirmation].presence,
-                  account_name:               params[:account_name].presence,
-                  owner_attestation:          params[:owner_attestation] == "1"
-                }.compact
-              else
-                {
-                  kind:              "mobile_money",
-                  network:           params[:network].presence,
-                  msisdn:            params[:msisdn].presence,
-                  owner_attestation: params[:owner_attestation] == "1"
-                }.compact
-              end
+      kind = params[:kind].presence_in(%w[mobile_money bank]) || "mobile_money"
+
+      unless params[:owner_attestation] == "1"
+        return redirect_to verify_step_path("settlement"),
+                            alert: "You must confirm ownership of the account before adding it."
+      end
+
+      if kind == "bank" &&
+         params[:account_number].to_s.strip != params[:account_number_confirmation].to_s.strip
+        return redirect_to verify_step_path("settlement"),
+                            alert: "Account numbers do not match — please re-enter."
+      end
+
+      account_details =
+        if kind == "mobile_money"
+          { msisdn: params[:msisdn].presence, network: params[:network].presence }.compact
+        else
+          {
+            account_number: params[:account_number].presence,
+            account_name:   params[:account_name].presence,
+            bank_code:      params[:bank_code].presence
+          }.compact
+        end
+
+      attrs = {
+        kind:            kind,
+        mode:            Current.mode == "live" ? "live" : "simulation",
+        currency:        "GHS",
+        account_details: account_details,
+        added_by:        current_user.user_code
+      }
 
       result = CoreApiClient.new.create_payout_destination(merchant_code, attrs)
       handle_step_result(result, current_step: "settlement", next_step: "documents")

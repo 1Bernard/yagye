@@ -38,9 +38,8 @@ module Payments
       def right_column
         div(class: "flex flex-col gap-5") do
           state_card
-          if %w[failed returned].include?(@disbursement.state)
-            failure_card
-          end
+          awaiting_funds_card if @disbursement.state == "awaiting_funds"
+          failure_card        if %w[failed returned].include?(@disbursement.state)
         end
       end
 
@@ -92,30 +91,56 @@ module Payments
       end
 
       def state_card
-        events = [
-          { label: "Scheduled",   done: true },
-          { label: "Validating",  done: %w[validating reserving submitted paid].include?(@disbursement.state) },
-          { label: "Submitted",   done: %w[submitted paid].include?(@disbursement.state) },
-          { label: "Paid",        done: @disbursement.state == "paid" }
-        ]
+        s = @disbursement.state
+        validated  = %w[validating awaiting_funds reserving submitted paid].include?(s)
+        submitted  = %w[submitted paid].include?(s)
+
+        steps = []
+        steps << { label: "Scheduled",      status: :done }
+        steps << { label: "Validating",     status: validated  ? :done    : :pending }
+        steps << { label: "Awaiting funds", status: :waiting }   if s == "awaiting_funds"
+        steps << { label: "Submitted",      status: submitted  ? :done    : :pending }
+        steps << { label: "Paid",           status: s == "paid" ? :done   : :pending }
 
         render UI::Card.new do |c|
           c.header("Status")
           c.body do
             div(class: "flex flex-col gap-3") do
-              events.each do |ev|
-                div(class: "flex items-center gap-3") do
-                  if ev[:done]
-                    span(class: "w-5 h-5 rounded-full bg-green-500 flex items-center justify-center") do
-                      render UI::Icon.new(:check, class: "w-3 h-3 text-white")
-                    end
-                  else
-                    span(class: "w-5 h-5 rounded-full border-2 border-gray-200")
-                  end
-                  span(class: "#{TYPE_BODY_MD} #{ev[:done] ? 'text-gray-900' : 'text-gray-400'}") do
-                    plain ev[:label]
-                  end
-                end
+              steps.each { |step| state_step(step) }
+            end
+          end
+        end
+      end
+
+      def state_step(step)
+        div(class: "flex items-center gap-3") do
+          case step[:status]
+          when :done
+            span(class: "w-5 h-5 rounded-full bg-green-500 flex items-center justify-center flex-shrink-0") do
+              render UI::Icon.new(:check, class: "w-3 h-3 text-white")
+            end
+          when :waiting
+            span(class: "w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0",
+                 style: "background:#{TINT_AMBER};border:2px solid #{AMBER}") do
+              span(class: "w-2 h-2 rounded-full", style: "background:#{AMBER}")
+            end
+          else
+            span(class: "w-5 h-5 rounded-full border-2 border-gray-200 flex-shrink-0")
+          end
+          span(class: "#{TYPE_BODY_MD} #{step[:status] == :pending ? 'text-gray-400' : 'text-gray-900'}") do
+            plain step[:label]
+          end
+        end
+      end
+
+      def awaiting_funds_card
+        render UI::Card.new do |c|
+          c.header("Waiting for funds")
+          c.body do
+            div(class: "border-l-2 pl-4 py-0.5", style: "border-color:#{AMBER}") do
+              p(class: TYPE_BODY_MD) do
+                plain "Your available balance was insufficient when this disbursement was submitted. "
+                plain "It will be retried automatically after your next payment settles."
               end
             end
           end

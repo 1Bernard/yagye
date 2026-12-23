@@ -393,13 +393,18 @@ module Payments
     end
 
     EVENT_TIMELINE_MAP = {
-      "payment.initiated"  => [ "Payment initiated", BRAND  ],
-      "payment.processing" => [ "Processing",        AMBER  ],
-      "payment.succeeded"  => [ "Payment settled",   GREEN  ],
-      "payment.failed"     => [ "Payment failed",    RED    ],
-      "payment.refunded"   => [ "Refunded",          AMBER  ],
-      "payment.captured"   => [ "Captured",          GREEN  ],
-      "payment.cancelled"  => [ "Cancelled",         "#9CA3AF" ]
+      "payment.initiated"        => [ "Payment initiated",  BRAND      ],
+      "payment.processing"       => [ "Processing",         AMBER      ],
+      "payment.succeeded"        => [ "Payment settled",    GREEN      ],
+      "payment.failed"           => [ "Payment failed",     RED        ],
+      "payment.refunded"         => [ "Refunded",           AMBER      ],
+      "payment.captured"         => [ "Captured",           GREEN      ],
+      "payment.cancelled"        => [ "Cancelled",          "#9CA3AF"  ],
+      # Escrow lifecycle — event_type as stored in Core's payment_events table
+      "escrow.held"              => [ "Held in escrow",     AMBER      ],
+      "escrow.disputed"          => [ "Dispute opened",     RED        ],
+      "escrow.released"          => [ "Escrow released",    GREEN      ],
+      "escrow.refunded"          => [ "Escrow refunded",    GREEN      ]
     }.freeze
 
     def timeline_events
@@ -421,9 +426,10 @@ module Payments
       events << [ "Payment settled",       @payment.paid_at,    GREEN ] if @payment.paid_at.present?
       events << [ "Payment failed",        @payment.updated_at, RED   ] if @payment.status == "failed"
       events << [ "Refunded",              @payment.updated_at, AMBER ] if @payment.status == "refunded"
-      events << [ "Held in escrow",        @payment.updated_at, AMBER ] if @payment.status == "escrow_held"
-      events << [ "Escrow released",       @payment.updated_at, GREEN ] if @payment.status == "escrow_released"
-      events << [ "Escrow dispute opened", @payment.updated_at, RED   ] if @payment.status == "escrow_disputed"
+      events << [ "Held in escrow",   @payment.updated_at, AMBER ] if @payment.status.in?(%w[escrow_held escrow_disputed escrow_released])
+      events << [ "Dispute opened",   @payment.updated_at, RED   ] if @payment.status == "escrow_disputed"
+      events << [ "Escrow released",  @payment.updated_at, GREEN ] if @payment.status == "escrow_released"
+      events << [ "Escrow refunded",  @payment.updated_at, GREEN ] if @payment.status == "refunded" && @payment.paid_at.blank?
       events
     end
 
