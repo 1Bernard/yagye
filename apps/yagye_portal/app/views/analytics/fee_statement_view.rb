@@ -26,9 +26,10 @@ module Analytics
 
     CURRENCY_PREFIXES = { "GHS" => "GH₵", "USD" => "$", "EUR" => "€", "GBP" => "£" }.freeze
 
-    def initialize(rows:, total_fees:, from:, to:, currency:, query: nil, has_custom_range: false, internal_staff: false, momo_breakdown: nil, card_breakdown: nil, orch_rows: [], orch_total_fees: 0, disbursement_total: 0)
+    def initialize(rows:, total_fees:, from:, to:, currency:, total_tx_count: nil, query: nil, has_custom_range: false, internal_staff: false, momo_breakdown: nil, card_breakdown: nil, orch_rows: [], orch_total_fees: 0, disbursement_total: 0)
       @rows               = rows
       @total_fees         = total_fees
+      @total_tx_count     = total_tx_count
       @orch_rows          = orch_rows
       @orch_total_fees    = orch_total_fees
       @disbursement_total = disbursement_total
@@ -97,13 +98,14 @@ module Analytics
     end
 
     def summary_band
-      tx_count    = @rows.sum(&:tx_count)
+      tx_count    = @total_tx_count || @rows.sum(&:tx_count)
       gross_total = @rows.sum(&:gross_volume)
       avg_pct     = gross_total > 0 ? (@total_fees.to_f / gross_total * 100).round(2) : 0.0
 
-      fees_label   = @internal_staff ? "Total Fees"       : "Fees Paid"
-      fees_sub     = @internal_staff ? "Platform fees collected across all rails" : "Platform fees charged across your payment methods"
-      group_label  = @internal_staff ? "Providers"        : "Payment Methods"
+      fees_label  = @internal_staff ? "Total Fees"  : "Fees Paid"
+      fees_sub    = @internal_staff ? "Platform fees collected across all rails" : "Platform fees charged across your payment methods"
+      group_label = @internal_staff ? "Providers"   : "Payment Methods"
+      tx_sub      = @total_tx_count ? "Across all currencies in this period" : fees_sub
 
       render UI::Grid.new(columns: 3) do
         stat_cell(
@@ -114,7 +116,7 @@ module Analytics
         stat_cell(
           "Transactions",
           number_with_delimiter(tx_count),
-          sub: fees_sub
+          sub: tx_sub
         )
         stat_cell(
           group_label,

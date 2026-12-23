@@ -18,8 +18,8 @@ module Payments
       refunded_vol_mtd  = vol_scope.where(status: "refunded").where("paid_at >= ?", mtd_start)
       ever_paid_vol_mtd = vol_scope.where(status: cleared_statuses + %w[refunded]).where("paid_at >= ?", mtd_start)
 
-      cleared_all_mtd   = @scope.where(status: cleared_statuses).where("paid_at >= ?", mtd_start)
-      escrow_held_scope = @scope.where(status: "escrow_held")
+      cleared_all_mtd    = @scope.where(status: cleared_statuses).where("paid_at >= ?", mtd_start)
+      escrow_active_scope = @scope.where(status: %w[escrow_held escrow_disputed])
 
       {
         volume_mtd:          cleared_vol_mtd.sum(:amount),
@@ -29,9 +29,9 @@ module Payments
         transactions_mtd:    cleared_all_mtd.count,
         refunded_count_mtd:  refunded_vol_mtd.count,
         pending:             @scope.where(status: %w[created initiated processing requires_action escrow_held escrow_disputed]).count,
-        failed:              @scope.where(status: %w[failed cancelled]).count,
-        escrow_held_count:   escrow_held_scope.count,
-        escrow_held_amount:  vol_scope.where(status: "escrow_held").sum(:amount)
+        failed:              @scope.where(status: %w[failed cancelled]).where("created_at >= ?", mtd_start).count,
+        escrow_held_count:   escrow_active_scope.count,
+        escrow_held_amount:  vol_scope.where(status: %w[escrow_held escrow_disputed]).sum(:amount)
       }
     end
   end

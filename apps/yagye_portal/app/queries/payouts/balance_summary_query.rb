@@ -58,6 +58,7 @@ module Payouts
 
     def next_scheduled_payout
       @payout_relation
+        .settlements
         .in_flight
         .where("scheduled_for >= ?", Date.today)
         .order(scheduled_for: :asc)

@@ -18,6 +18,14 @@ module Analytics
       rows       = psp_rows
       total_fees = psp_rows.sum(&:total_fees)
 
+      # Total paid tx count across all currencies — the currency tab filters money
+      # amounts only; the transaction count is currency-agnostic.
+      total_tx_count = payment_scope
+        .where(status: %w[paid escrow_released])
+        .where("paid_at >= ? AND paid_at <= ?", from, to)
+        .where("fee_amount IS NOT NULL AND fee_amount > 0")
+        .count
+
       disbursement_total = disbursement_fee_total(from, to, currency)
 
       momo_breakdown = if merchant
@@ -37,6 +45,7 @@ module Analytics
       render Analytics::FeeStatementView.new(
         rows:                rows,
         total_fees:          total_fees,
+        total_tx_count:      total_tx_count,
         orch_rows:           orch_rows,
         orch_total_fees:     orch_rows.sum(&:total_fees),
         disbursement_total:  disbursement_total,

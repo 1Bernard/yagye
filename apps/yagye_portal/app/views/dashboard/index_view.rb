@@ -935,7 +935,7 @@ module Dashboard
 
     def pending_sub_label
       if @escrow_held_count.positive?
-        "#{format_money(@escrow_held_amount, currency: @fx_currency)} held in escrow"
+        "#{format_money(@escrow_held_amount, currency: @fx_currency)} in escrow or dispute"
       elsif @pending_count.to_i.zero?
         "All payments settled"
       else
