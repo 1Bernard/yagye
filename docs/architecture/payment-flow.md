@@ -345,8 +345,92 @@ Mismatched settlements surface in the ops portal for manual review. See
 - **Invoice payments** — an invoice can be paid by a customer via a payment link
   (P16). The payment flow is identical; an additional step links the payment to
   the invoice and transitions it to `paid`.
-- **Payout flow** — merchant withdraws from their float. Uses
-  `PayoutSagaWorker`; similar structure but the provider call is a credit-push
-  to the merchant's bank/mobile account.
 - **Dispute / refund flow** — disputes are raised against a succeeded payment;
   refunds are provider credit-pushes that reverse the original ledger postings.
+
+---
+
+## Payout / Disbursement flow
+
+Payouts cover two cases driven by the same `PayoutSagaWorker`:
+
+| Case | Trigger | Target |
+|---|---|---|
+| Settlement payout | `BankDispatchWorker` after a settlement sweep | Merchant's registered MoMo number or bank account |
+| Merchant-initiated disbursement | `POST /v1/payouts` by merchant | A `PayoutRecipient` (sub-party); `is_disbursement: true` |
+
+```
+PayoutSagaWorker (Oban, queue: :payouts, max_attempts: 5)
+    │
+    ▼
+advance/1 — state machine transitions:
+
+  scheduled
+      │  load_payout_target — resolve destination or recipient
+      ▼
+  validating
+      │  check_merchant_balance — merchant_payable >= payout.amount
+      ├─ insufficient → awaiting_funds (re-enqueued by PayoutFundsScanWorker after next sweep)
+      ▼
+  reserving
+      │  Ledger.post_payout_committed — DR merchant_payable / CR payout_transit
+      ▼
+  submitted
+      │
+      ├─ [simulation mode]
+      │   SimulatorAdapter.disburse → {:ok, ref}
+      │   Payouts.mark_paid(payout, ref)
+      │   → state: paid, provider_reference set, outbox: payout.paid event
+      │
+      └─ [sandbox / live mode — MTN MoMo mobile_money]
+          MTNMomoAdapter.disburse → POST /disbursement/v1_0/transfer
+          A. {:ok, ref}      → Payouts.mark_paid immediately (synchronous success)
+          B. {:pending, ref} → store provider_reference, stay submitted;
+                               await MTN webhook PUT callback or poll via
+                               MTNMomoAdapter.get_transfer_status/2
+          C. {:error, _}     → Oban retries (up to max_attempts)
+
+  paid / failed — terminal states
+```
+
+**Key invariant:** `provider_reference` on the payout is the uuid4 `X-Reference-Id`
+sent to MTN — the same value that `MTNMomoAdapter.get_transfer_status/2` and
+`referenceIdToRefund` both expect. This is preserved because `disburse/2` stores
+`reference_id` (not `externalId`) as `provider_reference`.
+
+**MTN refund flow** (customer payment reversal, distinct from settlement payouts):
+
+```
+Disputes.create_refund/2
+    │
+    ▼
+MTNMomoAdapter.refund(attempt, amount_minor, credential)
+    │  POST /disbursement/v2_0/refund
+    │  referenceIdToRefund = attempt.provider_reference
+    │    (the uuid4 X-Reference-Id from the original Collections RequestToPay)
+    ▼
+{:pending, %{provider_reference: refund_ref}}
+    │
+    ▼
+Poll: MTNMomoAdapter.get_refund_status(refund_ref, credential)
+    │  GET /disbursement/v1_0/refund/:ref
+    ▼
+{:ok, %{financial_transaction_id: id}} → mark refund succeeded, reverse ledger
+```
+
+**Credential structure for disbursements** (stored in Floci/AWS Secrets Manager
+under `yagye/{env}/providers/mtn_momo_gh/sandbox` or `.../live`):
+
+```json
+{
+  "subscription_key":              "...",   // Collections
+  "disbursement_subscription_key": "...",   // Disbursements — separate product key
+  "api_user_id":                   "...",   // shared between both products in sandbox
+  "api_key":                       "...",
+  "target_environment":            "sandbox" | "production"
+}
+```
+
+The adapter falls back to `subscription_key` when `disbursement_subscription_key`
+is absent, but the Disbursements product rejects the Collections key with 401 —
+always set both.

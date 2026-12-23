@@ -80,8 +80,10 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
   defp advance(%Payout{state: "submitted"} = payout) do
     case dispatch_payout(payout) do
       {:ok, ref} ->
-        Payouts.mark_paid(payout, ref)
-        :ok
+        case Payouts.mark_paid(payout, ref) do
+          {:ok, _} -> :ok
+          {:error, reason} -> {:error, {:mark_paid_failed, reason}}
+        end
 
       {:pending, ref} ->
         Payouts.transition(payout, "submitted", %{provider_reference: ref})
@@ -203,7 +205,8 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
 
     case extract_details(target) do
       {:ok, details} ->
-        with {:ok, credential} <- Providers.fetch_credential_for_psp("simulator", "simulation") do
+        with {:ok, {credential, _source}} <-
+               Providers.fetch_credential_for_psp("simulator", "simulation") do
           SimulatorAdapter.disburse(
             build_sim_disburse_params(payout, kind, details),
             credential
@@ -249,7 +252,8 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
   defp route_payout_dispatch(payout, "mobile_money", details) do
     msisdn = details["msisdn"] || details["phone_number"]
 
-    with {:ok, credential} <- Providers.fetch_credential_for_psp("mtn_momo_gh", payout.mode) do
+    with {:ok, {credential, _source}} <-
+           Providers.fetch_credential_for_psp("mtn_momo_gh", payout.mode) do
       MTNMomoAdapter.disburse(
         %{
           amount: payout.amount,
@@ -264,7 +268,8 @@ defmodule YagyeCore.Payouts.Workers.PayoutSagaWorker do
   end
 
   defp route_payout_dispatch(payout, "bank", details) do
-    with {:ok, credential} <- Providers.fetch_credential_for_psp("paystack", payout.mode) do
+    with {:ok, {credential, _source}} <-
+           Providers.fetch_credential_for_psp("paystack", payout.mode) do
       PaystackAdapter.disburse(
         %{
           amount: payout.amount,

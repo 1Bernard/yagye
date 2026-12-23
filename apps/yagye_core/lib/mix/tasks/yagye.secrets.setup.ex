@@ -21,7 +21,8 @@ defmodule Mix.Tasks.Yagye.Secrets.Setup do
   MTN MoMo sandbox credentials are read from env vars so they are never
   checked into version control. Obtain these from momodeveloper.mtn.com:
 
-      MTN_SANDBOX_SUBSCRIPTION_KEY=<key>
+      MTN_SANDBOX_SUBSCRIPTION_KEY=<key>          # Collections
+      MTN_SANDBOX_DISBURSEMENT_SUBSCRIPTION_KEY=<key>  # Disbursements (separate product)
       MTN_SANDBOX_API_USER_ID=<uuid>
       MTN_SANDBOX_API_KEY=<key>
   """
@@ -48,6 +49,8 @@ defmodule Mix.Tasks.Yagye.Secrets.Setup do
 
     payload = %{
       "subscription_key" => System.get_env("MTN_SANDBOX_SUBSCRIPTION_KEY", "REPLACE_ME"),
+      "disbursement_subscription_key" =>
+        System.get_env("MTN_SANDBOX_DISBURSEMENT_SUBSCRIPTION_KEY", "REPLACE_ME"),
       "api_user_id" => System.get_env("MTN_SANDBOX_API_USER_ID", "REPLACE_ME"),
       "api_key" => System.get_env("MTN_SANDBOX_API_KEY", "REPLACE_ME"),
       "target_environment" => "sandbox"

@@ -58,20 +58,21 @@ defmodule YagyeCore.Payments.Adapters.MTNMomoAdapter do
       amount_str = to_major_units_str(payment.amount, payment.currency)
 
       # MTN requires X-Reference-Id to be a UUID v4. idempotency_token is UUID v7
-      # which the sandbox rejects with a silent 400. Generate a fresh v4 for the
-      # header; keep idempotency_token as externalId for our internal tracing.
+      # which the sandbox rejects with a silent 400. We use reference_id for both
+      # the header and externalId so provider_reference stays as this uuid4 after
+      # success — required for refunds (referenceIdToRefund = original X-Reference-Id).
       reference_id = uuid4()
 
       body = %{
         "amount" => amount_str,
         "currency" => mtn_currency(payment.currency, credential),
-        "externalId" => attempt.idempotency_token,
+        "externalId" => reference_id,
         "payer" => %{
           "partyIdType" => "MSISDN",
           "partyId" => msisdn
         },
         "payerMessage" => get_in(payment.metadata, ["description"]) || "Payment",
-        "payeeNote" => attempt.idempotency_token
+        "payeeNote" => reference_id
       }
 
       PspHttp.post(
@@ -157,6 +158,69 @@ defmodule YagyeCore.Payments.Adapters.MTNMomoAdapter do
         ] ++ extra_req_opts()
       )
       |> translate_disburse_response(reference_id)
+    end
+  end
+
+  @impl true
+  def refund(%PaymentAttempt{provider_reference: original_ref}, amount_minor, credential) do
+    with {:ok, token} <- fetch_disbursement_token(credential) do
+      reference_id = uuid4()
+
+      disbursement_sub_key =
+        credential["disbursement_subscription_key"] || credential["subscription_key"]
+
+      body = %{
+        "amount" => to_major_units_str(amount_minor, "GHS"),
+        "currency" => mtn_currency("GHS", credential),
+        "externalId" => reference_id,
+        "payerMessage" => "Refund",
+        "payeeNote" => "Yagye refund #{original_ref}",
+        "referenceIdToRefund" => original_ref
+      }
+
+      PspHttp.post(
+        disbursement_v2_url(credential, "/refund"),
+        [
+          json: body,
+          headers: disbursement_headers(credential, token, reference_id, disbursement_sub_key),
+          receive_timeout: 15_000
+        ] ++ extra_req_opts()
+      )
+      |> translate_disburse_response(reference_id)
+    end
+  end
+
+  @doc "Poll GET /disbursement/v1_0/transfer/:ref — called by PayoutStatusCheckWorker."
+  def get_transfer_status(reference, credential) do
+    with {:ok, token} <- fetch_disbursement_token(credential) do
+      disbursement_sub_key =
+        credential["disbursement_subscription_key"] || credential["subscription_key"]
+
+      PspHttp.get(
+        disbursement_url(credential, "/transfer/#{reference}"),
+        [
+          headers: disbursement_query_headers(credential, token, disbursement_sub_key),
+          receive_timeout: 10_000
+        ] ++ extra_req_opts()
+      )
+      |> translate_transfer_status_response()
+    end
+  end
+
+  @doc "Poll GET /disbursement/v1_0/refund/:ref — called after initiating a refund."
+  def get_refund_status(reference, credential) do
+    with {:ok, token} <- fetch_disbursement_token(credential) do
+      disbursement_sub_key =
+        credential["disbursement_subscription_key"] || credential["subscription_key"]
+
+      PspHttp.get(
+        disbursement_url(credential, "/refund/#{reference}"),
+        [
+          headers: disbursement_query_headers(credential, token, disbursement_sub_key),
+          receive_timeout: 10_000
+        ] ++ extra_req_opts()
+      )
+      |> translate_refund_status_response()
     end
   end
 
@@ -456,12 +520,65 @@ defmodule YagyeCore.Payments.Adapters.MTNMomoAdapter do
 
   # ── Helpers ───────────────────────────────────────────────────────────────────
 
+  defp translate_transfer_status_response(
+         {:ok, %Req.Response{status: 200, body: %{"status" => "SUCCESSFUL"} = body}}
+       ) do
+    {:ok, %{financial_transaction_id: body["financialTransactionId"]}}
+  end
+
+  defp translate_transfer_status_response(
+         {:ok, %Req.Response{status: 200, body: %{"status" => "PENDING"}}}
+       ) do
+    {:error, %{error_class: :retryable_error, response_code: "pending", response_message: nil}}
+  end
+
+  defp translate_transfer_status_response(
+         {:ok, %Req.Response{status: 200, body: %{"status" => "FAILED", "reason" => reason}}}
+       ) do
+    code = (is_binary(reason) && reason) || (is_map(reason) && reason["code"]) || "mtn_failed"
+    {:error, %{error_class: :definite_failure, response_code: code, response_message: nil}}
+  end
+
+  defp translate_transfer_status_response({:ok, %Req.Response{status: 404}}) do
+    {:error, %{error_class: :indeterminate, response_code: "not_found", response_message: nil}}
+  end
+
+  defp translate_transfer_status_response({:ok, %Req.Response{status: status}}) do
+    {:error,
+     %{error_class: :retryable_error, response_code: "http_#{status}", response_message: nil}}
+  end
+
+  defp translate_transfer_status_response({:error, %{reason: :timeout}}) do
+    {:error, %{error_class: :indeterminate, response_code: "timeout", response_message: nil}}
+  end
+
+  defp translate_transfer_status_response({:error, _}) do
+    {:error,
+     %{error_class: :indeterminate, response_code: "network_error", response_message: nil}}
+  end
+
+  defp translate_refund_status_response(resp), do: translate_transfer_status_response(resp)
+
   defp collection_url(%{"base_url" => base}, path) do
     "#{base}/collection/v1_0#{path}"
   end
 
   defp disbursement_url(%{"base_url" => base}, path) do
     "#{base}/disbursement/v1_0#{path}"
+  end
+
+  defp disbursement_v2_url(%{"base_url" => base}, path) do
+    "#{base}/disbursement/v2_0#{path}"
+  end
+
+  defp disbursement_query_headers(credential, token, sub_key) do
+    target = credential["target_environment"] || "sandbox"
+
+    [
+      {"Authorization", "Bearer #{token}"},
+      {"X-Target-Environment", target},
+      {"Ocp-Apim-Subscription-Key", sub_key}
+    ]
   end
 
   defp disbursement_headers(credential, token, reference_id, sub_key) do

@@ -326,4 +326,140 @@ defmodule YagyeCore.Payments.Adapters.MTNMomoAdapterTest do
                MTNMomoAdapter.disburse(@disburse_params, @credential)
     end
   end
+
+  # ── refund/3 ────────────────────────────────────────────────────────────────
+
+  describe "refund/3" do
+    test "202 returns pending with uuid4 provider_reference" do
+      original_ref = Ecto.UUID.generate()
+
+      attempt = %PaymentAttempt{
+        id: Ecto.UUID.generate(),
+        idempotency_token: Ecto.UUID.generate(),
+        provider_reference: original_ref
+      }
+
+      with_disbursement_token_stub(:mtn_momo_http, fn conn ->
+        assert conn.request_path == "/disbursement/v2_0/refund"
+        {:ok, raw_body, _conn} = Plug.Conn.read_body(conn)
+        decoded = Jason.decode!(raw_body)
+        assert decoded["referenceIdToRefund"] == original_ref
+        empty_resp(conn, 202)
+      end)
+
+      assert {:pending, %{provider_reference: ref}} =
+               MTNMomoAdapter.refund(attempt, 500, @credential)
+
+      assert {:ok, _} = Ecto.UUID.cast(ref)
+    end
+
+    test "400 returns definite_failure / invalid_request" do
+      attempt = %PaymentAttempt{
+        id: Ecto.UUID.generate(),
+        idempotency_token: Ecto.UUID.generate(),
+        provider_reference: Ecto.UUID.generate()
+      }
+
+      with_disbursement_token_stub(:mtn_momo_http, fn conn ->
+        json_resp(conn, 400, %{"message" => "Invalid reference"})
+      end)
+
+      assert {:error, %{error_class: :definite_failure, response_code: "invalid_request"}} =
+               MTNMomoAdapter.refund(attempt, 500, @credential)
+    end
+
+    test "sandbox credential uses EUR currency" do
+      attempt = %PaymentAttempt{
+        id: Ecto.UUID.generate(),
+        idempotency_token: Ecto.UUID.generate(),
+        provider_reference: Ecto.UUID.generate()
+      }
+
+      with_disbursement_token_stub(:mtn_momo_http, fn conn ->
+        {:ok, body, _conn} = Plug.Conn.read_body(conn)
+        decoded = Jason.decode!(body)
+        assert decoded["currency"] == "EUR"
+        empty_resp(conn, 202)
+      end)
+
+      assert {:pending, _} = MTNMomoAdapter.refund(attempt, 500, @credential)
+    end
+  end
+
+  # ── get_transfer_status/2 ───────────────────────────────────────────────────
+
+  describe "get_transfer_status/2" do
+    test "SUCCESSFUL returns ok with financial_transaction_id" do
+      ref = "transfer-ref-001"
+
+      with_disbursement_token_stub(:mtn_momo_http, fn conn ->
+        assert conn.request_path == "/disbursement/v1_0/transfer/#{ref}"
+
+        Req.Test.json(conn, %{
+          "status" => "SUCCESSFUL",
+          "financialTransactionId" => "fin-tx-5555"
+        })
+      end)
+
+      assert {:ok, %{financial_transaction_id: "fin-tx-5555"}} =
+               MTNMomoAdapter.get_transfer_status(ref, @credential)
+    end
+
+    test "PENDING returns retryable_error / pending" do
+      with_disbursement_token_stub(:mtn_momo_http, fn conn ->
+        Req.Test.json(conn, %{"status" => "PENDING"})
+      end)
+
+      assert {:error, %{error_class: :retryable_error, response_code: "pending"}} =
+               MTNMomoAdapter.get_transfer_status("ref-001", @credential)
+    end
+
+    test "FAILED returns definite_failure with reason code" do
+      with_disbursement_token_stub(:mtn_momo_http, fn conn ->
+        Req.Test.json(conn, %{"status" => "FAILED", "reason" => "INTERNAL_PROCESSING_ERROR"})
+      end)
+
+      assert {:error,
+              %{error_class: :definite_failure, response_code: "INTERNAL_PROCESSING_ERROR"}} =
+               MTNMomoAdapter.get_transfer_status("ref-001", @credential)
+    end
+
+    test "404 returns indeterminate / not_found" do
+      with_disbursement_token_stub(:mtn_momo_http, fn conn ->
+        empty_resp(conn, 404)
+      end)
+
+      assert {:error, %{error_class: :indeterminate, response_code: "not_found"}} =
+               MTNMomoAdapter.get_transfer_status("ref-001", @credential)
+    end
+  end
+
+  # ── get_refund_status/2 ─────────────────────────────────────────────────────
+
+  describe "get_refund_status/2" do
+    test "SUCCESSFUL returns ok with financial_transaction_id" do
+      ref = "refund-ref-001"
+
+      with_disbursement_token_stub(:mtn_momo_http, fn conn ->
+        assert conn.request_path == "/disbursement/v1_0/refund/#{ref}"
+
+        Req.Test.json(conn, %{
+          "status" => "SUCCESSFUL",
+          "financialTransactionId" => "fin-ref-999"
+        })
+      end)
+
+      assert {:ok, %{financial_transaction_id: "fin-ref-999"}} =
+               MTNMomoAdapter.get_refund_status(ref, @credential)
+    end
+
+    test "FAILED returns definite_failure" do
+      with_disbursement_token_stub(:mtn_momo_http, fn conn ->
+        Req.Test.json(conn, %{"status" => "FAILED", "reason" => "TRANSACTION_NOT_FOUND"})
+      end)
+
+      assert {:error, %{error_class: :definite_failure, response_code: "TRANSACTION_NOT_FOUND"}} =
+               MTNMomoAdapter.get_refund_status("refund-ref-001", @credential)
+    end
+  end
 end

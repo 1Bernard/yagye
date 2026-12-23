@@ -481,6 +481,95 @@ docker-compose.yml:
 
 ---
 
+## 12. Payout Stuck in `scheduled` or `submitted`
+
+**Symptoms:** A payout shows `scheduled` or `submitted` in the portal for more than
+a few minutes. For `submitted`, the `provider_reference` may already be set (MTN
+accepted the transfer) but the saga never advanced to `paid`.
+
+**Confirm:**
+```sql
+-- Core DB
+SELECT id, public_id, state, provider_reference, submitted_at, saga_state
+FROM payouts
+WHERE public_id = 'pot_…';
+
+-- Check the Oban saga job
+SELECT id, state, attempt, max_attempts, errors, scheduled_at
+FROM oban_jobs
+WHERE worker = 'YagyeCore.Payouts.Workers.PayoutSagaWorker'
+  AND args->>'payout_id' = '…'
+ORDER BY inserted_at DESC;
+```
+
+**Likely causes:**
+
+1. **Oban job exhausted all retries** — the job errored and hit `max_attempts: 5`.
+   The `errors` column in `oban_jobs` has the reason.
+
+2. **Provider reference set but `mark_paid` failed** — the MTN transfer was
+   dispatched (`provider_reference` is set) but the saga's `mark_paid` call
+   errored after storing the reference. The payout stays in `submitted`.
+
+3. **Credential tuple bug** — `Providers.fetch_credential_for_psp/2` returns
+   `{:ok, {credential, source}}` (a two-element tuple). If the caller pattern-matched
+   `{:ok, credential}`, the whole tuple was passed to the adapter, causing a
+   `FunctionClauseError`. Applies to sandbox/live mode only (simulation mode was
+   already correct). Fixed in `PayoutSagaWorker.route_payout_dispatch/3` —
+   verify via `git log --oneline`.
+
+4. **Outbox event published but Karafka consumer committed offset past it** — the
+   `payout.paid` event sits in `outbox_messages` with `published_at` set but
+   the portal consumer already moved its offset forward (e.g. after a container
+   restart). Portal shows stale state; Core state is correct.
+
+**Investigation:**
+```sql
+-- Check outbox for the payout event
+SELECT id, event_type, published_at, inserted_at
+FROM outbox_messages
+WHERE correlation_id = 'pot_…'
+ORDER BY inserted_at DESC;
+
+-- Check the portal read model
+SELECT payout_code, state, aggregate_version, last_applied_at
+FROM portal_payouts
+WHERE payout_code = 'pot_…';
+```
+
+**Resolution — re-enqueue the saga job:**
+```sql
+-- Insert a fresh Oban job (bypasses exhausted-retries state)
+INSERT INTO oban_jobs (queue, worker, args, state, max_attempts)
+VALUES (
+  'payouts',
+  'YagyeCore.Payouts.Workers.PayoutSagaWorker',
+  '{"payout_id": "<uuid>"}',
+  'available',
+  5
+);
+```
+
+**Resolution — fix portal state if outbox event was missed:**
+
+If the Core payout is `paid` but the portal still shows `submitted` or `scheduled`,
+manually apply the event to the portal read model:
+
+```sql
+-- Portal DB
+UPDATE portal_payouts
+SET state = 'paid',
+    aggregate_version = aggregate_version + 1,
+    last_applied_at = NOW()
+WHERE payout_code = 'pot_…'
+  AND state != 'paid';
+```
+
+> Do not set `fee_amount = 0` blindly — read the Core payout's `fee_amount` first
+> and use that value if non-zero.
+
+---
+
 ## Operational Contacts
 
 | System | Who to contact |

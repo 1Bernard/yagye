@@ -321,6 +321,37 @@ This applies migrations incrementally and handles the auxiliary schemas via
 their own migration files (Solid Queue ships Rails migrations that track the
 queue schema version).
 
+### MTN MoMo sandbox credentials — seed Floci before first run
+
+MTN credentials are stored in Floci (the local AWS Secrets Manager emulator), not
+in `encrypted_payload`. After the Core seeds have run, push the credentials with:
+
+```bash
+cd apps/yagye_core
+source ../../.env   # or export vars manually — see below
+mix yagye.secrets.setup
+```
+
+The task reads these environment variables (set them in `.env` at the repo root):
+
+| Variable | Description |
+|---|---|
+| `MTN_SANDBOX_SUBSCRIPTION_KEY` | Collections product subscription key (Ocp-Apim-Subscription-Key) |
+| `MTN_SANDBOX_DISBURSEMENT_SUBSCRIPTION_KEY` | Disbursements product subscription key — **separate product, different key** |
+| `MTN_SANDBOX_API_USER_ID` | API user UUID (shared between Collections and Disbursements in sandbox) |
+| `MTN_SANDBOX_API_KEY` | API key paired with the API user UUID |
+
+Obtain all four values from [momodeveloper.mtn.com](https://momodeveloper.mtn.com):
+subscribe to both the **Collections** and **Disbursements** products to get their
+respective subscription keys. The API user is provisioned once and can be shared
+across both products.
+
+> **If you skip this step**, sandbox payouts will return a token 401 error because
+> the disbursements subscription key will default to the collections key, which is
+> rejected by the Disbursements token endpoint.
+
+---
+
 ### Rotate every `dev_*` secret before production
 
 The `docker-compose.yml` contains placeholder secrets:

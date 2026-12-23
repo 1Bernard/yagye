@@ -183,8 +183,13 @@ defmodule YagyeCore.Settlement.Workers.SettlementProcessorWorker do
     end
   end
 
-  # Sum of awaiting_funds disbursements for this merchant+currency+mode,
+  # Sum of pending disbursements for this merchant+currency+mode,
   # capped so the hold never exceeds what would otherwise be swept to the bank.
+  # Includes both `scheduled` (saga not yet run) and `awaiting_funds` (previously
+  # found insufficient balance) so a disbursement created before a settlement
+  # request is not silently starved by the sweep.
+  @pending_disbursement_states ~w[scheduled validating awaiting_funds]
+
   defp compute_disbursement_hold(%SettlementBatch{} = batch, available_net) do
     total =
       Repo.one(
@@ -193,7 +198,7 @@ defmodule YagyeCore.Settlement.Workers.SettlementProcessorWorker do
             p.merchant_id == ^batch.merchant_id and
               p.currency == ^batch.currency and
               p.mode == ^batch.mode and
-              p.state == "awaiting_funds" and
+              p.state in @pending_disbursement_states and
               p.is_disbursement == true,
           select: fragment("COALESCE(SUM(?)::bigint, 0)", p.amount)
         )
