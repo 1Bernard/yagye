@@ -51,6 +51,7 @@ config :yagye_core, :flutterwave_req_opts, plug: {Req.Test, :flutterwave_http}, 
 config :yagye_core, :paystack_req_opts, plug: {Req.Test, :paystack_http}, retry: false
 config :yagye_core, :stripe_req_opts, plug: {Req.Test, :stripe_http}, retry: false
 config :yagye_core, :visa_direct_req_opts, plug: {Req.Test, :visa_direct_http}, retry: false
+config :yagye_core, :visa_accept_req_opts, plug: {Req.Test, :visa_accept_http}, retry: false
 config :yagye_core, :scoring_req_opts, plug: YagyeCore.ScoringStub, retry: false
 
 # Disable RabbitMQ connection in tests — no broker required
