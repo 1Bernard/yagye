@@ -19,6 +19,7 @@ defmodule YagyeCheckoutWeb.Layouts do
         <script src="https://cdn.jsdelivr.net/npm/phoenix_live_view@1.2.11/priv/static/phoenix_live_view.min.js">
         </script>
         <script src="https://js.stripe.com/v3/"></script>
+        <script src="https://flex.cybersource.com/microform/bundle/v2/flex-microform.min.js"></script>
         <link rel="stylesheet" href="/assets/checkout.css" />
       </head>
       <body>
@@ -70,6 +71,75 @@ defmodule YagyeCheckoutWeb.Layouts do
                       }
                     });
                 });
+              }
+              tryInit();
+            }
+          };
+
+          // CyberSourceMicroform hook: mounts CyberSource Flex Microform v2 iframes for
+          // secure card number and CVV entry. Reads captureContext JWT from data-capture-context.
+          // Server pushes "cybersource_tokenize" to trigger token creation; hook pushes
+          // "cybersource_pm_ready" or "cybersource_error" back to the LiveView.
+          Hooks.CyberSourceMicroform = {
+            mounted: function() {
+              var ctx = this.el.dataset.captureContext;
+              if (ctx) this._init(ctx);
+
+              var self = this;
+              this.handleEvent("cybersource_tokenize", function() {
+                if (!self._microform) {
+                  self.pushEvent("cybersource_error", { message: "Card form not ready. Please try again." });
+                  return;
+                }
+                var expVal = document.getElementById("cs-card-expiry");
+                var digits = expVal ? expVal.value.replace(/\D/g, "") : "";
+                var mm = digits.slice(0, 2);
+                var yy = digits.slice(2, 4);
+                var year = yy.length === 2 ? "20" + yy : yy;
+
+                self._microform.createToken({ expirationMonth: mm, expirationYear: year }, function(err, token) {
+                  if (err) {
+                    var msg = (err.details && err.details[0] && err.details[0].message) || err.message || "Card tokenization failed.";
+                    self.pushEvent("cybersource_error", { message: msg });
+                  } else {
+                    self.pushEvent("cybersource_pm_ready", { transient_token: token });
+                  }
+                });
+              });
+            },
+
+            _init: function(captureContext) {
+              var self = this;
+              function tryInit() {
+                if (typeof Flex === "undefined") { setTimeout(tryInit, 50); return; }
+                try {
+                  var flex = new Flex(captureContext);
+                  self._microform = flex.microform();
+
+                  var numberField = self._microform.createField("number", {
+                    placeholder: "0000 0000 0000 0000",
+                    styles: {
+                      input: { "font-family": "Inter, system-ui, sans-serif", "font-size": "14px", "color": "#111827" },
+                      ":focus": { "color": "#111827" },
+                      "::placeholder": { "color": "#9ca3af" }
+                    }
+                  });
+                  var cvvField = self._microform.createField("securityCode", {
+                    placeholder: "•••",
+                    styles: {
+                      input: { "font-family": "Inter, system-ui, sans-serif", "font-size": "14px", "color": "#111827" },
+                      ":focus": { "color": "#111827" },
+                      "::placeholder": { "color": "#9ca3af" }
+                    }
+                  });
+
+                  var numEl = document.getElementById("cs-number-container");
+                  var cvvEl = document.getElementById("cs-cvv-container");
+                  if (numEl) numberField.load(numEl);
+                  if (cvvEl) cvvField.load(cvvEl);
+                } catch(e) {
+                  console.error("[CyberSourceMicroform] init error", e);
+                }
               }
               tryInit();
             }

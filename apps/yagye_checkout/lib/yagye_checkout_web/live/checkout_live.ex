@@ -44,6 +44,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
   def handle_event("select_method", %{"method" => method}, socket) do
     socket = assign(socket, selected_method: method, error: nil, phone_error: nil)
     socket = maybe_fetch_fee(socket, method)
+    socket = maybe_init_cybersource(socket, method)
     {:noreply, socket}
   end
 
@@ -160,6 +161,16 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
     {:noreply, assign(socket, submitting: false, stripe_card_error: msg)}
   end
 
+  # CyberSource Microform tokenized successfully — proceed with card payment.
+  def handle_event("cybersource_pm_ready", %{"transient_token" => token}, socket) do
+    submit_card_cybersource(socket, token)
+  end
+
+  # CyberSource Microform tokenization error — show error and re-enable form.
+  def handle_event("cybersource_error", %{"message" => msg}, socket) do
+    {:noreply, assign(socket, submitting: false, cybersource_card_error: msg)}
+  end
+
   # Guard: ignore submit while a payment request is already in-flight.
   def handle_event("submit_checkout", _params, %{assigns: %{submitting: true}} = socket) do
     {:noreply, socket}
@@ -205,6 +216,14 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
              socket
              |> assign(stripe_card_error: nil)
              |> push_event("stripe_tokenize", %{})}
+
+          "card" when socket.assigns.card_psp == "cybersource" ->
+            # CyberSource Microform handles card entry — push event to hook to tokenize.
+            # The hook will call back with cybersource_pm_ready or cybersource_error.
+            {:noreply,
+             socket
+             |> assign(cybersource_card_error: nil)
+             |> push_event("cybersource_tokenize", %{})}
 
           "card" ->
             cn_raw = params["card_number"] || socket.assigns.card_number
@@ -940,6 +959,60 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
                                   </div>
                                 <% end %>
                               <% else %>
+                                <%= if @card_psp == "cybersource" do %>
+                                <%!-- CyberSource Flex Microform — card number and CVV are CyberSource-hosted iframes --%>
+                                <%= if is_nil(@cybersource_capture_context) do %>
+                                  <div class="co-sandbox-notice">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                    <span>Loading secure card form…</span>
+                                  </div>
+                                <% else %>
+                                  <div id="cybersource-microform"
+                                       phx-hook="CyberSourceMicroform"
+                                       phx-update="ignore"
+                                       data-capture-context={@cybersource_capture_context}>
+                                    <div class="co-field">
+                                      <label class="co-field-label">Card number</label>
+                                      <div id="cs-number-container" style="padding:10px 12px;border:1.5px solid #e5e7eb;border-radius:8px;background:#fff;min-height:40px;"></div>
+                                    </div>
+                                    <div class="co-card-row">
+                                      <div class="co-field">
+                                        <label class="co-field-label">Expiry</label>
+                                        <input id="cs-card-expiry" name="card_expiry" type="text" inputmode="numeric"
+                                          placeholder="MM/YY" maxlength="5" autocomplete="cc-exp"
+                                          class="co-input" />
+                                      </div>
+                                      <div class="co-field">
+                                        <label class="co-field-label">CVV</label>
+                                        <div id="cs-cvv-container" style="padding:10px 12px;border:1.5px solid #e5e7eb;border-radius:8px;background:#fff;min-height:40px;"></div>
+                                      </div>
+                                    </div>
+                                    <div class="co-field">
+                                      <label class="co-field-label">Name on card</label>
+                                      <input id="cs-card-name" name="card_name" type="text"
+                                        placeholder="JOHN DOE"
+                                        autocomplete="cc-name" style="text-transform:uppercase"
+                                        class="co-input" />
+                                    </div>
+                                  </div>
+                                  <%= if @cybersource_card_error do %>
+                                    <span class="co-error-text" style="margin-top:4px;">{@cybersource_card_error}</span>
+                                  <% end %>
+                                  <%= if not @simulation_mode and @checkout_mode == "sandbox" do %>
+                                    <div class="co-sandbox-notice" style="margin-top:8px;">
+                                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                      <div>
+                                        <p class="co-sandbox-title">CyberSource sandbox — use Visa test cards</p>
+                                        <div class="co-sandbox-cards">
+                                          <div><code>4111 1111 1111 1111</code> — Visa success</div>
+                                          <div><code>4000 0000 0000 0002</code> — Declined</div>
+                                        </div>
+                                        <p style="margin-top:4px;font-size:0.7rem;opacity:0.75">Expiry: any future date · CVV: any 3 digits · any name.</p>
+                                      </div>
+                                    </div>
+                                  <% end %>
+                                <% end %>
+                                <% else %>
                                 <%!-- Native card form — for future GhIPSS integration --%>
                                 <div class="co-field">
                                   <label class="co-field-label" for="card_number">Card number</label>
@@ -989,6 +1062,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
                                     <span class="co-error-text">{@card_errors["name"]}</span>
                                   <% end %>
                                 </div>
+                              <% end %>
                               <% end %>
                             </div>
                           <% end %>
@@ -1328,7 +1402,9 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
       stripe_pk: nil,
       bank_transfer_psp: nil,
       momo_psp: nil,
-      stripe_card_error: nil
+      stripe_card_error: nil,
+      cybersource_capture_context: nil,
+      cybersource_card_error: nil
     )
   end
 
@@ -1447,6 +1523,41 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
         {:noreply, assign(socket, submitting: false, error: "Card payment failed. Please check your details and try again.")}
     end
   end
+
+  defp submit_card_cybersource(socket, transient_token) do
+    %{assigns: %{session_public_id: sid,
+                  customer_email: email, customer_phone: cph, customer_name: name,
+                  submission_token: token, user_agent_hash: ua_hash}} = socket
+
+    attrs =
+      %{method: "card", transient_token: transient_token, submission_token: token}
+      |> maybe_put(:customer_email, email)
+      |> maybe_put(:customer_phone, cph)
+      |> maybe_put(:customer_name, name)
+      |> maybe_put(:user_agent_hash, ua_hash)
+      |> maybe_put(:client_ip, socket.assigns[:client_ip])
+
+    case CoreClient.pay_session(sid, attrs) do
+      {:ok, %{"payment_public_id" => pay_id}} ->
+        if connected?(socket), do: Process.send_after(self(), :poll, @poll_ms)
+        {:noreply, assign(socket, submitting: false, page_state: :processing, payment_public_id: pay_id, poll_count: 0, error: nil, cybersource_card_error: nil, processing_method: "card")}
+
+      {:error, _} ->
+        {:noreply, assign(socket, submitting: false, error: "Card payment failed. Please check your details and try again.")}
+    end
+  end
+
+  defp maybe_init_cybersource(%{assigns: %{card_psp: "cybersource", session_public_id: sid}} = socket, "card") when is_binary(sid) do
+    case CoreClient.get_card_capture_context(sid) do
+      {:ok, %{"capture_context" => ctx}} ->
+        assign(socket, cybersource_capture_context: ctx)
+
+      _ ->
+        assign(socket, cybersource_capture_context: nil, error: "Could not load secure card form. Please try again.")
+    end
+  end
+
+  defp maybe_init_cybersource(socket, _method), do: socket
 
   defp submit_bank_transfer(socket) do
     %{assigns: %{session_public_id: sid,

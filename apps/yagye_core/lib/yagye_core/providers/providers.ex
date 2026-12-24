@@ -5,6 +5,7 @@ defmodule YagyeCore.Providers do
 
   require Logger
 
+  alias YagyeCore.Payments.Adapters.CyberSourceAdapter
   alias YagyeCore.Providers.Schemas.{MerchantProviderConnection, Provider, ProviderCredential}
   alias YagyeCore.Repo
   alias YagyeCore.Routing
@@ -230,6 +231,30 @@ defmodule YagyeCore.Providers do
           acc
       end
     end)
+  end
+
+  # Creates a CyberSource Flex Microform session for a merchant's card PSP and
+  # returns the captureContext JWT needed to initialise the inline card iframe.
+  # Returns {:ok, capture_context_jwt} or {:error, reason}.
+  def create_card_capture_context(merchant_id, mode, origins) do
+    fake_payment = %{
+      mode: mode,
+      merchant_id: merchant_id,
+      method: "card",
+      currency: "GHS",
+      amount: 100,
+      metadata: %{}
+    }
+
+    with {:ok, {provider, credential, _}} <- get_provider_for_payment(fake_payment, []),
+         true <- provider.code == "cybersource" or {:error, :not_cybersource},
+         {:ok, capture_context} <-
+           CyberSourceAdapter.create_flex_session(credential, origins) do
+      {:ok, capture_context}
+    else
+      {:error, :not_cybersource} -> {:error, :provider_not_cybersource}
+      error -> error
+    end
   end
 
   def list_merchant_connections(merchant_id, mode \\ nil) do

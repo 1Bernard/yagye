@@ -28,6 +28,11 @@ defmodule YagyeCheckout.CoreClient do
     post("/internal/checkout/sessions/from-link", body)
   end
 
+  @doc "Creates a CyberSource Flex session and returns the captureContext JWT for Microform init."
+  def get_card_capture_context(session_public_id) do
+    get("/internal/checkout/sessions/#{session_public_id}/card-capture-context")
+  end
+
   @doc "Fetches the processing fee for a session + method combination. Safe — no records created."
   def fee_estimate(session_public_id, method) do
     get("/internal/checkout/sessions/#{session_public_id}/fee?method=#{URI.encode_www_form(method)}")

@@ -221,6 +221,35 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
     end
   end
 
+  # GET /internal/checkout/sessions/:public_id/card-capture-context
+  # Creates a CyberSource Flex session and returns the captureContext JWT for the
+  # checkout frontend to initialise Flex Microform (inline card entry iframes).
+  def card_capture_context(conn, %{"public_id" => public_id}) do
+    with {:ok, session} <- CheckoutSessions.get_session_by_public_id(public_id),
+         {:ok, capture_context} <-
+           Providers.create_card_capture_context(
+             session.merchant_id,
+             session.mode,
+             checkout_origins()
+           ) do
+      conn |> put_status(:ok) |> json(%{capture_context: capture_context})
+    else
+      {:error, :not_found} ->
+        conn |> put_status(:not_found) |> json(%{error: "not_found"})
+
+      {:error, reason} ->
+        Logger.error(
+          "[checkout] card_capture_context_failed session=#{public_id} reason=#{inspect(reason)}"
+        )
+
+        conn |> put_status(:unprocessable_entity) |> json(%{error: "capture_context_failed"})
+    end
+  end
+
+  defp checkout_origins do
+    Application.get_env(:yagye_core, :checkout_origins, ["https://pay.yagye.com"])
+  end
+
   # ── Helpers ──────────────────────────────────────────────────────────────────
 
   # Already open — proceed immediately.
@@ -351,6 +380,7 @@ defmodule YagyeCoreWeb.Controllers.Internal.CheckoutController do
       "customer_phone" => params["customer_phone"],
       "customer_name" => params["customer_name"],
       "payment_method_id" => params["payment_method_id"],
+      "transient_token" => params["transient_token"],
       "charge_bearer" => session.charge_bearer,
       "original_amount" => session.total_amount,
       "processing_fee_amount" => if(fee_amount > 0, do: fee_amount, else: nil)

@@ -201,6 +201,12 @@ defmodule YagyeCoreWeb.Router do
 
     post("/checkout/sessions/:public_id/complete", CheckoutController, :complete)
 
+    get(
+      "/checkout/sessions/:public_id/card-capture-context",
+      CheckoutController,
+      :card_capture_context
+    )
+
     # Compliance — portal ops view (read and write via service token)
     get(
       "/merchants/:merchant_id/beneficial-owners",
