@@ -52,6 +52,7 @@ config :yagye_core, :paystack_req_opts, plug: {Req.Test, :paystack_http}, retry:
 config :yagye_core, :stripe_req_opts, plug: {Req.Test, :stripe_http}, retry: false
 config :yagye_core, :visa_direct_req_opts, plug: {Req.Test, :visa_direct_http}, retry: false
 config :yagye_core, :visa_accept_req_opts, plug: {Req.Test, :visa_accept_http}, retry: false
+config :yagye_core, :cybersource_req_opts, plug: {Req.Test, :cybersource_http}, retry: false
 config :yagye_core, :scoring_req_opts, plug: YagyeCore.ScoringStub, retry: false
 
 # Disable RabbitMQ connection in tests — no broker required
