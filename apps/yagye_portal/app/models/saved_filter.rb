@@ -13,13 +13,15 @@ class SavedFilter < ApplicationRecord
   scope :shared, -> { where(shared_with_merchant: true) }
 
   def self.visible_to(user)
-    merchant_shared = user.merchant_code.present? ?
-      joins(:user).where(shared_with_merchant: true,
-                         users: { id: User.where.not(id: user.id)
-                                         .joins(:merchant_memberships)
-                                         .where(merchant_memberships: { merchant_code: user.merchant_code, state: "active" }) }) :
-      none
+    own = where(user: user)
 
-    where(user: user).or(merchant_shared)
+    return own unless user.merchant_code.present?
+
+    teammate_ids = User.joins(:merchant_memberships)
+                       .where.not(id: user.id)
+                       .where(merchant_memberships: { merchant_code: user.merchant_code, state: "active" })
+                       .select(:id)
+
+    own.or(where(shared_with_merchant: true, user_id: teammate_ids))
   end
 end

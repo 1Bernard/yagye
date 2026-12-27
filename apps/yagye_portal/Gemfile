@@ -98,6 +98,9 @@ gem "thruster", require: false
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
 gem "image_processing", ">= 2.0.3"
 
+# Active Storage S3 backend (Floci in dev/staging, real AWS S3 in production)
+gem "aws-sdk-s3", require: false
+
 group :development do
   gem "i18n-tasks"
   gem "dotenv-rails", "~> 3.1"

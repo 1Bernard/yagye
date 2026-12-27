@@ -22,8 +22,8 @@ Rails.application.configure do
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
-  # Store uploaded files on the local file system (see config/storage.yml for options).
-  config.active_storage.service = :local
+  # Floci in staging; switch to :amazon once real AWS S3 is provisioned (P22).
+  config.active_storage.service = ENV.fetch("ACTIVE_STORAGE_SERVICE", "floci").to_sym
 
   # All traffic arrives via an SSL-terminating reverse proxy in production.
   # Set PORTAL_DISABLE_SSL=true in Docker local dev (Thruster has no cert).

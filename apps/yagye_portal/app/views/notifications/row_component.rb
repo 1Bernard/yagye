@@ -42,6 +42,7 @@ module Notifications
       div(id: "notif-#{n.id}",
           style: "border-bottom:1px solid var(--border);") do
         a(href: notification_open_path(n),
+          data: n.event_type&.include?("export") ? { turbo: "false" } : {},
           style: "display:flex;gap:12px;padding:12px 16px;text-decoration:none;" \
                  "background:#{unread ? 'var(--notif-unread-bg,#f8faff)' : 'var(--card-bg)'};" \
                  "transition:background 120ms;") do

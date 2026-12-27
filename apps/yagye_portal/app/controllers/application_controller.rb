@@ -168,6 +168,14 @@ class ApplicationController < ActionController::Base
                 alert: "Your session expired. Please sign in again."
   end
 
+  # Decodes a SecureId-encoded param and raises RecordNotFound if invalid.
+  # Use for integer-PK models whose IDs are exposed in URLs.
+  def decode_id(model_class, param = params[:id])
+    record = SecureId.decode(model_class, param)
+    raise ActiveRecord::RecordNotFound unless record
+    record
+  end
+
   # Looks up a record by its primary key (UUID or string code) and verifies
   # merchant ownership. Raises RecordNotFound on missing or cross-merchant records.
   # Internal staff bypass the ownership check and see all records.

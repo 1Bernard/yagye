@@ -22,6 +22,7 @@ module Payments
       respond_to do |format|
         format.html do
           pagy, payments = pagy(@filtered, limit: 25)
+          saved = SavedFilter.visible_to(current_user).where(namespace: "Payments").order(created_at: :desc).to_a
           render Payments::IndexView.new(
             payments:           payments,
             pagy:               pagy,
@@ -35,9 +36,17 @@ module Payments
             mode_filter:        @is_ops ? normalize_ops_mode(params[:mode]) : nil,
             from:               params[:from],
             to:                 params[:to],
+            date_op:            params[:date_op],
+            date_last_n:        params[:date_last_n],
+            date_last_unit:     params[:date_last_unit],
+            currency_filter:    params[:currency],
+            risk_filter:        params[:risk],
+            amount_min:         params[:amount_min],
+            amount_max:         params[:amount_max],
             query:               params[:q],
             payments_stream_key: payments_stream_key,
-            filters_conditions:  f[:vqb_conditions]
+            filters_conditions:  f[:vqb_conditions],
+            saved_filters:       saved
           )
         end
         format.csv do
@@ -46,13 +55,7 @@ module Payments
         end
         format.xlsx do
           return redirect_to payments_path, alert: "Export not permitted." unless @can_export
-          return redirect_to payments_path, alert: "Too many rows for Excel export — use CSV for large datasets." if @filtered.count > 2_000
-          send_export_data(Exports::ExcelExport, @filtered.limit(2_000), XLSX_TYPE, "xlsx")
-        end
-        format.pdf do
-          return redirect_to payments_path, alert: "Export not permitted." unless @can_export
-          return redirect_to payments_path, alert: "Too many rows for PDF export — use CSV for large datasets." if @filtered.count > 2_000
-          send_export_data(Exports::PdfExport, @filtered.limit(2_000), "application/pdf", "pdf")
+          send_export_data(Exports::ExcelExport, @filtered, XLSX_TYPE, "xlsx")
         end
       end
     end
@@ -237,7 +240,9 @@ module Payments
     end
 
     def filters
-      base = params.permit(:status, :q, :from, :to, :provider, :method, :mode, :currency).to_h.symbolize_keys
+      base = params.permit(:status, :q, :from, :to, :provider, :method, :mode, :currency,
+                           :date_op, :date_last_n, :date_last_unit, :risk, :amount_min, :amount_max)
+                   .to_h.symbolize_keys
       vqb  = params[:filters].present? ? params[:filters].map { |f| f.permit(:field, :op, :value).to_h } : []
       base.merge(vqb_conditions: vqb)
     end

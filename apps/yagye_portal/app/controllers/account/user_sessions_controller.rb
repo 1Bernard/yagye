@@ -6,7 +6,8 @@ module Account
     def revoke
       authorize :settings, :update?
 
-      session_record = current_user.user_sessions.find_by(id: params[:id])
+      session_record = decode_id(UserSession)
+      session_record = nil unless session_record&.user_id == current_user.id
 
       if session_record && !current_session?(session_record)
         session_record.revoke!

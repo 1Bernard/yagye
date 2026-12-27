@@ -309,6 +309,11 @@ services:
       LLM_PROVIDER: "groq"
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       RECEIPT_BASE_URL: http://localhost:4010
+      # Active Storage → Floci (S3-compatible). AWS_S3_HOST must be the Docker
+      # service name so the portal process (and SolidQueue jobs) can reach Floci.
+      AWS_S3_HOST: floci
+      AWS_S3_PORT: "4566"
+      PORTAL_S3_BUCKET: yagye-portal-exports
       # Rewrite Core's internal Floci presigned URLs for browser-facing client PUTs
       # (KYB documents etc.) — must be host-accessible.
       S3_PRESIGNED_URL_HOST: http://localhost:4566
@@ -493,6 +498,7 @@ services:
         aws --endpoint-url http://floci:4566 s3 mb s3://yagye-lake-silver --region us-east-1 2>/dev/null || true
         aws --endpoint-url http://floci:4566 s3 mb s3://yagye-lake-gold --region us-east-1 2>/dev/null || true
         aws --endpoint-url http://floci:4566 s3 mb s3://yagye-ml-models --region us-east-1 2>/dev/null || true
+        aws --endpoint-url http://floci:4566 s3 mb s3://yagye-portal-exports --region us-east-1 2>/dev/null || true
         if ! aws --endpoint-url http://floci:4566 kms list-aliases --region us-east-1 --query "Aliases[?AliasName=='alias/yagye-kyb-dev'].AliasName" --output text 2>/dev/null | grep -q yagye-kyb-dev; then
           KEY=$$(aws --endpoint-url http://floci:4566 kms create-key --region us-east-1 --description 'Yagye KYB dev key' --query 'KeyMetadata.KeyId' --output text 2>/dev/null)
           if [ -n "$$KEY" ]; then

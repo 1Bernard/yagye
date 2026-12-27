@@ -41,11 +41,18 @@ module Payments
           scoped = scoped.where(portal_payments: { mode: Payment::TEST_MODES })
         end
       end
-      scoped = scoped.by_status(filters[:status])         if filters[:status].present?
-      scoped = scoped.search_ref(filters[:q])             if filters[:q].present?
-      scoped = scoped.where(portal_payments: { currency: filters[:currency] })       if filters[:currency].present?
-      scoped = scoped.where(portal_payments: { provider: filters[:provider] })       if filters[:provider].present?
-      scoped = scoped.where(portal_payments: { payment_method: filters[:method] })   if filters[:method].present?
+      scoped = scoped.by_status(filters[:status])                                         if filters[:status].present?
+      scoped = scoped.search_ref(filters[:q])                                            if filters[:q].present?
+      scoped = scoped.where(portal_payments: { currency: filters[:currency] })           if filters[:currency].present?
+      scoped = scoped.where(portal_payments: { provider: filters[:provider] })           if filters[:provider].present?
+      scoped = scoped.where(portal_payments: { payment_method: filters[:method] })       if filters[:method].present?
+      scoped = scoped.where(portal_payments: { risk_decision: filters[:risk] })          if filters[:risk].present?
+      if filters[:amount_min].present?
+        scoped = scoped.where("portal_payments.amount >= ?", (filters[:amount_min].to_f * 100).round)
+      end
+      if filters[:amount_max].present?
+        scoped = scoped.where("portal_payments.amount <= ?", (filters[:amount_max].to_f * 100).round)
+      end
       scoped = apply_date_window(scoped, filters)
       scoped.recent
     end
@@ -53,15 +60,24 @@ module Payments
     private
 
     def apply_date_window(scope, filters)
-      from_scope = filter_date(scope, :from, filters[:from])
-      to_scope   = filter_date(from_scope, :to, filters[:to])
-
-      # Enforce a default floor so the query is always bounded.
-      # Ops users can widen this via the date picker; we never scan all records silently.
-      if filters[:from].blank? && filters[:to].blank?
-        to_scope.where("portal_payments.created_at >= ?", DEFAULT_WINDOW_DAYS.days.ago.beginning_of_day)
+      case filters[:date_op].to_s
+      when "last"
+        n    = filters[:date_last_n].to_i.clamp(1, 999)
+        unit = filters[:date_last_unit].presence_in(%w[days weeks months]) || "days"
+        scope.where("portal_payments.created_at >= ?", n.send(unit).ago.beginning_of_day)
+      when "on_or_after"
+        filter_date(scope, :from, filters[:from])
+      when "before_or_on"
+        filter_date(scope, :to, filters[:to])
       else
-        to_scope
+        # "between" and default (blank) both use from/to with a default floor
+        from_scope = filter_date(scope, :from, filters[:from])
+        to_scope   = filter_date(from_scope, :to, filters[:to])
+        if filters[:from].blank? && filters[:to].blank?
+          to_scope.where("portal_payments.created_at >= ?", DEFAULT_WINDOW_DAYS.days.ago.beginning_of_day)
+        else
+          to_scope
+        end
       end
     end
 

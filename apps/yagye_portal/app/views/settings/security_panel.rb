@@ -370,7 +370,7 @@ module Settings
         if current
           span(class: "#{BADGE} #{STATUS_SUCCESS} flex-shrink-0") { plain "Current session" }
         elsif session
-          form(action: settings_revoke_session_path(session.id), method: "post",
+          form(action: settings_revoke_session_path(SecureId.encode(session)), method: "post",
                data: { turbo_method: "delete" }) do
             input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
             button(type: "submit",

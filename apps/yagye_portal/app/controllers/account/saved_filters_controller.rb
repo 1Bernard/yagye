@@ -22,7 +22,8 @@ module Account
     def destroy
       authorize :settings, :update?
 
-      filter = current_user.saved_filters.find(params[:id])
+      filter = decode_id(SavedFilter)
+      raise ActiveRecord::RecordNotFound unless filter.user_id == current_user.id
       filter.destroy!
 
       redirect_back_or_to root_path, notice: "Filter removed."

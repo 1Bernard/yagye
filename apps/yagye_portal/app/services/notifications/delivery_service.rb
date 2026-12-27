@@ -155,9 +155,12 @@ module Notifications
       stream  = "#{STREAM_PREFIX}#{user.id}"
       unread  = PortalNotification.for_user(user).unread.count
 
-      # Use ActionController::Base (not ApplicationController) — Devise helpers on
-      # ApplicationController need a Warden proxy which isn't present in job context.
-      renderer = ActionController::Base
+      # Use ActionController::Base.renderer (not the class directly) so the
+      # renderer has url_options/default_url_options available for route helpers.
+      # Devise helpers on ApplicationController need Warden, so we stay on Base.
+      renderer = ActionController::Base.renderer.new(
+        http_host: Rails.application.routes.default_url_options[:host] || "localhost"
+      )
 
       badge_html = renderer.render(Notifications::BadgeComponent.new(unread_count: unread))
       Turbo::StreamsChannel.broadcast_replace_to(stream, target: "notif-bell", html: badge_html)

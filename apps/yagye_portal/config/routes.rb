@@ -46,9 +46,12 @@ Rails.application.routes.draw do
 
   # ── Payments domain ──────────────────────────────────────────────────────
   scope module: "payments" do
-    get "payments",          to: "transactions#index",  as: :payments
-    get "payments/filter",   to: "transactions#filter", as: :filter_payments
-    get "payments/:id",      to: "transactions#show",   as: :payment
+    get  "payments",                       to: "transactions#index",  as: :payments
+    get  "payments/filter",                to: "transactions#filter", as: :filter_payments
+    get  "payments/exports/new",           to: "exports#new",         as: :new_payments_export
+    post "payments/exports",               to: "exports#create",      as: :payments_exports
+    get  "payments/exports/:id/download",  to: "exports#download",    as: :download_payments_export
+    get  "payments/:id",                   to: "transactions#show",   as: :payment
     get   "disputes",          to: "disputes#index",  as: :disputes
     get   "disputes/filter",   to: "disputes#filter", as: :filter_disputes
     get   "disputes/:id",              to: "disputes#show",            as: :dispute

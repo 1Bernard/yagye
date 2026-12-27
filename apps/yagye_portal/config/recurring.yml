@@ -33,3 +33,8 @@ production:
     class: Merchants::InsightsRefreshJob
     queue: background
     schedule: at 5am every day
+
+  prune_portal_exports:
+    class: Payments::PruneExportsJob
+    queue: background
+    schedule: every hour at minute 45

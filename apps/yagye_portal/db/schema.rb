@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_210002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_220001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -273,6 +273,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_210002) do
     t.index ["deleted_at"], name: "index_portal_email_blocklists_on_deleted_at"
     t.index ["merchant_code", "email"], name: "idx_portal_email_blocklists_unique_active", unique: true, where: "(deleted_at IS NULL)"
     t.index ["merchant_code"], name: "index_portal_email_blocklists_on_merchant_code"
+  end
+
+  create_table "portal_exports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.text "merchant_code", null: false
+    t.text "namespace", default: "payments", null: false
+    t.text "format", null: false
+    t.text "status", default: "pending", null: false
+    t.integer "row_count"
+    t.text "error_message"
+    t.jsonb "filters", default: {}, null: false
+    t.datetime "expires_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["merchant_code", "created_at"], name: "index_portal_exports_on_merchant_code_and_created_at"
+    t.index ["user_id", "status"], name: "index_portal_exports_on_user_id_and_status"
+    t.index ["user_id"], name: "index_portal_exports_on_user_id"
   end
 
   create_table "portal_ip_allowlists", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -767,6 +784,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_210002) do
   add_foreign_key "merchant_memberships", "users"
   add_foreign_key "merchant_memberships", "users", column: "invited_by_id"
   add_foreign_key "passkey_credentials", "users"
+  add_foreign_key "portal_exports", "users"
   add_foreign_key "portal_notifications", "users"
   add_foreign_key "portal_payments", "portal_settlements", column: "settlement_code", primary_key: "settlement_code", on_delete: :nullify
   add_foreign_key "role_assignment_requests", "users", column: "requested_by_id"

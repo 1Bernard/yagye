@@ -47,7 +47,7 @@ module Payments
     def right_column
       div(class: "flex flex-col gap-5") do
         timeline_card
-        receipt_card if @payment.core_payment_id.present?
+        receipt_card if @payment.core_payment_id.present? && %w[paid refunded disputed].include?(@payment.status)
         actions_card if (@can_refund || @can_simulate_dispute) && @payment.status == "paid"
         customer_payments_card if @other_payments.any?
       end

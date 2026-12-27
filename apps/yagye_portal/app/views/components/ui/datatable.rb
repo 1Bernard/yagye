@@ -36,10 +36,11 @@ module UI
       @empty_title   = empty_title
       @empty_icon    = empty_icon
       @empty_cta     = empty_cta
-      @columns       = []
-      @actions       = nil
-      @header_block  = nil
-      @footer_block  = nil
+      @columns          = []
+      @actions          = nil
+      @header_block     = nil
+      @sub_header_block = nil
+      @footer_block     = nil
     end
 
     # TABLE_CARD has overflow-hidden for rounded corners; we swap it for overflow-x-auto +
@@ -53,19 +54,22 @@ module UI
 
       if @pagy
         div(class: SCROLL_CARD) do
-          card_header if @header_block
+          card_header    if @header_block
+          render_sub_header if @sub_header_block
           render_table
           render UI::Pagination.new(pagy: @pagy, class: PAGINATION_TFOOT)
         end
       elsif @has_more && @load_more_url
         div(class: SCROLL_CARD) do
-          card_header if @header_block
+          card_header    if @header_block
+          render_sub_header if @sub_header_block
           render_table
           cursor_footer
         end
-      elsif @header_block
+      elsif @header_block || @sub_header_block
         div(class: SCROLL_CARD) do
-          card_header
+          card_header    if @header_block
+          render_sub_header if @sub_header_block
           render_table
         end
       else
@@ -75,6 +79,11 @@ module UI
 
     def header(&block)
       @header_block = block
+      nil
+    end
+
+    def sub_header(&block)
+      @sub_header_block = block
       nil
     end
 
@@ -114,6 +123,10 @@ module UI
       div(class: "flex items-center justify-between px-5 py-3.5 border-b border-gray-100") do
         @header_block.call
       end
+    end
+
+    def render_sub_header
+      @sub_header_block.call
     end
 
     def render_table

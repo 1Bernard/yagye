@@ -53,7 +53,7 @@ class ApiKeyEventsConsumer < ApplicationConsumer
       event_type:      "api_key_created",
       title:           "New API key generated",
       body:            body,
-      link:            "/developers",
+      link:            "/developers?tab=api_keys",
       metadata:        { key_id: evt.key_id },
       mode:            evt.mode,
       urgency:         "info",

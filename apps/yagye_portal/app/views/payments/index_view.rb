@@ -7,8 +7,10 @@ module Payments
     def initialize(payments:, pagy:, stats: {}, show_merchant: false,
                    can_view_pii: false, can_export: false,
                    status_filter: nil, method_filter: nil, provider_filter: nil,
-                   mode_filter: nil, from: nil, to: nil, query: nil,
-                   payments_stream_key: nil, filters_conditions: nil)
+                   mode_filter: nil, from: nil, to: nil,
+                   date_op: nil, date_last_n: nil, date_last_unit: nil,
+                   currency_filter: nil, risk_filter: nil, amount_min: nil, amount_max: nil,
+                   query: nil, payments_stream_key: nil, filters_conditions: nil, saved_filters: [])
       @payments            = payments
       @pagy                = pagy
       @stats               = stats
@@ -21,9 +23,17 @@ module Payments
       @mode_filter         = mode_filter
       @from                = from
       @to                  = to
+      @date_op             = date_op
+      @date_last_n         = date_last_n
+      @date_last_unit      = date_last_unit
+      @currency_filter     = currency_filter
+      @risk_filter         = risk_filter
+      @amount_min          = amount_min
+      @amount_max          = amount_max
       @query               = query
       @payments_stream_key = payments_stream_key
       @filters_conditions  = Array(filters_conditions)
+      @saved_filters       = Array(saved_filters)
     end
 
     def view_template
@@ -88,6 +98,7 @@ module Payments
 
       render UI::Datatable.new(records: @payments, pagy: @pagy, empty_message: empty_message) do |t|
         t.header { toolbar_content }
+        t.sub_header { active_filter_chips }
 
         t.column("#", class: "text-gray-400 tabular-nums text-right w-8") do |_, i|
           plain((offset + i + 1).to_s)
@@ -196,82 +207,152 @@ module Payments
     # ── Toolbar ───────────────────────────────────────────────────────────────
 
     def toolbar_content
-      vqb_active   = @filters_conditions.any? { |c| c["field"].present? || c[:field].present? }
-      filter_count = [ @status_filter.present?, @method_filter.present?,
-                       @from.present?, @to.present?, vqb_active ].count(true)
-
-      form(action: payments_path, method: "get",
-           data: { controller: "filter-form", filter_form_target: "form" }) do
-        input(type: "hidden", name: "mode", value: @mode_filter) if @mode_filter.present?
-        div(class: FILTER_SEARCH_WRAP) do
-          span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
-            render UI::Icon.new(:search, class: "w-full h-full")
+      div(class: "flex items-center gap-2 flex-1 min-w-0") do
+        form(action: payments_path, method: "get",
+             class: "flex-shrink-0",
+             data: { controller: "filter-form", filter_form_target: "form" }) do
+          input(type: "hidden", name: "mode", value: @mode_filter) if @mode_filter.present?
+          div(class: FILTER_SEARCH_WRAP) do
+            span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
+              render UI::Icon.new(:search, class: "w-full h-full")
+            end
+            input(type: "search", name: "q", value: @query,
+                  placeholder: "Search reference or customer…",
+                  class: FILTER_SEARCH_INPUT)
           end
-          input(type: "search", name: "q", value: @query,
-                placeholder: "Search reference or customer…",
-                class: FILTER_SEARCH_INPUT)
+        end
+
+        if @saved_filters.any?
+          div(class: "h-4 w-px bg-gray-200 flex-shrink-0")
+          div(class: "flex items-center gap-1.5 flex-wrap min-w-0") do
+            @saved_filters.each { |sf| saved_view_chip(sf) }
+          end
         end
       end
 
-      div(class: "flex items-center gap-2") do
+      div(class: "flex items-center gap-2 flex-shrink-0") do
         export_dropdown if @can_export
-        filter_btn(filter_count)
+        render UI::FilterPopover.new(
+          action:         payments_path,
+          status:         @status_filter,
+          method:         @method_filter,
+          provider:       @provider_filter,
+          from:           @from,
+          to:             @to,
+          date_op:        @date_op,
+          date_last_n:    @date_last_n,
+          date_last_unit: @date_last_unit,
+          currency:       @currency_filter,
+          risk:           @risk_filter,
+          amount_min:     @amount_min,
+          amount_max:     @amount_max,
+          query:          @query,
+          mode:           @mode_filter,
+          vqb_conditions: @filters_conditions,
+          show_advanced:  @show_merchant,
+          merchant:       !@show_merchant,
+          saved_filters:  @saved_filters
+        )
+      end
+    end
+
+    def saved_view_chip(sf)
+      filter_params = sf.filters.symbolize_keys.merge(@query.present? ? { q: @query } : {})
+      is_active     = sf.filters.any? && sf.filters.all? { |k, v| params[k.to_s].to_s == v.to_s }
+
+      div(class: "inline-flex items-center h-8 pl-3 pr-1 rounded-[9px] border text-[12.5px] font-medium " \
+                 "transition-colors flex-shrink-0 max-w-[160px] " \
+                 "#{is_active ? 'border-gray-400 text-gray-900 bg-white' : 'border-gray-200 text-gray-600 bg-white hover:border-gray-400 hover:text-gray-800'}") do
+        a(href: payments_path(filter_params),
+          class: "truncate no-underline text-inherit leading-none") do
+          plain sf.name
+        end
+        a(href: settings_remove_saved_filter_path(SecureId.encode(sf)),
+          data: { turbo_method: "delete", turbo_confirm: "Remove \"#{sf.name}\"?" },
+          class: "ml-1.5 flex w-5 h-5 items-center justify-center rounded-[5px] flex-shrink-0 " \
+                 "text-gray-300 hover:text-gray-500 hover:bg-gray-100 transition-colors no-underline") do
+          span(class: "flex w-[9px] h-[9px]") { render UI::Icon.new(:x, class: "w-full h-full") }
+        end
       end
     end
 
     def export_dropdown
-      base = { q: @query, status: @status_filter, method: @method_filter,
-               from: @from, to: @to, mode: @mode_filter }.reject { |_, v| v.blank? }
+      export_params = {
+        mode:          @mode_filter,
+        status:        @status_filter,
+        method:        @method_filter,
+        provider:      @provider_filter,
+        from:          @from,
+        to:            @to,
+        date_op:       @date_op,
+        date_last_n:   @date_last_n,
+        date_last_unit: @date_last_unit,
+        currency:      @currency_filter,
+        risk:          @risk_filter,
+        amount_min:    @amount_min,
+        amount_max:    @amount_max
+      }.reject { |_, v| v.blank? }
 
-      div(class: "relative", data: { controller: "dropdown" }) do
-        button(type: "button",
-               class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
-                      "text-[12.5px] font-medium text-gray-600 bg-white cursor-pointer transition-colors " \
-                      "hover:border-gray-400 hover:text-gray-800",
-               data: { action: "click->dropdown#toggle" }) do
-          render UI::Icon.new(:download, class: "w-3 h-3")
-          plain "Export"
-          render UI::Icon.new(:chev, class: "w-3 h-3 ml-px text-gray-400")
-        end
-        div(class: "#{DROPDOWN_MENU} top-full mt-1 right-0 min-w-[170px]",
-            data: { dropdown_target: "menu" }) do
-          p(class: DROPDOWN_TITLE) { plain "Export as" }
-          a(href: payments_path(base.merge(format: :csv)),  class: DROPDOWN_ITEM) do
-            render UI::Icon.new(:file, class: ICON_SM)
-            plain "CSV"
-          end
-          a(href: payments_path(base.merge(format: :xlsx)), class: DROPDOWN_ITEM) do
-            render UI::Icon.new(:file, class: ICON_SM)
-            plain "Excel (.xlsx)"
-          end
-          a(href: payments_path(base.merge(format: :pdf)),  class: DROPDOWN_ITEM) do
-            render UI::Icon.new(:file, class: ICON_SM)
-            plain "PDF"
-          end
-        end
+      a(href: new_payments_export_path(export_params),
+        data: { turbo_frame: "modal-frame" },
+        class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
+               "text-[12.5px] font-medium text-gray-600 bg-white cursor-pointer transition-colors " \
+               "no-underline hover:border-gray-400 hover:text-gray-800") do
+        render UI::Icon.new(:download, class: "w-3 h-3")
+        plain "Export"
       end
     end
 
-    def filter_btn(filter_count)
-      a(href: filter_payments_path(q: @query, status: @status_filter,
-                                   method: @method_filter, provider: @provider_filter,
-                                   from: @from, to: @to,
-                                   filters: @filters_conditions.presence),
-        class: "inline-flex items-center gap-[5px] px-3 h-8 border rounded-[9px] " \
-               "text-[12.5px] font-medium bg-white cursor-pointer transition-colors no-underline " \
-               "#{filter_count > 0 ? 'border-gray-400 text-gray-900' : 'border-gray-200 text-gray-600'} " \
-               "hover:border-gray-400",
-        data: { turbo_frame: "drawer-frame" }) do
-        render UI::Icon.new(:filter, class: "w-3 h-3")
-        plain "Filters"
-        if filter_count > 0
-          span(class: "ml-[2px] inline-flex items-center justify-center w-4 h-4 rounded-full " \
-                      "text-white text-[9px] font-bold leading-none",
-               style: "background:#{BRAND}") do
-            plain filter_count.to_s
-          end
-        end
-      end
+    def active_filter_chips
+      render UI::FilterActiveChips.new(
+        status:         @status_filter,
+        method:         @method_filter,
+        provider:       @provider_filter,
+        from:           @from,
+        to:             @to,
+        date_op:        @date_op,
+        date_last_n:    @date_last_n,
+        date_last_unit: @date_last_unit,
+        currency:       @currency_filter,
+        risk:           @risk_filter,
+        amount_min:     @amount_min,
+        amount_max:     @amount_max,
+        vqb_conditions: @filters_conditions,
+        remove_hrefs:   chip_remove_hrefs
+      )
+    end
+
+    def chip_remove_hrefs
+      base = { q: @query, mode: @mode_filter }.reject { |_, v| v.blank? }
+      all  = base.merge(
+        status:         @status_filter,
+        method:         @method_filter,
+        provider:       @provider_filter,
+        from:           @from,
+        to:             @to,
+        date_op:        @date_op,
+        date_last_n:    @date_last_n,
+        date_last_unit: @date_last_unit,
+        currency:       @currency_filter,
+        risk:           @risk_filter,
+        amount_min:     @amount_min,
+        amount_max:     @amount_max,
+        filters:        @filters_conditions.presence
+      ).reject { |_, v| v.blank? }
+
+      without = ->(omit) { payments_path(all.reject { |k, _| Array(omit).include?(k) }) }
+
+      {
+        status:   without.call(:status),
+        method:   without.call(:method),
+        provider: without.call(:provider),
+        date:     without.call(%i[from to date_op date_last_n date_last_unit]),
+        currency: without.call(:currency),
+        risk:     without.call(:risk),
+        amount:   without.call(%i[amount_min amount_max]),
+        advanced: without.call(:filters),
+        clear:    payments_path(base)
+      }
     end
 
     def mode_segmented_control

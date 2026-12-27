@@ -28,8 +28,8 @@ Rails.application.configure do
   # Change to :null_store to avoid any caching.
   config.cache_store = :memory_store
 
-  # Store uploaded files on the local file system (see config/storage.yml for options).
-  config.active_storage.service = :local
+  # Store uploaded files in Floci (local S3 emulator on port 4566).
+  config.active_storage.service = :floci
 
   # Open emails in the browser via letter_opener. In staging/production swap to
   # :smtp and set SMTP_* env vars (or use Postmark/Resend action_mailer adapter).

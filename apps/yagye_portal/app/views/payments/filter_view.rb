@@ -21,10 +21,11 @@ module Payments
     ].freeze
 
     PROVIDERS = [
-      [ "All providers",    ""           ],
-      [ "MTN MoMo",         "mtn_momo"   ],
-      [ "Telecel Cash",     "telecel"    ],
-      [ "AirtelTigo Money", "airteltigo" ]
+      [ "All providers",    ""                    ],
+      [ "MTN MoMo",         "mtn_momo_gh"         ],
+      [ "Telecel Cash",     "telecel_cash_gh"      ],
+      [ "AirtelTigo Money", "airteltigo_money_gh"  ],
+      [ "Simulator",        "simulator"            ]
     ].freeze
 
     CURRENCIES = [
@@ -186,7 +187,7 @@ module Payments
           data: { turbo_frame: "_top" }) do
           plain sf.name
         end
-        a(href: settings_remove_saved_filter_path(sf.id),
+        a(href: settings_remove_saved_filter_path(SecureId.encode(sf)),
           data: { turbo_method: "delete", turbo_frame: "_top",
                   turbo_confirm: "Remove \"#{sf.name}\"?" },
           title: "Delete saved view",
