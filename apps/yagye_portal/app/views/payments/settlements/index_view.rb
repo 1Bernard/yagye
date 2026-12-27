@@ -231,17 +231,14 @@ module Payments
 
       def active_filter_chips
         chips = []
+        base = { q: @query, state: @state_filter, mode: @mode_filter }.compact_blank
         if @from.present? || @to.present?
-          label = [ @from, @to ].compact.join(" – ")
-          chips << { label: "Value date", value: label, key: :from }
+          chips << { label: "Value date", value: [ @from, @to ].compact.join(" – "),
+                     remove_path: settlements_path(base) }
         end
         return if chips.empty?
 
-        render UI::FilterActiveChips.new(
-          chips:     chips,
-          base_path: settlements_path,
-          params:    { q: @query, state: @state_filter, mode: @mode_filter }
-        )
+        render UI::FilterActiveChips.new(chips: chips, clear_path: settlements_path(base))
       end
 
       def state_tabs

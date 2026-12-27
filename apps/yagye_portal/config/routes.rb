@@ -101,8 +101,10 @@ Rails.application.routes.draw do
 
   # ── Merchants domain (ops — policy-gated) ────────────────────────────────
   scope module: "merchants" do
-    get   "merchants",                              to: "merchants#index",              as: :merchants
-    get   "merchants/filter",                       to: "merchants#filter",             as: :filter_merchants
+    get   "merchants",                              to: "merchants#index",                as: :merchants
+    get   "merchants/exports/new",                 to: "merchants/exports#new",         as: :new_merchants_export
+    post  "merchants/exports",                     to: "merchants/exports#create",      as: :merchants_exports_create
+    get   "merchants/exports/:id/download",        to: "merchants/exports#download",    as: :download_merchants_export
     get   "merchants/:id",                         to: "merchants#show",               as: :merchant
     patch "merchants/:id",                         to: "merchants#update"
     post  "merchants/:id/assign-reviewer",          to: "merchants#assign_reviewer",    as: :assign_reviewer_merchant
@@ -131,8 +133,10 @@ Rails.application.routes.draw do
 
   # ── Compliance domain (ops — policy-gated) ───────────────────────────────
   scope module: "compliance" do
-    get  "kyb-reviews",                                            to: "kyb_reviews#index",           as: :kyb_reviews
-    get  "kyb-reviews/filter",                                     to: "kyb_reviews#filter",          as: :filter_kyb_reviews
+    get  "kyb-reviews",                                            to: "kyb_reviews#index",             as: :kyb_reviews
+    get  "kyb-reviews/exports/new",                               to: "kyb_reviews/exports#new",       as: :new_kyb_reviews_export
+    post "kyb-reviews/exports",                                   to: "kyb_reviews/exports#create",    as: :kyb_reviews_exports_create
+    get  "kyb-reviews/exports/:id/download",                      to: "kyb_reviews/exports#download",  as: :download_kyb_reviews_export
     get  "kyb-reviews/:id",                                        to: "kyb_reviews#show",            as: :kyb_review
     post "kyb-reviews/:id/approve",                                to: "kyb_reviews#approve",         as: :approve_kyb_review
     post "kyb-reviews/:id/reject",                                 to: "kyb_reviews#reject",          as: :reject_kyb_review
@@ -442,7 +446,6 @@ Rails.application.routes.draw do
   # ── Checkout / Payment links (P16) ──────────────────────────────────────────
   scope module: "checkout" do
     get  "payment-links",                    to: "payment_links#index",      as: :payment_links
-    get  "payment-links/filter",             to: "payment_links#filter",     as: :filter_payment_links
     get  "payment-links/new",                to: "payment_links#new",        as: :new_payment_link
     post "payment-links",                    to: "payment_links#create"
     get  "payment-links/:id",                to: "payment_links#show",       as: :payment_link
@@ -487,9 +490,7 @@ Rails.application.routes.draw do
   # ── Analytics (merchant + ops) ──────────────────────────────────────────
   scope module: "analytics" do
     get "analytics/fee-statement",               to: "analytics#fee_statement",               as: :analytics_fee_statement
-    get "analytics/fee-statement/filter",        to: "analytics#filter_fee_statement",        as: :filter_analytics_fee_statement
     get "analytics/provider-performance",        to: "analytics#provider_performance",        as: :analytics_provider_performance
-    get "analytics/provider-performance/filter", to: "analytics#filter_provider_performance", as: :filter_analytics_provider_performance
   end
 
   # ── AI Analytics Chatbot ──────────────────────────────────────────────────

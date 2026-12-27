@@ -383,17 +383,14 @@ module Payments
 
       def holds_filter_chips
         chips = []
+        base = { q: @q, state: @state_filter }.compact_blank
         if @from.present? || @to.present?
-          label = [ @from, @to ].compact.join(" – ")
-          chips << { label: "Date", value: label, key: :from }
+          chips << { label: "Date", value: [ @from, @to ].compact.join(" – "),
+                     remove_path: reserves_path(base) }
         end
         return if chips.empty?
 
-        render UI::FilterActiveChips.new(
-          chips:     chips,
-          base_path: reserves_path,
-          params:    { q: @q, state: @state_filter }
-        )
+        render UI::FilterActiveChips.new(chips: chips, clear_path: reserves_path(base))
       end
 
       def hold_row(h)

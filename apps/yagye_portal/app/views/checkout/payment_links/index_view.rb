@@ -30,6 +30,7 @@ module Checkout
           end
         end
 
+        active_status_tabs
         if @links.empty? && @query.blank? && @active_filter.blank?
           empty_state
         elsif @view == "grid"
@@ -42,14 +43,24 @@ module Checkout
 
     private
 
+    # ── Status tabs ───────────────────────────────────────────────────────────
+
+    def active_status_tabs
+      base = { q: @query, view: @view }.compact_blank
+      render UI::Tabs.new do |t|
+        t.tab "All",      href: payment_links_path(base),                               active: @active_filter.blank?
+        t.tab "Active",   href: payment_links_path(base.merge(active: "true")),        active: @active_filter == "true"
+        t.tab "Inactive", href: payment_links_path(base.merge(active: "false")),       active: @active_filter == "false"
+      end
+    end
+
     # ── Toolbar ───────────────────────────────────────────────────────────────
 
     def toolbar_content
-      filter_count = [ @active_filter.present? ].count(true)
-
       form(action: payment_links_path, method: "get",
            data: { controller: "filter-form", filter_form_target: "form" }) do
-        input(type: "hidden", name: "view", value: @view)
+        input(type: "hidden", name: "view",   value: @view)
+        input(type: "hidden", name: "active", value: @active_filter) if @active_filter.present?
         div(class: FILTER_SEARCH_WRAP) do
           span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
             render UI::Icon.new(:search, class: "w-full h-full")
@@ -61,27 +72,7 @@ module Checkout
       end
 
       div(class: "flex items-center gap-2") do
-        filter_btn(filter_count)
         view_toggle
-      end
-    end
-
-    def filter_btn(filter_count)
-      a(href: filter_payment_links_path(q: @query, active: @active_filter, view: @view),
-        class: "inline-flex items-center gap-[5px] px-3 h-8 border rounded-[9px] " \
-               "text-[12.5px] font-medium bg-white cursor-pointer transition-colors no-underline " \
-               "#{filter_count > 0 ? 'border-gray-400 text-gray-900' : 'border-gray-200 text-gray-600'} " \
-               "hover:border-gray-400",
-        data: { turbo_frame: "drawer-frame" }) do
-        render UI::Icon.new(:filter, class: "w-3 h-3")
-        plain "Filters"
-        if filter_count > 0
-          span(class: "ml-[2px] inline-flex items-center justify-center w-4 h-4 rounded-full " \
-                      "text-white text-[9px] font-bold leading-none",
-               style: "background:#{BRAND}") do
-            plain filter_count.to_s
-          end
-        end
       end
     end
 

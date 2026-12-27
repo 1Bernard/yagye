@@ -2,8 +2,6 @@
 
 module Payments
   class TransactionsController < ApplicationController
-    XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-
     def index
       authorize Payment, :index?
       base_scope    = policy_scope(Payment)
@@ -19,45 +17,33 @@ module Payments
         base_filtered, f[:vqb_conditions], merchant: !@is_ops
       )
 
-      respond_to do |format|
-        format.html do
-          pagy, payments = pagy(@filtered, limit: 25)
-          saved = SavedFilter.visible_to(current_user).where(namespace: "Payments").order(created_at: :desc).to_a
-          render Payments::IndexView.new(
-            payments:           payments,
-            pagy:               pagy,
-            stats:              payment_stats(mode_scoped_base),
-            show_merchant:      @is_ops,
-            can_view_pii:       @can_view_pii,
-            can_export:         @can_export,
-            status_filter:      params[:status],
-            method_filter:      params[:method],
-            provider_filter:    params[:provider],
-            mode_filter:        @is_ops ? normalize_ops_mode(params[:mode]) : nil,
-            from:               params[:from],
-            to:                 params[:to],
-            date_op:            params[:date_op],
-            date_last_n:        params[:date_last_n],
-            date_last_unit:     params[:date_last_unit],
-            currency_filter:    params[:currency],
-            risk_filter:        params[:risk],
-            amount_min:         params[:amount_min],
-            amount_max:         params[:amount_max],
-            query:               params[:q],
-            payments_stream_key: payments_stream_key,
-            filters_conditions:  f[:vqb_conditions],
-            saved_filters:       saved
-          )
-        end
-        format.csv do
-          return redirect_to payments_path, alert: "Export not permitted." unless @can_export
-          stream_csv_export(@filtered)
-        end
-        format.xlsx do
-          return redirect_to payments_path, alert: "Export not permitted." unless @can_export
-          send_export_data(Exports::ExcelExport, @filtered, XLSX_TYPE, "xlsx")
-        end
-      end
+      pagy, payments = pagy(@filtered, limit: 25)
+      saved = SavedFilter.visible_to(current_user).where(namespace: "Payments").order(created_at: :desc).to_a
+      render Payments::IndexView.new(
+        payments:           payments,
+        pagy:               pagy,
+        stats:              payment_stats(mode_scoped_base),
+        show_merchant:      @is_ops,
+        can_view_pii:       @can_view_pii,
+        can_export:         @can_export,
+        status_filter:      params[:status],
+        method_filter:      params[:method],
+        provider_filter:    params[:provider],
+        mode_filter:        @is_ops ? normalize_ops_mode(params[:mode]) : nil,
+        from:               params[:from],
+        to:                 params[:to],
+        date_op:            params[:date_op],
+        date_last_n:        params[:date_last_n],
+        date_last_unit:     params[:date_last_unit],
+        currency_filter:    params[:currency],
+        risk_filter:        params[:risk],
+        amount_min:         params[:amount_min],
+        amount_max:         params[:amount_max],
+        query:               params[:q],
+        payments_stream_key: payments_stream_key,
+        filters_conditions:  f[:vqb_conditions],
+        saved_filters:       saved
+      )
     end
 
     def filter

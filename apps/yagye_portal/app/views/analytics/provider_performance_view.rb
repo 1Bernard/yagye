@@ -362,11 +362,6 @@ module Analytics
     end
 
     def toolbar_content
-      filter_count = [
-        (@currency.present? && @currency != "GHS" ? true : nil),
-        (@has_custom_range ? true : nil)
-      ].compact.count
-
       placeholder = @internal_staff ? "Search channel…" : "Search payment method…"
 
       form(action: analytics_provider_performance_path, method: "get",
@@ -387,32 +382,16 @@ module Analytics
       end
 
       div(class: "flex items-center gap-2") do
-        filter_btn(filter_count)
+        render UI::FilterPopover.new(
+          action:       analytics_provider_performance_path,
+          from:         (@has_custom_range ? @from.to_date.iso8601 : nil),
+          to:           (@has_custom_range ? @to.to_date.iso8601 : nil),
+          currency:     (@currency == "GHS" ? nil : @currency),
+          query:        @query.presence,
+          visible_keys: %w[date]
+        )
       end
     end
-
-    def filter_btn(filter_count)
-      a(href: filter_analytics_provider_performance_path(
-                q:        @query.presence,
-                from:     (@from.to_date.iso8601 if @has_custom_range),
-                to:       (@to.to_date.iso8601   if @has_custom_range),
-                currency: @currency
-              ),
-        class: "inline-flex items-center gap-[5px] px-3 h-8 border rounded-[9px] " \
-               "text-[12.5px] font-medium bg-white cursor-pointer transition-colors no-underline " \
-               "#{filter_count > 0 ? 'border-gray-400 text-gray-900' : 'border-gray-200 text-gray-600'} " \
-               "hover:border-gray-400",
-        data: { turbo_frame: "drawer-frame" }) do
-        render UI::Icon.new(:filter, class: "w-3 h-3")
-        plain "Filters"
-        if filter_count > 0
-          span(class: "ml-[2px] inline-flex items-center justify-center w-4 h-4 rounded-full " \
-                      "text-white text-[9px] font-bold leading-none",
-               style: "background:#{BRAND}") do
-            plain filter_count.to_s
-          end
-        end
-      end
     end
 
     def rate_color(rate)

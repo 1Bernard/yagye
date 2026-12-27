@@ -60,18 +60,6 @@ module Analytics
       )
     end
 
-    def filter_fee_statement
-      authorize :analytics, :view?
-      render Analytics::FilterView.new(
-        action_url: analytics_fee_statement_path,
-        category:   "Fee Statement",
-        from:       params[:from],
-        to:         params[:to],
-        currency:   resolve_currency,
-        query:      params[:q]
-      )
-    end
-
     def provider_performance
       authorize :analytics, :view?
       from, to = resolve_date_range
@@ -103,18 +91,6 @@ module Analytics
         internal_staff:   current_user.internal_staff?,
         momo_breakdown:   momo_breakdown,
         card_breakdown:   card_breakdown
-      )
-    end
-
-    def filter_provider_performance
-      authorize :analytics, :view?
-      render Analytics::FilterView.new(
-        action_url: analytics_provider_performance_path,
-        category:   "Channel Performance",
-        from:       params[:from],
-        to:         params[:to],
-        currency:   resolve_currency,
-        query:      params[:q]
       )
     end
 

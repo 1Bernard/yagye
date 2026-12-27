@@ -24,19 +24,6 @@ module Compliance
       )
     end
 
-    def filter
-      authorize :kyb_reviews, :index?
-      tab = params[:tab].presence_in(%w[pending in_review approved rejected]) || "pending"
-      render Compliance::KybReviews::FilterView.new(
-        tab:      tab,
-        query:    params[:q],
-        from:     params[:from],
-        to:       params[:to],
-        reviewer: params[:reviewer].presence_in(%w[unassigned mine]),
-        view:     params[:view].presence_in(%w[list grid]) || "list"
-      )
-    end
-
     def show
       authorize :kyb_reviews, :show?
       application = find_owned!(PortalMerchantApplication)

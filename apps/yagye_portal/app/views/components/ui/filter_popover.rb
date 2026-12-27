@@ -62,13 +62,13 @@ module UI
                     "transition-[opacity,transform] duration-150 overflow-hidden " \
                     "opacity-0 translate-y-1 scale-[0.98] pointer-events-none"
 
-    def initialize(action:, status: nil, method: nil, provider: nil,
+    def initialize(action: nil, base_path: nil, status: nil, method: nil, provider: nil,
                    from: nil, to: nil, date_op: nil, date_last_n: nil, date_last_unit: nil,
                    currency: nil, risk: nil, amount_min: nil, amount_max: nil,
                    query: nil, mode: nil, vqb_conditions: [], show_advanced: false,
                    merchant: false, saved_filters: [], namespace: "Payments",
                    reason: nil, visible_keys: nil, tab: nil, state: nil, severity: nil)
-      @action          = action
+      @action          = action || base_path
       @status          = status
       @method          = method
       @provider        = provider

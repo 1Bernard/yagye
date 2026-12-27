@@ -16,15 +16,6 @@ module Checkout
       )
     end
 
-    def filter
-      authorize :checkout, :index?
-      render Checkout::PaymentLinks::FilterView.new(
-        query:         params[:q],
-        active_filter: params[:active],
-        view:          params[:view]
-      )
-    end
-
     def show
       authorize :checkout, :index?
       result = core.get_payment_link(params[:id])

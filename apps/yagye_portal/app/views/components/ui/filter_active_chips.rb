@@ -35,7 +35,10 @@ module UI
     def initialize(status: nil, method: nil, provider: nil, from: nil, to: nil,
                    date_op: nil, date_last_n: nil, date_last_unit: nil,
                    currency: nil, risk: nil, amount_min: nil, amount_max: nil,
-                   reason: nil, vqb_conditions: [], remove_hrefs: {})
+                   reason: nil, vqb_conditions: [], remove_hrefs: {},
+                   chips: nil, clear_path: nil)
+      @chips        = chips
+      @clear_path   = clear_path
       @status         = status
       @method         = method
       @provider       = provider
@@ -54,6 +57,8 @@ module UI
     end
 
     def view_template
+      return render_simple_chips if @chips
+
       chips = collect_chips
       return if chips.empty?
 
@@ -67,6 +72,31 @@ module UI
     end
 
     private
+
+    def render_simple_chips
+      return if @chips.empty?
+
+      div(class: "flex items-center flex-wrap gap-2 px-5 py-2.5 border-b border-gray-100") do
+        @chips.each do |chip|
+          div(class: "inline-flex items-center gap-[5px] px-2.5 py-[3px] rounded-full " \
+                     "bg-indigo-50 border border-indigo-100 text-[11.5px] text-indigo-700") do
+            span(class: "font-medium") { plain chip[:label] }
+            span(class: "text-indigo-500") { plain ":" }
+            span { plain chip[:value].to_s }
+            a(href: chip[:remove_path].to_s,
+              class: "ml-[1px] text-indigo-400 hover:text-indigo-700 transition-colors no-underline leading-none") do
+              plain "×"
+            end
+          end
+        end
+        if @clear_path.present?
+          a(href: @clear_path.to_s,
+            class: "text-[11.5px] text-gray-400 hover:text-gray-600 transition-colors ml-1") do
+            plain "Clear all"
+          end
+        end
+      end
+    end
 
     def collect_chips
       chips = []

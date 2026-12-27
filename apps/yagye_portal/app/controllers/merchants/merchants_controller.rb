@@ -19,17 +19,6 @@ module Merchants
       )
     end
 
-    def filter
-      authorize :merchants, :index?
-      render Merchants::FilterView.new(
-        query:   params[:q],
-        status:  params[:status],
-        country: params[:country],
-        from:    params[:from],
-        to:      params[:to]
-      )
-    end
-
     def show
       authorize :merchants, :show?
       application = find_owned!(PortalMerchantApplication)

@@ -302,18 +302,26 @@ module Payments
 
       def active_filter_chips
         chips = []
-        chips << { label: "State",    value: @state_filter.humanize,    key: :state    } if @state_filter.present?
-        chips << { label: "Severity", value: @severity_filter.humanize, key: :severity } if @severity_filter.present?
+        base_all = { q: @query, provider: @provider_filter,
+                     state: @state_filter, severity: @severity_filter,
+                     from: @from, to: @to }.compact_blank
+
+        if @state_filter.present?
+          chips << { label: "State", value: @state_filter.humanize,
+                     remove_path: reconciliation_path(base_all.except(:state)) }
+        end
+        if @severity_filter.present?
+          chips << { label: "Severity", value: @severity_filter.humanize,
+                     remove_path: reconciliation_path(base_all.except(:severity)) }
+        end
         if @from.present? || @to.present?
-          chips << { label: "Date", value: [ @from, @to ].compact.join(" – "), key: :from }
+          chips << { label: "Date", value: [ @from, @to ].compact.join(" – "),
+                     remove_path: reconciliation_path(base_all.except(:from, :to)) }
         end
         return if chips.empty?
 
-        render UI::FilterActiveChips.new(
-          chips:     chips,
-          base_path: reconciliation_path,
-          params:    { q: @query, provider: @provider_filter }
-        )
+        clear_base = base_all.except(:state, :severity, :from, :to)
+        render UI::FilterActiveChips.new(chips: chips, clear_path: reconciliation_path(clear_base))
       end
 
       def sla_overdue?(b)
