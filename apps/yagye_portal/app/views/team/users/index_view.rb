@@ -51,9 +51,19 @@ module Team
 
       # ── Toolbar (shared between list + grid) ──────────────────────────────────
 
-      def toolbar_content
-        filter_count = [ @role.present?, @status.present? ].count(true)
+      ROLE_OPTIONS = [
+        [ "All roles", "" ],
+        [ "— Merchant —", nil ],
+        *Portal::RoleMetadata::MERCHANT.map { |r| [ r[:label], r[:key] ] },
+        [ "— Internal —", nil ],
+        *Portal::RoleMetadata::INTERNAL.map { |r| [ r[:label], r[:key] ] }
+      ].freeze
 
+      SELECT_CLASS = "h-8 border border-gray-200 rounded-[9px] px-3 text-[12.5px] font-medium " \
+                     "text-gray-600 bg-white cursor-pointer transition-colors " \
+                     "hover:border-gray-400 focus:outline-none focus:border-gray-400"
+
+      def toolbar_content
         form(action: team_users_path, method: "get",
              data: { controller: "filter-form", filter_form_target: "form" }) do
           div(class: FILTER_SEARCH_WRAP) do
@@ -67,65 +77,43 @@ module Team
         end
 
         div(class: "flex items-center gap-2") do
-          export_dropdown
-          filter_btn(filter_count)
+          role_select
+          a(href: new_team_users_export_path(role: @role, q: @query),
+            class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
+                   "text-[12.5px] font-medium text-gray-600 bg-white cursor-pointer transition-colors " \
+                   "hover:border-gray-400 hover:text-gray-800 no-underline",
+            data: { turbo_frame: "modal-frame" }) do
+            render UI::Icon.new(:download, class: "w-3 h-3")
+            plain "Export"
+          end
           view_toggle
         end
       end
 
-      def export_dropdown
-        export_base = { q: @query, role: @role, status: @status }.reject { |_, v| v.blank? }
-
-        div(class: "relative", data: { controller: "dropdown" }) do
-          button(type: "button",
-                 class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
-                        "text-[12.5px] font-medium text-gray-600 bg-white cursor-pointer transition-colors " \
-                        "hover:border-gray-400 hover:text-gray-800",
-                 data: { action: "click->dropdown#toggle" }) do
-            render UI::Icon.new(:download, class: "w-3 h-3")
-            plain "Export"
-            render UI::Icon.new(:chev, class: "w-3 h-3 ml-px text-gray-400")
-          end
-          div(class: "#{DROPDOWN_MENU} top-full mt-1 right-0 min-w-[170px]",
-              data: { dropdown_target: "menu" }) do
-            p(class: DROPDOWN_TITLE) { plain "Export as" }
-            a(href: team_users_path(export_base.merge(format: :csv)),  class: DROPDOWN_ITEM) do
-              render UI::Icon.new(:file, class: ICON_SM)
-              plain "CSV"
-            end
-            a(href: team_users_path(export_base.merge(format: :xlsx)), class: DROPDOWN_ITEM) do
-              render UI::Icon.new(:file, class: ICON_SM)
-              plain "Excel (.xlsx)"
-            end
-            a(href: team_users_path(export_base.merge(format: :pdf)),  class: DROPDOWN_ITEM) do
-              render UI::Icon.new(:file, class: ICON_SM)
-              plain "PDF"
-            end
-          end
-        end
-      end
-
-      def filter_btn(filter_count)
-        a(href: filter_team_users_path(q: @query, role: @role, status: @status),
-          class: "inline-flex items-center gap-[5px] px-3 h-8 border rounded-[9px] " \
-                 "text-[12.5px] font-medium bg-white cursor-pointer transition-colors no-underline " \
-                 "#{filter_count > 0 ? 'border-gray-400 text-gray-900' : 'border-gray-200 text-gray-600'} " \
-                 "hover:border-gray-400",
-          data: { turbo_frame: "drawer-frame" }) do
-          render UI::Icon.new(:filter, class: "w-3 h-3")
-          plain "Filters"
-          if filter_count > 0
-            span(class: "ml-[2px] inline-flex items-center justify-center w-4 h-4 rounded-full " \
-                        "text-white text-[9px] font-bold leading-none",
-                 style: "background:#{BRAND}") do
-              plain filter_count.to_s
+      def role_select
+        form(action: team_users_path, method: "get",
+             data: { controller: "filter-form", filter_form_target: "form" }) do
+          input(type: "hidden", name: "q",    value: @query) if @query.present?
+          input(type: "hidden", name: "view", value: @view)  if @view.present?
+          select(name: "role", class: SELECT_CLASS,
+                 data: { action: "change->filter-form#submit" }) do
+            ROLE_OPTIONS.each do |(label, value)|
+              if value.nil?
+                option(value: "", disabled: true,
+                       class: "text-gray-400 text-[11px]") { plain label }
+              else
+                option(value: value,
+                       selected: (value == @role.to_s || (value == "" && @role.blank?)) || nil) do
+                  plain label
+                end
+              end
             end
           end
         end
       end
 
       def view_toggle
-        base = { q: @query, role: @role, status: @status }.reject { |_, v| v.blank? }
+        base = { q: @query, role: @role }.reject { |_, v| v.blank? }
 
         div(class: "flex items-center bg-gray-100 p-[3px] rounded-[10px] gap-[2px]") do
           [ [ :list, "list" ], [ :grid, "grid" ] ].each do |(icon_name, view_val)|

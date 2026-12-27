@@ -306,8 +306,10 @@ Rails.application.routes.draw do
   scope module: "team" do
     get  "team",                        to: redirect("/team/users")
     get  "team/activity-log",           to: "users#activity_log", as: :team_activity_log
-    get  "team/users",                  to: "users#index",      as: :team_users
-    get  "team/users/filter",            to: "users#filter",     as: :filter_team_users
+    get  "team/users",                       to: "users#index",           as: :team_users
+    get  "team/users/exports/new",           to: "team/users/exports#new",      as: :new_team_users_export
+    post "team/users/exports",               to: "team/users/exports#create",   as: :team_users_exports_create
+    get  "team/users/exports/:id/download",  to: "team/users/exports#download", as: :download_team_users_export
     get  "team/users/new",              to: "users#new",        as: :new_team_user
     get  "team/users/:id",              to: "users#show",       as: :team_user
     get  "team/users/:id/edit-roles",   to: "users#edit_roles", as: :edit_roles_team_user
