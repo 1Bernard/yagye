@@ -36,16 +36,6 @@ module Payments
       )
     end
 
-    def filter
-      authorize PortalSettlement, :index?
-      render Payments::Settlements::FilterView.new(
-        state: params[:state],
-        query: params[:q],
-        from:  params[:from],
-        to:    params[:to]
-      )
-    end
-
     def show
       settlement = find_owned!(PortalSettlement)
       authorize settlement

@@ -244,9 +244,11 @@ Rails.application.routes.draw do
     get  "reconciliation/:id",                                  to: "reconciliation#show",                       as: :reconciliation_break
     get  "reconciliation/:id/propose-adjustment/modal",         to: "reconciliation#propose_adjustment_modal",   as: :reconciliation_propose_adjustment_modal
     post "reconciliation/:id/propose-adjustment",               to: "reconciliation#propose_adjustment",         as: :reconciliation_propose_adjustment
-    get  "settlements",                            to: "settlements#index",             as: :settlements
-    get  "settlements/filter",                     to: "settlements#filter",            as: :filter_settlements
-    get  "settlements/:id",                        to: "settlements#show",              as: :settlement
+    get  "settlements",                              to: "settlements#index",              as: :settlements
+    get  "settlements/exports/new",                to: "settlements/exports#new",        as: :new_settlements_export
+    post "settlements/exports",                    to: "settlements/exports#create",     as: :settlements_exports_create
+    get  "settlements/exports/:id/download",       to: "settlements/exports#download",   as: :download_settlements_export
+    get  "settlements/:id",                        to: "settlements#show",               as: :settlement
     post "settlements/:id/approve-dispatch",                    to: "settlement_dispatches#approve",              as: :approve_dispatch_settlement
     get  "settlements/:id/approve-dispatch/confirm-modal",   to: "settlement_dispatches#approve_confirm_modal", as: :approve_dispatch_confirm_modal_settlement
     post "settlements/:id/reject-dispatch",                  to: "settlement_dispatches#reject",               as: :reject_dispatch_settlement

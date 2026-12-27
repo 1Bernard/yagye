@@ -126,6 +126,7 @@ module Payments
         render UI::Datatable.new(records: @settlements, pagy: @pagy,
                                  empty_message: empty_message) do |t|
           t.header { toolbar_content }
+          t.sub_header { active_filter_chips }
 
           t.column("#", class: "text-gray-400 tabular-nums text-right w-8") do |_, i|
             plain((offset + i + 1).to_s)
@@ -193,8 +194,6 @@ module Payments
       # ── Toolbar ───────────────────────────────────────────────────────────────
 
       def toolbar_content
-        filter_count = [ @state_filter.present?, @from.present?, @to.present? ].count(true)
-
         form(action: settlements_path, method: "get",
              data: { controller: "filter-form", filter_form_target: "form" }) do
           input(type: "hidden", name: "mode", value: @mode_filter) if @mode_filter
@@ -209,9 +208,40 @@ module Payments
         end
 
         div(class: "flex items-center gap-2") do
-          export_dropdown
-          filter_btn(filter_count)
+          a(href: new_settlements_export_path(state: @state_filter, q: @query, from: @from, to: @to, mode: @mode_filter),
+            class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
+                   "text-[12.5px] font-medium text-gray-600 bg-white cursor-pointer transition-colors " \
+                   "hover:border-gray-400 hover:text-gray-800 no-underline",
+            data: { turbo_frame: "modal-frame" }) do
+            render UI::Icon.new(:download, class: "w-3 h-3")
+            plain "Export"
+          end
+
+          render UI::FilterPopover.new(
+            base_path:    settlements_path,
+            from:         @from,
+            to:           @to,
+            query:        @query,
+            state:        @state_filter,
+            mode:         @mode_filter,
+            visible_keys: %w[date]
+          )
         end
+      end
+
+      def active_filter_chips
+        chips = []
+        if @from.present? || @to.present?
+          label = [ @from, @to ].compact.join(" – ")
+          chips << { label: "Value date", value: label, key: :from }
+        end
+        return if chips.empty?
+
+        render UI::FilterActiveChips.new(
+          chips:     chips,
+          base_path: settlements_path,
+          params:    { q: @query, state: @state_filter, mode: @mode_filter }
+        )
       end
 
       def state_tabs
@@ -232,56 +262,6 @@ module Payments
           t.tab "Disputed",   href: settlements_path(base.merge(state: "disputed")),
                               active: @state_filter == "disputed",
                               count: disputed > 0 ? disputed : nil
-        end
-      end
-
-      def export_dropdown
-        base = { q: @query, state: @state_filter, from: @from, to: @to, mode: @mode_filter }.reject { |_, v| v.blank? }
-
-        div(class: "relative", data: { controller: "dropdown" }) do
-          button(type: "button",
-                 class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
-                        "text-[12.5px] font-medium text-gray-600 bg-white cursor-pointer transition-colors " \
-                        "hover:border-gray-400 hover:text-gray-800",
-                 data: { action: "click->dropdown#toggle" }) do
-            render UI::Icon.new(:download, class: "w-3 h-3")
-            plain "Export"
-            render UI::Icon.new(:chev, class: "w-3 h-3 ml-px text-gray-400")
-          end
-          div(class: "#{DROPDOWN_MENU} top-full mt-1 right-0 min-w-[170px]",
-              data: { dropdown_target: "menu" }) do
-            p(class: DROPDOWN_TITLE) { plain "Export as" }
-            a(href: settlements_path(base.merge(format: :csv)),  class: DROPDOWN_ITEM) do
-              render UI::Icon.new(:file, class: ICON_SM)
-              plain "CSV"
-            end
-            a(href: settlements_path(base.merge(format: :xlsx)), class: DROPDOWN_ITEM) do
-              render UI::Icon.new(:file, class: ICON_SM)
-              plain "Excel (.xlsx)"
-            end
-            a(href: settlements_path(base.merge(format: :pdf)),  class: DROPDOWN_ITEM) do
-              render UI::Icon.new(:file, class: ICON_SM)
-              plain "PDF"
-            end
-          end
-        end
-      end
-
-      def filter_btn(filter_count)
-        a(href: filter_settlements_path(q: @query, state: @state_filter, from: @from, to: @to, mode: @mode_filter),
-          class: "inline-flex items-center gap-[5px] px-3 h-8 border rounded-[9px] " \
-                 "text-[12.5px] font-medium bg-white cursor-pointer transition-colors no-underline " \
-                 "#{filter_count > 0 ? 'border-gray-400 text-gray-900' : 'border-gray-200 text-gray-600'} " \
-                 "hover:border-gray-400",
-          data: { turbo_frame: "drawer-frame" }) do
-          render UI::Icon.new(:filter, class: "w-3 h-3")
-          plain "Filters"
-          if filter_count > 0
-            span(class: "ml-[2px] inline-flex items-center justify-center w-4 h-4 rounded-full " \
-                        "bg-[#3D47F5] text-white text-[9px] font-bold leading-none") do
-              plain filter_count.to_s
-            end
-          end
         end
       end
 
