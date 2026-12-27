@@ -392,7 +392,6 @@ module Analytics
         )
       end
     end
-    end
 
     def rate_color(rate)
       return GREEN if rate >= 90

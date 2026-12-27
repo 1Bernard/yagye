@@ -531,7 +531,6 @@ module Analytics
         )
       end
     end
-    end
 
     def total_row
       total_gross = @rows.sum(&:gross_volume)
