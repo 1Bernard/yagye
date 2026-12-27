@@ -64,12 +64,13 @@ module Compliance
     # ── Toolbar (shared) ─────────────────────────────────────────────────────
 
     def toolbar_content
-      filter_count = [ @from.present?, @to.present?, @reviewer.present? ].count(true)
-
       form(action: kyb_reviews_path, method: "get",
            data: { controller: "filter-form", filter_form_target: "form" }) do
-        input(type: "hidden", name: "tab",  value: @tab)
-        input(type: "hidden", name: "view", value: @view)
+        input(type: "hidden", name: "tab",      value: @tab)
+        input(type: "hidden", name: "view",     value: @view)
+        input(type: "hidden", name: "reviewer", value: @reviewer) if @reviewer.present?
+        input(type: "hidden", name: "from",     value: @from)     if @from.present?
+        input(type: "hidden", name: "to",       value: @to)       if @to.present?
         div(class: FILTER_SEARCH_WRAP) do
           span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
             render UI::Icon.new(:search, class: "w-full h-full")
@@ -81,62 +82,72 @@ module Compliance
       end
 
       div(class: "flex items-center gap-2") do
-        export_dropdown
-        filter_btn(filter_count)
+        reviewer_select
+        export_link
+        render UI::FilterPopover.new(
+          action:       kyb_reviews_path,
+          tab:          @tab,
+          reviewer:     @reviewer,
+          from:         @from,
+          to:           @to,
+          query:        @query,
+          visible_keys: %w[date]
+        )
         view_toggle
       end
     end
 
-    def filter_btn(filter_count)
-      a(href: filter_kyb_reviews_path(tab: @tab, q: @query, from: @from, to: @to,
-                                       reviewer: @reviewer, view: @view),
-        class: "inline-flex items-center gap-[5px] px-3 h-8 border rounded-[9px] " \
-               "text-[12.5px] font-medium bg-white cursor-pointer transition-colors no-underline " \
-               "#{filter_count > 0 ? 'border-gray-400 text-gray-900' : 'border-gray-200 text-gray-600'} " \
-               "hover:border-gray-400",
-        data: { turbo_frame: "drawer-frame" }) do
-        render UI::Icon.new(:filter, class: "w-3 h-3")
-        plain "Filters"
-        if filter_count > 0
-          span(class: "ml-[2px] inline-flex items-center justify-center w-4 h-4 rounded-full " \
-                      "bg-[#3D47F5] text-white text-[9px] font-bold leading-none") do
-            plain filter_count.to_s
-          end
+    def reviewer_select
+      form(action: kyb_reviews_path, method: "get",
+           data: { controller: "filter-form", filter_form_target: "form" }) do
+        input(type: "hidden", name: "tab",  value: @tab)
+        input(type: "hidden", name: "view", value: @view)
+        input(type: "hidden", name: "q",    value: @query) if @query.present?
+        input(type: "hidden", name: "from", value: @from)  if @from.present?
+        input(type: "hidden", name: "to",   value: @to)    if @to.present?
+        select(name: "reviewer",
+               class: "#{FILTER_SELECT} h-8",
+               data: { action: "change->filter-form#submit" }) do
+          option(value: "",           selected: @reviewer.blank?)              { plain "All applications" }
+          option(value: "unassigned", selected: @reviewer == "unassigned")     { plain "Unassigned" }
+          option(value: "mine",       selected: @reviewer == "mine")           { plain "Assigned to me" }
         end
       end
     end
 
-    def export_dropdown
-      base = { tab: @tab, q: @query, from: @from, to: @to,
-               reviewer: @reviewer, view: @view }.reject { |_, v| v.blank? }
-
-      div(class: "relative", data: { controller: "dropdown" }) do
-        button(type: "button",
-               class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
-                      "text-[12.5px] font-medium text-gray-600 bg-white cursor-pointer transition-colors " \
-                      "hover:border-gray-400 hover:text-gray-800",
-               data: { action: "click->dropdown#toggle" }) do
-          render UI::Icon.new(:download, class: "w-3 h-3")
-          plain "Export"
-          render UI::Icon.new(:chev, class: "w-3 h-3 ml-px text-gray-400")
-        end
-        div(class: "#{DROPDOWN_MENU} top-full mt-1 right-0 min-w-[170px]",
-            data: { dropdown_target: "menu" }) do
-          p(class: DROPDOWN_TITLE) { plain "Export as" }
-          a(href: kyb_reviews_path(base.merge(format: :csv)),  class: DROPDOWN_ITEM) do
-            render UI::Icon.new(:file, class: ICON_SM)
-            plain "CSV"
-          end
-          a(href: kyb_reviews_path(base.merge(format: :xlsx)), class: DROPDOWN_ITEM) do
-            render UI::Icon.new(:file, class: ICON_SM)
-            plain "Excel (.xlsx)"
-          end
-          a(href: kyb_reviews_path(base.merge(format: :pdf)),  class: DROPDOWN_ITEM) do
-            render UI::Icon.new(:file, class: ICON_SM)
-            plain "PDF"
-          end
-        end
+    def export_link
+      export_params = { tab: @tab, reviewer: @reviewer, from: @from,
+                        to: @to, q: @query }.compact_blank
+      a(href: new_kyb_reviews_export_path(export_params),
+        class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
+               "text-[12.5px] font-medium text-gray-600 bg-white cursor-pointer transition-colors " \
+               "hover:border-gray-400 hover:text-gray-800 no-underline",
+        data: { turbo_frame: "modal-frame" }) do
+        render UI::Icon.new(:download, class: "w-3 h-3")
+        plain "Export"
       end
+    end
+
+    def active_filter_chips
+      chips    = []
+      base_all = { tab: @tab, q: @query, reviewer: @reviewer,
+                   from: @from, to: @to }.compact_blank
+
+      if @reviewer.present?
+        reviewer_label = @reviewer == "mine" ? "Assigned to me" : "Unassigned"
+        chips << { label: "Reviewer", value: reviewer_label,
+                   remove_path: kyb_reviews_path(base_all.except(:reviewer)) }
+      end
+
+      if @from.present? || @to.present?
+        chips << { label: "Date", value: [ @from, @to ].compact.join(" – "),
+                   remove_path: kyb_reviews_path(base_all.except(:from, :to)) }
+      end
+
+      return if chips.empty?
+
+      clear_base = base_all.except(:reviewer, :from, :to)
+      render UI::FilterActiveChips.new(chips: chips, clear_path: kyb_reviews_path(clear_base))
     end
 
     def view_toggle
@@ -166,6 +177,7 @@ module Compliance
         div(class: "flex items-center justify-between px-5 py-3.5") do
           toolbar_content
         end
+        active_filter_chips
       end
 
       if @applications.empty?
@@ -240,6 +252,7 @@ module Compliance
       render UI::Datatable.new(records: @applications, pagy: @pagy,
                                empty_message: empty_message) do |t|
         t.header { toolbar_content }
+        t.sub_header { active_filter_chips }
 
         t.column("#", class: "text-gray-400 tabular-nums text-right w-8") do |_, i|
           plain((offset + i + 1).to_s)
