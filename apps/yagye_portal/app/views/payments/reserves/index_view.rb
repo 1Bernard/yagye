@@ -330,83 +330,70 @@ module Payments
       end
 
       def holds_toolbar
-        filter_count = [ @q, @from, @to ].count(&:present?)
-        export_base  = { q: @q, from: @from, to: @to }.compact
-
-        div(class: "px-4 py-2.5 border-b border-gray-100 flex items-center gap-2") do
-          # Search form — fixed width, doesn't swallow the whole row
-          form(action: reserves_path, method: "get",
-               class: "w-56 flex-shrink-0",
-               data: { controller: "filter-form", filter_form_delay_value: "400" }) do
-            input(type: "hidden", name: "state", value: @state_filter) if @state_filter.present?
-            input(type: "hidden", name: "from",  value: @from)         if @from.present?
-            input(type: "hidden", name: "to",    value: @to)           if @to.present?
-            div(class: "#{FILTER_SEARCH_WRAP} rounded-[9px]") do
-              span(class: "flex w-4 h-4 text-gray-400 flex-shrink-0") do
-                render UI::Icon.new(:search, class: "w-full h-full")
+        div(class: "px-4 py-2.5 border-b border-gray-100 flex flex-col gap-2") do
+          div(class: "flex items-center gap-2") do
+            # Search form
+            form(action: reserves_path, method: "get",
+                 class: "w-56 flex-shrink-0",
+                 data: { controller: "filter-form", filter_form_delay_value: "400" }) do
+              input(type: "hidden", name: "state", value: @state_filter) if @state_filter.present?
+              input(type: "hidden", name: "from",  value: @from)         if @from.present?
+              input(type: "hidden", name: "to",    value: @to)           if @to.present?
+              div(class: "#{FILTER_SEARCH_WRAP} rounded-[9px]") do
+                span(class: "flex w-4 h-4 text-gray-400 flex-shrink-0") do
+                  render UI::Icon.new(:search, class: "w-full h-full")
+                end
+                input(
+                  type:        "text",
+                  name:        "q",
+                  value:       @q,
+                  placeholder: "Search by reference…",
+                  class:       "#{FILTER_SEARCH_INPUT} w-full",
+                  data:        { action: "input->filter-form#submit" }
+                )
               end
-              input(
-                type:        "text",
-                name:        "q",
-                value:       @q,
-                placeholder: "Search by reference…",
-                class:       "#{FILTER_SEARCH_INPUT} w-full",
-                data:        { action: "input->filter-form#submit" }
+            end
+
+            div(class: "flex-1")
+
+            div(class: "flex items-center gap-2") do
+              a(href: new_reserves_export_path(q: @q, from: @from, to: @to),
+                class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
+                       "text-[12.5px] font-medium text-gray-600 bg-white cursor-pointer transition-colors " \
+                       "hover:border-gray-400 hover:text-gray-800 no-underline",
+                data: { turbo_frame: "modal-frame" }) do
+                render UI::Icon.new(:download, class: "w-3 h-3")
+                plain "Export"
+              end
+
+              render UI::FilterPopover.new(
+                base_path:    reserves_path,
+                from:         @from,
+                to:           @to,
+                query:        @q,
+                state:        @state_filter,
+                visible_keys: %w[date]
               )
             end
           end
 
-          # Spacer
-          div(class: "flex-1")
-
-          # Right controls group
-          div(class: "flex items-center gap-2") do
-            # Export dropdown
-            div(class: "relative", data: { controller: "dropdown" }) do
-              button(
-                type:  "button",
-                class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 " \
-                       "rounded-[9px] text-[12.5px] font-medium text-gray-600 bg-white " \
-                       "cursor-pointer hover:border-gray-400 hover:text-gray-800 transition-colors",
-                data:  { action: "click->dropdown#toggle" }
-              ) do
-                render UI::Icon.new(:download, class: "w-3 h-3")
-                plain "Export"
-                render UI::Icon.new(:chev, class: "w-3 h-3 ml-px text-gray-400")
-              end
-              div(class: "#{DROPDOWN_MENU} top-full mt-1 right-0 min-w-[170px]",
-                  data: { dropdown_target: "menu" }) do
-                p(class: DROPDOWN_TITLE) { plain "Export as" }
-                a(href: export_reserves_path(format: :csv, **export_base), class: DROPDOWN_ITEM) do
-                  render UI::Icon.new(:file, class: ICON_SM)
-                  plain "CSV"
-                end
-                a(href: export_reserves_path(format: :xlsx, **export_base), class: DROPDOWN_ITEM) do
-                  render UI::Icon.new(:file, class: ICON_SM)
-                  plain "Excel (.xlsx)"
-                end
-              end
-            end
-
-            # Filter drawer trigger
-            active_filter = filter_count > 0
-            filter_classes = "inline-flex items-center gap-[5px] px-3 h-8 border rounded-[9px] " \
-                             "text-[12.5px] font-medium no-underline transition-colors " +
-                             (active_filter ? "border-indigo-300 bg-indigo-50 text-indigo-700"
-                                           : "border-gray-200 bg-white text-gray-600 hover:border-gray-400")
-
-            a(href: filter_reserves_path(q: @q, from: @from, to: @to),
-              class: filter_classes,
-              data: { turbo_frame: "drawer-frame" }) do
-              render UI::Icon.new(:filter, class: "w-3 h-3")
-              plain "Filters"
-              if filter_count > 0
-                span(class: "inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold",
-                     style: "background:#4f46e5;color:#fff") { plain filter_count.to_s }
-              end
-            end
-          end
+          holds_filter_chips
         end
+      end
+
+      def holds_filter_chips
+        chips = []
+        if @from.present? || @to.present?
+          label = [ @from, @to ].compact.join(" – ")
+          chips << { label: "Date", value: label, key: :from }
+        end
+        return if chips.empty?
+
+        render UI::FilterActiveChips.new(
+          chips:     chips,
+          base_path: reserves_path,
+          params:    { q: @q, state: @state_filter }
+        )
       end
 
       def hold_row(h)

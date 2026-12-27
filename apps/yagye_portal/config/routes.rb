@@ -70,10 +70,11 @@ Rails.application.routes.draw do
     get "settlement-batches",     to: "settlement_batches#index", as: :settlement_batches
     get "settlement-batches/:id", to: "settlement_batches#show",  as: :settlement_batch
 
-    get  "reserves",                  to: "reserves#index",     as: :reserves
-    get  "reserves/filter",           to: "reserves#filter",    as: :filter_reserves
-    get  "reserves/export",           to: "reserves#export",    as: :export_reserves
-    post "reserves/:id/acknowledge",  to: "reserves#acknowledge", as: :acknowledge_reserve
+    get  "reserves",                       to: "reserves#index",              as: :reserves
+    get  "reserves/exports/new",           to: "reserves/exports#new",        as: :new_reserves_export
+    post "reserves/exports",              to: "reserves/exports#create",     as: :reserves_exports_create
+    get  "reserves/exports/:id/download", to: "reserves/exports#download",   as: :download_reserves_export
+    post "reserves/:id/acknowledge",       to: "reserves#acknowledge",        as: :acknowledge_reserve
 
     # ── Escrow holds ─────────────────────────────────────────────────────────
     get  "escrow-holds",                    to: "escrow_holds#index",           as: :escrow_holds

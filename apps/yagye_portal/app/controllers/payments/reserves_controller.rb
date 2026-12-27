@@ -2,19 +2,6 @@
 
 module Payments
   class ReservesController < ApplicationController
-    XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-
-    EXPORT_COLUMNS = {
-      "Payment ID"   => ->(h) { h["payment_public_id"].presence || h["payment_id"].to_s },
-      "Reference"    => ->(h) { h["payment_reference"].to_s },
-      "Amount (GHS)" => ->(h) { "%.2f" % (h["amount"].to_i / 100.0) },
-      "Status"       => ->(h) { h["state"].to_s },
-      "Held on"      => ->(h) { h["held_at"].to_s },
-      "Release date" => ->(h) { h["release_at"].to_s },
-      "Released on"  => ->(h) { h["released_at"].to_s },
-      "Drawn on"     => ->(h) { h["drawn_at"].to_s }
-    }.freeze
-
     def index
       authorize :reserve, :index?, policy_class: ReservePolicy
       if Current.mode == "live" && kyb_locked?
@@ -54,29 +41,6 @@ module Payments
       )
     end
 
-    def filter
-      authorize :reserve, :index?, policy_class: ReservePolicy
-      render Payments::Reserves::FilterView.new(
-        q:    params[:q],
-        from: params[:from],
-        to:   params[:to]
-      )
-    end
-
-    def export
-      authorize :reserve, :index?, policy_class: ReservePolicy
-      q    = params[:q].presence
-      from = params[:from].presence
-      to   = params[:to].presence
-      result = CoreApiClient.new.export_reserve_holds(current_user.merchant_code, q: q, from: from, to: to)
-      holds  = result.success? ? (result.body["holds"] || []) : []
-
-      respond_to do |format|
-        format.csv  { stream_reserve_csv(holds) }
-        format.xlsx { send_reserve_xlsx(holds) }
-      end
-    end
-
     private
 
     def kyb_locked?
@@ -90,29 +54,6 @@ module Payments
     def merchant_live_mode_enabled?
       return false unless current_user.merchant_user?
       PortalMerchant.find_for(current_user.merchant_code)&.live_mode_enabled? || false
-    end
-
-    def stream_reserve_csv(holds)
-      filename = "reserve-holds-#{Date.current.iso8601}.csv"
-      headers["Content-Type"]        = "text/csv; charset=utf-8"
-      headers["Content-Disposition"] = "attachment; filename=\"#{filename}\""
-      csv_data = CSV.generate(headers: true) do |csv|
-        csv << EXPORT_COLUMNS.keys
-        holds.each { |h| csv << EXPORT_COLUMNS.values.map { |fn| fn.call(h) } }
-      end
-      render plain: csv_data
-    end
-
-    def send_reserve_xlsx(holds)
-      data = Exports::ExcelExport.new(
-        records:    holds,
-        columns:    EXPORT_COLUMNS,
-        sheet_name: "Reserve Holds"
-      ).call
-      send_data data,
-                type:        XLSX_TYPE,
-                filename:    "reserve-holds-#{Date.current.iso8601}.xlsx",
-                disposition: "attachment"
     end
 
     public
