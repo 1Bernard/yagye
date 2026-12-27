@@ -52,16 +52,16 @@ module Team
       # ── Toolbar (shared between list + grid) ──────────────────────────────────
 
       ROLE_OPTIONS = [
-        [ "All roles", "" ],
-        [ "— Merchant —", nil ],
-        *Portal::RoleMetadata::MERCHANT.map { |r| [ r[:label], r[:key] ] },
-        [ "— Internal —", nil ],
-        *Portal::RoleMetadata::INTERNAL.map { |r| [ r[:label], r[:key] ] }
+        ["All roles",          ""],
+        ["Merchant Owner",     "merchant_owner"],
+        ["Finance",            "merchant_finance"],
+        ["Developer",          "merchant_developer"],
+        ["Support",            "merchant_support"],
+        ["Ops Analyst",        "ops_analyst"],
+        ["Ops Manager",        "ops_manager"],
+        ["Compliance Analyst", "compliance_analyst"],
+        ["Compliance Manager", "compliance_manager"]
       ].freeze
-
-      SELECT_CLASS = "h-8 border border-gray-200 rounded-[9px] px-3 text-[12.5px] font-medium " \
-                     "text-gray-600 bg-white cursor-pointer transition-colors " \
-                     "hover:border-gray-400 focus:outline-none focus:border-gray-400"
 
       def toolbar_content
         form(action: team_users_path, method: "get",
@@ -77,7 +77,20 @@ module Team
         end
 
         div(class: "flex items-center gap-2") do
-          role_select
+          render UI::FilterPopover.new(
+            action:            team_users_path,
+            query:             @query,
+            visible_keys:      [],
+            custom_attributes: [
+              {
+                key:     "role",
+                label:   "Role",
+                icon:    :user,
+                value:   @role,
+                options: ROLE_OPTIONS
+              }
+            ]
+          )
           a(href: new_team_users_export_path(role: @role, q: @query),
             class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
                    "text-[12.5px] font-medium text-gray-600 bg-white cursor-pointer transition-colors " \
@@ -90,26 +103,16 @@ module Team
         end
       end
 
-      def role_select
-        form(action: team_users_path, method: "get",
-             data: { controller: "filter-form", filter_form_target: "form" }) do
-          input(type: "hidden", name: "q",    value: @query) if @query.present?
-          input(type: "hidden", name: "view", value: @view)  if @view.present?
-          select(name: "role", class: SELECT_CLASS,
-                 data: { action: "change->filter-form#submit" }) do
-            ROLE_OPTIONS.each do |(label, value)|
-              if value.nil?
-                option(value: "", disabled: true,
-                       class: "text-gray-400 text-[11px]") { plain label }
-              else
-                option(value: value,
-                       selected: (value == @role.to_s || (value == "" && @role.blank?)) || nil) do
-                  plain label
-                end
-              end
-            end
-          end
+      def active_filter_chips
+        chips    = []
+        base_all = { q: @query, role: @role }.compact_blank
+        if @role.present?
+          label = ROLE_OPTIONS.find { |_, v| v == @role }&.first || @role.humanize
+          chips << { label: "Role", value: label,
+                     remove_path: team_users_path(base_all.except(:role)) }
         end
+        return if chips.empty?
+        render UI::FilterActiveChips.new(chips: chips, clear_path: team_users_path(base_all.except(:role)))
       end
 
       def view_toggle
@@ -138,6 +141,7 @@ module Team
           div(class: "flex items-center justify-between px-5 py-3.5") do
             toolbar_content
           end
+          active_filter_chips
         end
 
         if @users.empty?
@@ -202,6 +206,7 @@ module Team
         render UI::Datatable.new(records: @users,
                                  empty_message: "No team members found. Invite someone to get started.") do |t|
           t.header { toolbar_content }
+          t.sub_header { active_filter_chips }
 
           t.column("Member") do |u|
             is = u.full_name.split.map { |w| w[0] }.first(2).join.upcase

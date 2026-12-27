@@ -388,7 +388,7 @@ module Analytics
           to:           (@has_custom_range ? @to.to_date.iso8601 : nil),
           currency:     (@currency == "GHS" ? nil : @currency),
           query:        @query.presence,
-          visible_keys: %w[date]
+          visible_keys: %w[currency date]
         )
       end
     end

@@ -98,40 +98,32 @@ module Merchants
       end
 
       div(class: "flex items-center gap-2") do
-        country_select
         export_link
         render UI::FilterPopover.new(
-          action:       merchants_path,
-          status:       @status,
-          country:      @country,
-          mode:         @mode,
-          from:         @from,
-          to:           @to,
-          query:        @query,
-          visible_keys: %w[date]
+          action:            merchants_path,
+          status:            @status,
+          mode:              @mode,
+          from:              @from,
+          to:                @to,
+          query:             @query,
+          visible_keys:      %w[date],
+          custom_attributes: [
+            {
+              key:     "country",
+              label:   "Country",
+              icon:    :globe,
+              value:   @country,
+              options: [
+                ["All countries", ""],
+                ["Ghana",         "GH"],
+                ["Nigeria",       "NG"],
+                ["Kenya",         "KE"],
+                ["Côte d'Ivoire", "CI"]
+              ]
+            }
+          ]
         )
         view_toggle
-      end
-    end
-
-    def country_select
-      form(action: merchants_path, method: "get",
-           data: { controller: "filter-form", filter_form_target: "form" }) do
-        input(type: "hidden", name: "view",   value: @view)
-        input(type: "hidden", name: "mode",   value: @mode)   if @mode.present? && @mode != "all"
-        input(type: "hidden", name: "status", value: @status) if @status.present?
-        input(type: "hidden", name: "q",      value: @query)  if @query.present?
-        input(type: "hidden", name: "from",   value: @from)   if @from.present?
-        input(type: "hidden", name: "to",     value: @to)     if @to.present?
-        select(name: "country",
-               class: "#{FILTER_SELECT} h-8",
-               data: { action: "change->filter-form#submit" }) do
-          option(value: "",   selected: @country.blank?)       { plain "All countries" }
-          option(value: "GH", selected: @country == "GH")     { plain "Ghana" }
-          option(value: "NG", selected: @country == "NG")     { plain "Nigeria" }
-          option(value: "KE", selected: @country == "KE")     { plain "Kenya" }
-          option(value: "CI", selected: @country == "CI")     { plain "Côte d'Ivoire" }
-        end
       end
     end
 
@@ -167,7 +159,8 @@ module Merchants
       return if chips.empty?
 
       clear_base = base_all.except(:country, :from, :to)
-      render UI::FilterActiveChips.new(chips: chips, clear_path: merchants_path(clear_base))
+      render UI::FilterActiveChips.new(chips: chips,
+                                       clear_path: merchants_path(clear_base))
     end
 
     def view_toggle

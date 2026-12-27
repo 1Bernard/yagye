@@ -68,34 +68,33 @@ module UI
                    query: nil, mode: nil, vqb_conditions: [], show_advanced: false,
                    merchant: false, saved_filters: [], namespace: "Payments",
                    reason: nil, visible_keys: nil, tab: nil, state: nil, severity: nil,
-                   reviewer: nil, country: nil)
-      @action          = action || base_path
-      @status          = status
-      @method          = method
-      @provider        = provider
-      @from            = from
-      @to              = to
-      @date_op         = date_op
-      @date_last_n     = date_last_n
-      @date_last_unit  = date_last_unit
-      @currency        = currency
-      @risk            = risk
-      @amount_min      = amount_min
-      @amount_max      = amount_max
-      @query           = query
-      @mode            = mode
-      @vqb_conditions  = Array(vqb_conditions)
-      @show_advanced   = show_advanced
-      @merchant        = merchant
-      @saved_filters   = Array(saved_filters)
-      @namespace       = namespace
-      @reason          = reason
-      @visible_keys    = visible_keys
-      @tab             = tab
-      @state           = state
-      @severity        = severity
-      @reviewer        = reviewer
-      @country         = country
+                   custom_attributes: [])
+      @action           = action || base_path
+      @status           = status
+      @method           = method
+      @provider         = provider
+      @from             = from
+      @to               = to
+      @date_op          = date_op
+      @date_last_n      = date_last_n
+      @date_last_unit   = date_last_unit
+      @currency         = currency
+      @risk             = risk
+      @amount_min       = amount_min
+      @amount_max       = amount_max
+      @query            = query
+      @mode             = mode
+      @vqb_conditions   = Array(vqb_conditions)
+      @show_advanced    = show_advanced
+      @merchant         = merchant
+      @saved_filters    = Array(saved_filters)
+      @namespace        = namespace
+      @reason           = reason
+      @visible_keys     = visible_keys
+      @tab              = tab
+      @state            = state
+      @severity         = severity
+      @custom_attributes = Array(custom_attributes)
     end
 
     def view_template
@@ -115,6 +114,9 @@ module UI
           value_panel("amount",   "Amount")          { amount_input   } if show_attr?("amount")
           value_panel("risk",     "Risk flag")       { risk_input     } if show_attr?("risk") && !@merchant
           value_panel("reason",   "Reason")          { reason_input   } if show_attr?("reason")
+          @custom_attributes.each do |attr|
+            value_panel(attr[:key], attr[:label]) { custom_input(attr) }
+          end
           advanced_panel if @show_advanced
           save_panel     if active_filter_count > 0 && @visible_keys.nil?
         end
@@ -144,7 +146,7 @@ module UI
     end
 
     def active_filter_count
-      [
+      standard = [
         @status.present?,
         @method.present?,
         @provider.present?,
@@ -155,6 +157,7 @@ module UI
         @reason.present?,
         @vqb_conditions.any? { |c| c["field"].present? || c[:field].present? }
       ].count(true)
+      standard + @custom_attributes.count { |a| a[:value].present? }
     end
 
     def date_active?
@@ -274,11 +277,13 @@ module UI
       when "risk"     then @risk.present?
       when "amount"   then @amount_min.present? || @amount_max.present?
       when "reason"   then @reason.present?
+      else
+        @custom_attributes.find { |a| a[:key] == key }&.fetch(:value, nil).present?
       end
     end
 
     def compute_visible_attributes
-      if @visible_keys
+      standard = if @visible_keys
         all = ATTRIBUTES + [REASON_ATTRIBUTE]
         all.select { |a| @visible_keys.include?(a[:key]) }
       elsif @merchant
@@ -286,6 +291,7 @@ module UI
       else
         ATTRIBUTES
       end
+      standard + @custom_attributes
     end
 
     def show_attr?(key)
@@ -462,6 +468,14 @@ module UI
       end
     end
 
+    def custom_input(attr)
+      select(name: (attr[:param] || attr[:key]).to_s, class: "#{FILTER_SELECT} w-full h-9") do
+        attr[:options].each do |opt_label, opt_val|
+          option(value: opt_val.to_s, selected: opt_val.to_s == attr[:value].to_s) { plain opt_label }
+        end
+      end
+    end
+
     # ── Advanced (VQB) panel ───────────────────────────────────────────────────
 
     def advanced_panel
@@ -569,8 +583,6 @@ module UI
       input(type: "hidden", name: "amount_max",  value: @amount_max) if @amount_max.present? && except != "amount"
       input(type: "hidden", name: "reason",       value: @reason)     if @reason.present?    && except != "reason"
       input(type: "hidden", name: "severity",    value: @severity)   if @severity.present?  && except != "severity"
-      input(type: "hidden", name: "reviewer",    value: @reviewer)   if @reviewer.present?  && except != "reviewer"
-      input(type: "hidden", name: "country",     value: @country)    if @country.present?   && except != "country"
 
       unless except == "date"
         input(type: "hidden", name: "date_op",        value: @date_op)        if @date_op.present?
@@ -578,6 +590,12 @@ module UI
         input(type: "hidden", name: "date_last_unit", value: @date_last_unit) if @date_last_unit.present?
         input(type: "hidden", name: "from",           value: @from)           if @from.present?
         input(type: "hidden", name: "to",             value: @to)             if @to.present?
+      end
+
+      @custom_attributes.each do |attr|
+        param = (attr[:param] || attr[:key]).to_s
+        next if attr[:value].blank? || except == attr[:key]
+        input(type: "hidden", name: param, value: attr[:value].to_s)
       end
 
       return if except == "advanced"

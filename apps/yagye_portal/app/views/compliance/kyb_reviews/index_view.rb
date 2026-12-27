@@ -82,36 +82,29 @@ module Compliance
       end
 
       div(class: "flex items-center gap-2") do
-        reviewer_select
         export_link
         render UI::FilterPopover.new(
-          action:       kyb_reviews_path,
-          tab:          @tab,
-          reviewer:     @reviewer,
-          from:         @from,
-          to:           @to,
-          query:        @query,
-          visible_keys: %w[date]
+          action:            kyb_reviews_path,
+          tab:               @tab,
+          from:              @from,
+          to:                @to,
+          query:             @query,
+          visible_keys:      %w[date],
+          custom_attributes: [
+            {
+              key:     "reviewer",
+              label:   "Reviewer",
+              icon:    :user,
+              value:   @reviewer,
+              options: [
+                ["All reviewers",  ""],
+                ["Unassigned",     "unassigned"],
+                ["Assigned to me", "mine"]
+              ]
+            }
+          ]
         )
         view_toggle
-      end
-    end
-
-    def reviewer_select
-      form(action: kyb_reviews_path, method: "get",
-           data: { controller: "filter-form", filter_form_target: "form" }) do
-        input(type: "hidden", name: "tab",  value: @tab)
-        input(type: "hidden", name: "view", value: @view)
-        input(type: "hidden", name: "q",    value: @query) if @query.present?
-        input(type: "hidden", name: "from", value: @from)  if @from.present?
-        input(type: "hidden", name: "to",   value: @to)    if @to.present?
-        select(name: "reviewer",
-               class: "#{FILTER_SELECT} h-8",
-               data: { action: "change->filter-form#submit" }) do
-          option(value: "",           selected: @reviewer.blank?)              { plain "All applications" }
-          option(value: "unassigned", selected: @reviewer == "unassigned")     { plain "Unassigned" }
-          option(value: "mine",       selected: @reviewer == "mine")           { plain "Assigned to me" }
-        end
       end
     end
 
