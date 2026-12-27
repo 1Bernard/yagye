@@ -239,7 +239,9 @@ Rails.application.routes.draw do
     post "payout-requests/:id/approve",     to: "payout_requests#approve",         as: :approve_payout_request
     post "payout-requests/:id/reject",      to: "payout_requests#reject",          as: :reject_payout_request
     get  "reconciliation",                                      to: "reconciliation#index",                      as: :reconciliation
-    get  "reconciliation/filter",                               to: "reconciliation#filter",                     as: :filter_reconciliation
+    get  "reconciliation/exports/new",                         to: "reconciliation/exports#new",                 as: :new_reconciliation_export
+    post "reconciliation/exports",                             to: "reconciliation/exports#create",              as: :reconciliation_exports_create
+    get  "reconciliation/exports/:id/download",                to: "reconciliation/exports#download",            as: :download_reconciliation_export
     get  "reconciliation/upload-report/modal",                  to: "reconciliation#upload_report_modal",         as: :reconciliation_upload_report_modal
     post "reconciliation/upload-report",                        to: "reconciliation#upload_report",              as: :reconciliation_upload_report
     get  "reconciliation/:id",                                  to: "reconciliation#show",                       as: :reconciliation_break

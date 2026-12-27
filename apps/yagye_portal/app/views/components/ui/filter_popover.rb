@@ -67,7 +67,7 @@ module UI
                    currency: nil, risk: nil, amount_min: nil, amount_max: nil,
                    query: nil, mode: nil, vqb_conditions: [], show_advanced: false,
                    merchant: false, saved_filters: [], namespace: "Payments",
-                   reason: nil, visible_keys: nil, tab: nil, state: nil)
+                   reason: nil, visible_keys: nil, tab: nil, state: nil, severity: nil)
       @action          = action
       @status          = status
       @method          = method
@@ -92,6 +92,7 @@ module UI
       @visible_keys    = visible_keys
       @tab             = tab
       @state           = state
+      @severity        = severity
     end
 
     def view_template
@@ -563,7 +564,8 @@ module UI
       input(type: "hidden", name: "risk",        value: @risk)       if @risk.present?      && except != "risk"
       input(type: "hidden", name: "amount_min",  value: @amount_min) if @amount_min.present? && except != "amount"
       input(type: "hidden", name: "amount_max",  value: @amount_max) if @amount_max.present? && except != "amount"
-      input(type: "hidden", name: "reason",      value: @reason)     if @reason.present?    && except != "reason"
+      input(type: "hidden", name: "reason",       value: @reason)     if @reason.present?    && except != "reason"
+      input(type: "hidden", name: "severity",    value: @severity)   if @severity.present?  && except != "severity"
 
       unless except == "date"
         input(type: "hidden", name: "date_op",        value: @date_op)        if @date_op.present?

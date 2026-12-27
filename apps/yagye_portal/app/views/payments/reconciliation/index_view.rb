@@ -98,6 +98,7 @@ module Payments
         render UI::Datatable.new(records: @breaks, pagy: @pagy,
                                  empty_message: "No reconciliation breaks detected.") do |t|
           t.header { toolbar_content }
+          t.sub_header { active_filter_chips }
 
           offset = @pagy ? @pagy.offset : 0
           t.column("#", class: "text-gray-400 tabular-nums text-right w-8") do |_, i|
@@ -196,10 +197,30 @@ module Payments
 
       # ── Toolbar ─────────────────────────────────────────────────────────────
 
-      def toolbar_content
-        filter_count = [ @provider_filter.present?, @state_filter.present?,
-                         @severity_filter.present?, @from.present?, @to.present? ].count(true)
+      RECON_STATES = [
+        [ "All states",    ""              ],
+        [ "Detected",      "detected"      ],
+        [ "Triaged",       "triaged"       ],
+        [ "Assigned",      "assigned"      ],
+        [ "Investigating", "investigating" ],
+        [ "Escalated",     "escalated"     ],
+        [ "Resolved",      "resolved"      ],
+        [ "Written off",   "written_off"   ]
+      ].freeze
 
+      RECON_SEVERITIES = [
+        [ "All severities", ""         ],
+        [ "Critical",       "critical" ],
+        [ "High",           "high"     ],
+        [ "Medium",         "medium"   ],
+        [ "Low",            "low"      ]
+      ].freeze
+
+      SELECT_CLASS = "h-8 border border-gray-200 rounded-[9px] px-3 text-[12.5px] font-medium " \
+                     "text-gray-600 bg-white cursor-pointer transition-colors " \
+                     "hover:border-gray-400 focus:outline-none focus:border-gray-400"
+
+      def toolbar_content
         form(action: reconciliation_path, method: "get",
              data: { controller: "filter-form", filter_form_target: "form" }) do
           div(class: FILTER_SEARCH_WRAP) do
@@ -213,41 +234,86 @@ module Payments
         end
 
         div(class: "flex items-center gap-2") do
-          export_btn
-          filter_btn(filter_count)
+          state_select
+          severity_select
+
+          a(href: new_reconciliation_export_path(provider: @provider_filter, state: @state_filter,
+                                                  severity: @severity_filter, q: @query,
+                                                  from: @from, to: @to),
+            class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
+                   "text-[12.5px] font-medium text-gray-600 bg-white cursor-pointer transition-colors " \
+                   "hover:border-gray-400 hover:text-gray-800 no-underline",
+            data: { turbo_frame: "modal-frame" }) do
+            render UI::Icon.new(:download, class: "w-3 h-3")
+            plain "Export"
+          end
+
+          render UI::FilterPopover.new(
+            base_path:    reconciliation_path,
+            from:         @from,
+            to:           @to,
+            query:        @query,
+            provider:     @provider_filter,
+            state:        @state_filter,
+            severity:     @severity_filter,
+            visible_keys: %w[date]
+          )
         end
       end
 
-      def export_btn
-        base = { q: @query, provider: @provider_filter, state: @state_filter,
-                 severity: @severity_filter, from: @from, to: @to }.reject { |_, v| v.blank? }
-        a(href: reconciliation_path(base.merge(format: :csv)),
-          class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
-                 "text-[12.5px] font-medium text-gray-600 bg-white cursor-pointer transition-colors " \
-                 "hover:border-gray-400 hover:text-gray-800 no-underline") do
-          render UI::Icon.new(:download, class: "w-3 h-3")
-          plain "Export CSV"
-        end
-      end
-
-      def filter_btn(filter_count)
-        a(href: filter_reconciliation_path(q: @query, provider: @provider_filter,
-                                           state: @state_filter, severity: @severity_filter,
-                                           from: @from, to: @to),
-          class: "inline-flex items-center gap-[5px] px-3 h-8 border rounded-[9px] " \
-                 "text-[12.5px] font-medium bg-white cursor-pointer transition-colors no-underline " \
-                 "#{filter_count > 0 ? 'border-gray-400 text-gray-900' : 'border-gray-200 text-gray-600'} " \
-                 "hover:border-gray-400",
-          data: { turbo_frame: "drawer-frame" }) do
-          render UI::Icon.new(:filter, class: "w-3 h-3")
-          plain "Filters"
-          if filter_count > 0
-            span(class: "ml-[2px] inline-flex items-center justify-center w-4 h-4 rounded-full " \
-                        "bg-[#3D47F5] text-white text-[9px] font-bold leading-none") do
-              plain filter_count.to_s
+      def state_select
+        form(action: reconciliation_path, method: "get",
+             data: { controller: "filter-form", filter_form_target: "form" }) do
+          carry_through_hidden_inputs(except: "state")
+          select(name: "state", class: SELECT_CLASS,
+                 data: { action: "change->filter-form#submit" }) do
+            RECON_STATES.each do |(label, value)|
+              option(value: value, selected: (value == @state_filter.to_s || (value == "" && @state_filter.blank?)) || nil) do
+                plain label
+              end
             end
           end
         end
+      end
+
+      def severity_select
+        form(action: reconciliation_path, method: "get",
+             data: { controller: "filter-form", filter_form_target: "form" }) do
+          carry_through_hidden_inputs(except: "severity")
+          select(name: "severity", class: SELECT_CLASS,
+                 data: { action: "change->filter-form#submit" }) do
+            RECON_SEVERITIES.each do |(label, value)|
+              option(value: value, selected: (value == @severity_filter.to_s || (value == "" && @severity_filter.blank?)) || nil) do
+                plain label
+              end
+            end
+          end
+        end
+      end
+
+      def carry_through_hidden_inputs(except:)
+        input(type: "hidden", name: "q",        value: @query)           if @query.present?
+        input(type: "hidden", name: "provider",  value: @provider_filter) if @provider_filter.present?
+        input(type: "hidden", name: "state",     value: @state_filter)    if @state_filter.present?    && except != "state"
+        input(type: "hidden", name: "severity",  value: @severity_filter) if @severity_filter.present? && except != "severity"
+        input(type: "hidden", name: "from",      value: @from)            if @from.present?
+        input(type: "hidden", name: "to",        value: @to)              if @to.present?
+      end
+
+      def active_filter_chips
+        chips = []
+        chips << { label: "State",    value: @state_filter.humanize,    key: :state    } if @state_filter.present?
+        chips << { label: "Severity", value: @severity_filter.humanize, key: :severity } if @severity_filter.present?
+        if @from.present? || @to.present?
+          chips << { label: "Date", value: [ @from, @to ].compact.join(" – "), key: :from }
+        end
+        return if chips.empty?
+
+        render UI::FilterActiveChips.new(
+          chips:     chips,
+          base_path: reconciliation_path,
+          params:    { q: @query, provider: @provider_filter }
+        )
       end
 
       def sla_overdue?(b)

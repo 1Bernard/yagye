@@ -10,38 +10,17 @@ module Payments
       all_breaks = result.success? ? (result.body["data"] || []) : []
       filtered   = filter_breaks(all_breaks)
 
-      respond_to do |format|
-        format.html do
-          pagy, breaks = pagy(filtered, limit: 25)
-          render Payments::Reconciliation::IndexView.new(
-            breaks:          breaks,
-            all_breaks:      filtered,
-            pagy:            pagy,
-            query:           params[:q],
-            provider_filter: params[:provider],
-            state_filter:    params[:state],
-            severity_filter: params[:severity],
-            from:            params[:from],
-            to:              params[:to]
-          )
-        end
-        format.csv do
-          send_data build_breaks_csv(filtered),
-                    filename: "reconciliation_breaks_#{Date.current.iso8601}.csv",
-                    type:     "text/csv",
-                    disposition: "attachment"
-        end
-      end
-    end
-
-    def filter
-      authorize :reconciliation, :index?
-      render Payments::Reconciliation::FilterView.new(
-        query:    params[:q],
-        state:    params[:state],
-        severity: params[:severity],
-        from:     params[:from],
-        to:       params[:to]
+      pagy, breaks = pagy(filtered, limit: 25)
+      render Payments::Reconciliation::IndexView.new(
+        breaks:          breaks,
+        all_breaks:      filtered,
+        pagy:            pagy,
+        query:           params[:q],
+        provider_filter: params[:provider],
+        state_filter:    params[:state],
+        severity_filter: params[:severity],
+        from:            params[:from],
+        to:              params[:to]
       )
     end
 
@@ -158,15 +137,5 @@ module Payments
       breaks
     end
 
-    def build_breaks_csv(breaks)
-      require "csv"
-      headers = %w[id provider_code merchant_name merchant_code classification severity state
-                   left_ref right_ref expected_amount actual_amount difference currency
-                   detected_at sla_due_at assigned_to resolution_code]
-      CSV.generate(headers: true) do |csv|
-        csv << headers
-        breaks.each { |b| csv << headers.map { |h| b[h] } }
-      end
-    end
   end
 end
