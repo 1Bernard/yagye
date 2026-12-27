@@ -81,7 +81,8 @@ module Payments
 
       render UI::Datatable.new(records: @disputes, pagy: @pagy,
                                empty_message: empty_message) do |t|
-        t.header { toolbar_content }
+        t.header    { toolbar_content }
+        t.sub_header { active_filter_chips }
 
         t.column("#", class: "text-gray-400 tabular-nums text-right w-8") do |_, i|
           plain((offset + i + 1).to_s)
@@ -126,7 +127,8 @@ module Payments
     # ── Toolbar ───────────────────────────────────────────────────────────────
 
     def toolbar_content
-      filter_count = [ @reason.present?, @date_from.present?, @date_to.present? ].count(true)
+      export_params = { tab: @tab, reason: @reason, from: @date_from,
+                        to: @date_to, mode: @mode_filter }.reject { |_, v| v.blank? }
 
       form(action: disputes_path, method: "get",
            data: { controller: "filter-form", filter_form_target: "form" }) do
@@ -143,62 +145,39 @@ module Payments
       end
 
       div(class: "flex items-center gap-2") do
-        export_dropdown
-        filter_btn(filter_count)
-      end
-    end
-
-    def export_dropdown
-      base = { tab: @tab, q: @query, reason: @reason,
-               from: @date_from, to: @date_to }.reject { |_, v| v.blank? }
-
-      div(class: "relative", data: { controller: "dropdown" }) do
-        button(type: "button",
-               class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
-                      "text-[12.5px] font-medium text-gray-600 bg-white cursor-pointer transition-colors " \
-                      "hover:border-gray-400 hover:text-gray-800",
-               data: { action: "click->dropdown#toggle" }) do
+        a(href: new_disputes_export_path(export_params),
+          class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
+                 "text-[12.5px] font-medium text-gray-600 bg-white no-underline cursor-pointer " \
+                 "transition-colors hover:border-gray-400 hover:text-gray-800",
+          data: { turbo_frame: "modal-frame" }) do
           render UI::Icon.new(:download, class: "w-3 h-3")
           plain "Export"
-          render UI::Icon.new(:chev, class: "w-3 h-3 ml-px text-gray-400")
         end
-        div(class: "#{DROPDOWN_MENU} top-full mt-1 right-0 min-w-[170px]",
-            data: { dropdown_target: "menu" }) do
-          p(class: DROPDOWN_TITLE) { plain "Export as" }
-          a(href: disputes_path(base.merge(format: :csv)),  class: DROPDOWN_ITEM) do
-            render UI::Icon.new(:file, class: ICON_SM)
-            plain "CSV"
-          end
-          a(href: disputes_path(base.merge(format: :xlsx)), class: DROPDOWN_ITEM) do
-            render UI::Icon.new(:file, class: ICON_SM)
-            plain "Excel (.xlsx)"
-          end
-          a(href: disputes_path(base.merge(format: :pdf)),  class: DROPDOWN_ITEM) do
-            render UI::Icon.new(:file, class: ICON_SM)
-            plain "PDF"
-          end
-        end
+        render UI::FilterPopover.new(
+          action:       disputes_path,
+          from:         @date_from,
+          to:           @date_to,
+          query:        @query,
+          reason:       @reason,
+          mode:         @mode_filter,
+          tab:          @tab,
+          visible_keys: %w[reason date]
+        )
       end
     end
 
-    def filter_btn(filter_count)
-      a(href: filter_disputes_path(tab: @tab, q: @query, reason: @reason,
-                                   from: @date_from, to: @date_to),
-        class: "inline-flex items-center gap-[5px] px-3 h-8 border rounded-[9px] " \
-               "text-[12.5px] font-medium bg-white cursor-pointer transition-colors no-underline " \
-               "#{filter_count > 0 ? 'border-gray-400 text-gray-900' : 'border-gray-200 text-gray-600'} " \
-               "hover:border-gray-400",
-        data: { turbo_frame: "drawer-frame" }) do
-        render UI::Icon.new(:filter, class: "w-3 h-3")
-        plain "Filters"
-        if filter_count > 0
-          span(class: "ml-[2px] inline-flex items-center justify-center w-4 h-4 rounded-full " \
-                      "text-white text-[9px] font-bold leading-none",
-               style: "background:#{BRAND}") do
-            plain filter_count.to_s
-          end
-        end
-      end
+    def active_filter_chips
+      base = { tab: @tab, q: @query, mode: @mode_filter }.reject { |_, v| v.blank? }
+      render UI::FilterActiveChips.new(
+        from:    @date_from,
+        to:      @date_to,
+        reason:  @reason,
+        remove_hrefs: {
+          date:   disputes_path(base),
+          reason: disputes_path(base.merge(from: @date_from, to: @date_to)),
+          clear:  disputes_path(tab: @tab, q: @query, mode: @mode_filter)
+        }
+      )
     end
 
     def empty_message

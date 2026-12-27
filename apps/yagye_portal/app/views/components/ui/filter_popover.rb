@@ -31,6 +31,17 @@ module UI
       { key: "risk",     label: "Risk flag",       icon: :flag         }
     ].freeze
 
+    REASON_ATTRIBUTE = { key: "reason", label: "Reason", icon: :flag }.freeze
+
+    REASON_OPTIONS = [
+      [ "All reasons",          ""             ],
+      [ "Fraud",                "fraud"        ],
+      [ "Duplicate charge",     "duplicate"    ],
+      [ "Product not received", "not_received" ],
+      [ "Unrecognised",         "unrecognised" ],
+      [ "Other",                "other"        ]
+    ].freeze
+
     DATE_OPS = [
       ["is in the last",   "last"        ],
       ["is between",       "between"     ],
@@ -55,7 +66,8 @@ module UI
                    from: nil, to: nil, date_op: nil, date_last_n: nil, date_last_unit: nil,
                    currency: nil, risk: nil, amount_min: nil, amount_max: nil,
                    query: nil, mode: nil, vqb_conditions: [], show_advanced: false,
-                   merchant: false, saved_filters: [], namespace: "Payments")
+                   merchant: false, saved_filters: [], namespace: "Payments",
+                   reason: nil, visible_keys: nil, tab: nil)
       @action          = action
       @status          = status
       @method          = method
@@ -76,6 +88,9 @@ module UI
       @merchant        = merchant
       @saved_filters   = Array(saved_filters)
       @namespace       = namespace
+      @reason          = reason
+      @visible_keys    = visible_keys
+      @tab             = tab
     end
 
     def view_template
@@ -87,15 +102,16 @@ module UI
         div(class: POPOVER_PANEL, data: { filter_popover_target: "panel" }) do
           popover_header
           attribute_list_panel
-          value_panel("status",   "Status")          { status_input   }
-          value_panel("method",   "Payment Method")  { method_input   }
-          value_panel("provider", "Provider")        { provider_input }
-          value_panel("date",     "Date Range")      { date_input     }
-          value_panel("currency", "Currency")        { currency_input }
-          value_panel("amount",   "Amount")          { amount_input   }
-          value_panel("risk",     "Risk flag")       { risk_input     } unless @merchant
+          value_panel("status",   "Status")          { status_input   } if show_attr?("status")
+          value_panel("method",   "Payment Method")  { method_input   } if show_attr?("method")
+          value_panel("provider", "Provider")        { provider_input } if show_attr?("provider")
+          value_panel("date",     "Date Range")      { date_input     } if show_attr?("date")
+          value_panel("currency", "Currency")        { currency_input } if show_attr?("currency")
+          value_panel("amount",   "Amount")          { amount_input   } if show_attr?("amount")
+          value_panel("risk",     "Risk flag")       { risk_input     } if show_attr?("risk") && !@merchant
+          value_panel("reason",   "Reason")          { reason_input   } if show_attr?("reason")
           advanced_panel if @show_advanced
-          save_panel     if active_filter_count > 0
+          save_panel     if active_filter_count > 0 && @visible_keys.nil?
         end
       end
     end
@@ -131,6 +147,7 @@ module UI
         @currency.present?,
         @risk.present?,
         (@amount_min.present? || @amount_max.present?),
+        @reason.present?,
         @vqb_conditions.any? { |c| c["field"].present? || c[:field].present? }
       ].count(true)
     end
@@ -171,10 +188,10 @@ module UI
         end
 
         div(class: "px-2 pb-2") do
-          visible_attributes = @merchant ? ATTRIBUTES.reject { |a| a[:key] == "risk" } : ATTRIBUTES
+          visible_attributes = compute_visible_attributes
           visible_attributes.each { |attr| attribute_row(attr) }
 
-          if active_filter_count > 0
+          if active_filter_count > 0 && @visible_keys.nil?
             div(class: "h-px bg-gray-100 my-1.5 mx-1")
             button(type: "button",
                    class: "#{DROPDOWN_ITEM} justify-between group text-indigo-500 hover:bg-indigo-50",
@@ -251,7 +268,23 @@ module UI
       when "currency" then @currency.present?
       when "risk"     then @risk.present?
       when "amount"   then @amount_min.present? || @amount_max.present?
+      when "reason"   then @reason.present?
       end
+    end
+
+    def compute_visible_attributes
+      if @visible_keys
+        all = ATTRIBUTES + [REASON_ATTRIBUTE]
+        all.select { |a| @visible_keys.include?(a[:key]) }
+      elsif @merchant
+        ATTRIBUTES.reject { |a| a[:key] == "risk" }
+      else
+        ATTRIBUTES
+      end
+    end
+
+    def show_attr?(key)
+      @visible_keys.nil? || @visible_keys.include?(key)
     end
 
     # ── Value panels ───────────────────────────────────────────────────────────
@@ -416,6 +449,14 @@ module UI
       end
     end
 
+    def reason_input
+      select(name: "reason", class: "#{FILTER_SELECT} w-full h-9") do
+        REASON_OPTIONS.each do |label, val|
+          option(value: val, selected: val == @reason.to_s) { plain label }
+        end
+      end
+    end
+
     # ── Advanced (VQB) panel ───────────────────────────────────────────────────
 
     def advanced_panel
@@ -511,6 +552,7 @@ module UI
 
     def base_hidden_params(except:)
       input(type: "hidden", name: "q",          value: @query)      if @query.present?
+      input(type: "hidden", name: "tab",         value: @tab)        if @tab.present?
       input(type: "hidden", name: "mode",        value: @mode)       if @mode.present?
       input(type: "hidden", name: "status",      value: @status)     if @status.present?    && except != "status"
       input(type: "hidden", name: "method",      value: @method)     if @method.present?    && except != "method"
@@ -519,6 +561,7 @@ module UI
       input(type: "hidden", name: "risk",        value: @risk)       if @risk.present?      && except != "risk"
       input(type: "hidden", name: "amount_min",  value: @amount_min) if @amount_min.present? && except != "amount"
       input(type: "hidden", name: "amount_max",  value: @amount_max) if @amount_max.present? && except != "amount"
+      input(type: "hidden", name: "reason",      value: @reason)     if @reason.present?    && except != "reason"
 
       unless except == "date"
         input(type: "hidden", name: "date_op",        value: @date_op)        if @date_op.present?

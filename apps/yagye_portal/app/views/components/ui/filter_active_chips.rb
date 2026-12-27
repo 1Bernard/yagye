@@ -35,7 +35,7 @@ module UI
     def initialize(status: nil, method: nil, provider: nil, from: nil, to: nil,
                    date_op: nil, date_last_n: nil, date_last_unit: nil,
                    currency: nil, risk: nil, amount_min: nil, amount_max: nil,
-                   vqb_conditions: [], remove_hrefs: {})
+                   reason: nil, vqb_conditions: [], remove_hrefs: {})
       @status         = status
       @method         = method
       @provider       = provider
@@ -48,6 +48,7 @@ module UI
       @risk           = risk
       @amount_min     = amount_min
       @amount_max     = amount_max
+      @reason         = reason
       @vqb_conditions = Array(vqb_conditions).reject { |c| c["field"].blank? && c[:field].blank? }
       @remove_hrefs   = remove_hrefs
     end
@@ -76,6 +77,7 @@ module UI
       chips << { label: "Currency", value: CURRENCY_LABELS[@currency] || @currency, key: :currency } if @currency.present?
       chips << { label: "Risk",     value: RISK_LABELS[@risk] || @risk,           key: :risk     } if @risk.present?
       chips << { label: "Amount",   value: amount_value,                           key: :amount   } if @amount_min.present? || @amount_max.present?
+      chips << { label: "Reason",   value: @reason.to_s.humanize,                 key: :reason   } if @reason.present?
       if @vqb_conditions.any?
         n = @vqb_conditions.size
         chips << { label: "Advanced", value: "#{n} condition#{n == 1 ? '' : 's'}", key: :advanced }

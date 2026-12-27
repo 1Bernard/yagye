@@ -52,9 +52,11 @@ Rails.application.routes.draw do
     post "payments/exports",               to: "exports#create",      as: :payments_exports
     get  "payments/exports/:id/download",  to: "exports#download",    as: :download_payments_export
     get  "payments/:id",                   to: "transactions#show",   as: :payment
-    get   "disputes",          to: "disputes#index",  as: :disputes
-    get   "disputes/filter",   to: "disputes#filter", as: :filter_disputes
-    get   "disputes/:id",              to: "disputes#show",            as: :dispute
+    get   "disputes",                       to: "disputes#index",          as: :disputes
+    get   "disputes/exports/new",          to: "disputes/exports#new",     as: :new_disputes_export
+    post  "disputes/exports",              to: "disputes/exports#create",  as: :disputes_exports
+    get   "disputes/exports/:id/download", to: "disputes/exports#download", as: :download_disputes_export
+    get   "disputes/:id",                  to: "disputes#show",             as: :dispute
     post   "disputes/:id/evidence/draft",   to: "disputes#save_evidence_draft",    as: :dispute_evidence_draft
     delete "disputes/:id/evidence/draft",   to: "disputes#discard_evidence_draft", as: :discard_dispute_evidence_draft
     post   "disputes/:id/evidence/approve", to: "disputes#approve_evidence",       as: :approve_dispute_evidence
