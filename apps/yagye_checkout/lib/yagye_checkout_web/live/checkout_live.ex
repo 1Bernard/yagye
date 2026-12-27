@@ -1278,7 +1278,7 @@ defmodule YagyeCheckoutWeb.Live.CheckoutLive do
     |> assign_psp_context(session["psp_context"])
     |> then(fn sock ->
       default_method = hd(methods)["id"]
-      maybe_fetch_fee(sock, default_method)
+      sock |> maybe_fetch_fee(default_method) |> maybe_init_cybersource(default_method)
     end)
     |> maybe_start_poll(page_state)
   end

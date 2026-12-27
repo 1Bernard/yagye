@@ -165,6 +165,17 @@ end
       "card" => true,
       "settlement_currencies" => ["USD"]
     }
+  },
+  %{
+    code: "cybersource",
+    display_name: "CyberSource",
+    adapter_module: "YagyeCore.Payments.Adapters.CyberSourceAdapter",
+    kind: "external_psp",
+    capabilities: %{
+      "mobile_money_gh" => false,
+      "card" => true,
+      "settlement_currencies" => ["USD", "GHS"]
+    }
   }
 ]
 |> Enum.each(fn attrs ->
@@ -433,7 +444,7 @@ end
 # Two rules: one for sandbox mode (MTN sandbox), one for live mode (MTN production).
 # A rule with no conditions is an unconditional catch-all for that mode.
 
-alias YagyeCore.Routing.Schemas.{RoutingRule, RoutingRuleAction}
+alias YagyeCore.Routing.Schemas.{RoutingRule, RoutingRuleAction, RoutingRuleCondition}
 
 # Priority 9999 ensures these rules are always last — ops-published rules from
 # the routing graph editor start at priority 0 and are checked first. If any
@@ -482,5 +493,69 @@ alias YagyeCore.Routing.Schemas.{RoutingRule, RoutingRuleAction}
       IO.puts("Platform routing rule  : created (#{mode} priority=#{priority}, id=#{rule.id})")
   end
 end)
+
+# ── 6d. Platform routing rules — CyberSource card ─────────────────────────────
+# Platform-scope card rule: routes method=card payments to CyberSource.
+# Priority 100 — fires before the MTN catch-all (9999) but after any ops-published
+# merchant routing rules (priority 0). routing_configuration_id intentionally nil.
+
+cybersource_provider = Repo.get_by(Provider, code: "cybersource")
+
+if cybersource_provider do
+  [{"sandbox", 100}, {"live", 100}]
+  |> Enum.each(fn {mode, priority} ->
+    existing =
+      Repo.one(
+        from(r in RoutingRule,
+          where:
+            r.scope == "platform" and r.mode == ^mode and r.priority == ^priority and
+              r.active == true and r.name == ^"default_cybersource_card_#{mode}"
+        )
+      )
+
+    case existing do
+      %RoutingRule{} = r ->
+        IO.puts(
+          "Card routing rule      : already exists (#{mode} priority=#{priority}, id=#{r.id})"
+        )
+
+      nil ->
+        {:ok, rule} =
+          %RoutingRule{}
+          |> RoutingRule.changeset(%{
+            scope: "platform",
+            mode: mode,
+            name: "default_cybersource_card_#{mode}",
+            priority: priority,
+            active: true
+          })
+          |> Repo.insert()
+
+        {:ok, _cond} =
+          %RoutingRuleCondition{}
+          |> RoutingRuleCondition.changeset(%{
+            rule_id: rule.id,
+            field: "method",
+            operator: "eq",
+            value: %{"v" => "card"},
+            position: 0
+          })
+          |> Repo.insert()
+
+        {:ok, _action} =
+          %RoutingRuleAction{}
+          |> RoutingRuleAction.changeset(%{
+            rule_id: rule.id,
+            provider_id: cybersource_provider.id,
+            priority: 0
+          })
+          |> Repo.insert()
+
+        IO.puts("Card routing rule      : created (#{mode} priority=#{priority}, id=#{rule.id})")
+    end
+  end)
+else
+  IO.puts("Card routing rule      : skipped (cybersource provider not found)")
+end
 
 IO.puts("=== Done ===\n")

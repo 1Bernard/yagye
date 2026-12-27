@@ -19,7 +19,6 @@ defmodule YagyeCheckoutWeb.Layouts do
         <script src="https://cdn.jsdelivr.net/npm/phoenix_live_view@1.2.11/priv/static/phoenix_live_view.min.js">
         </script>
         <script src="https://js.stripe.com/v3/"></script>
-        <script src="https://flex.cybersource.com/microform/bundle/v2/flex-microform.min.js"></script>
         <link rel="stylesheet" href="/assets/checkout.css" />
       </head>
       <body>
@@ -110,38 +109,56 @@ defmodule YagyeCheckoutWeb.Layouts do
 
             _init: function(captureContext) {
               var self = this;
-              function tryInit() {
-                if (typeof Flex === "undefined") { setTimeout(tryInit, 50); return; }
-                try {
-                  var flex = new Flex(captureContext);
-                  self._microform = flex.microform();
+              try {
+                // Decode the JWT payload to extract the dynamic clientLibrary URL and
+                // integrity hash — CyberSource requires these to be loaded per-transaction.
+                var parts = captureContext.split(".");
+                var payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+                var ctxData = payload.ctx && payload.ctx[0] && payload.ctx[0].data;
+                var clientLibrary = ctxData && ctxData.clientLibrary;
+                var clientLibraryIntegrity = ctxData && ctxData.clientLibraryIntegrity;
 
-                  var numberField = self._microform.createField("number", {
-                    placeholder: "0000 0000 0000 0000",
-                    styles: {
-                      input: { "font-family": "Inter, system-ui, sans-serif", "font-size": "14px", "color": "#111827" },
-                      ":focus": { "color": "#111827" },
-                      "::placeholder": { "color": "#9ca3af" }
-                    }
-                  });
-                  var cvvField = self._microform.createField("securityCode", {
-                    placeholder: "•••",
-                    styles: {
-                      input: { "font-family": "Inter, system-ui, sans-serif", "font-size": "14px", "color": "#111827" },
-                      ":focus": { "color": "#111827" },
-                      "::placeholder": { "color": "#9ca3af" }
-                    }
-                  });
-
-                  var numEl = document.getElementById("cs-number-container");
-                  var cvvEl = document.getElementById("cs-cvv-container");
-                  if (numEl) numberField.load(numEl);
-                  if (cvvEl) cvvField.load(cvvEl);
-                } catch(e) {
-                  console.error("[CyberSourceMicroform] init error", e);
+                if (!clientLibrary) {
+                  console.error("[CyberSourceMicroform] missing clientLibrary in captureContext");
+                  return;
                 }
+
+                var script = document.createElement("script");
+                script.src = clientLibrary;
+                script.type = "text/javascript";
+                script.async = true;
+                if (clientLibraryIntegrity) {
+                  script.integrity = clientLibraryIntegrity;
+                  script.crossOrigin = "anonymous";
+                }
+                script.onload = function() {
+                  try {
+                    var styles = {
+                      input: { "font-family": "Inter, system-ui, sans-serif", "font-size": "14px", "color": "#111827" },
+                      ":focus": { "color": "#111827" },
+                      "::placeholder": { "color": "#9ca3af" }
+                    };
+                    var flex = new Flex(captureContext);
+                    self._microform = flex.microform({ styles: styles });
+
+                    var numberField = self._microform.createField("number", { placeholder: "0000 0000 0000 0000" });
+                    var cvvField = self._microform.createField("securityCode", { placeholder: "•••" });
+
+                    var numEl = document.getElementById("cs-number-container");
+                    var cvvEl = document.getElementById("cs-cvv-container");
+                    if (numEl) numberField.load(numEl);
+                    if (cvvEl) cvvField.load(cvvEl);
+                  } catch(e) {
+                    console.error("[CyberSourceMicroform] init error", e);
+                  }
+                };
+                script.onerror = function() {
+                  console.error("[CyberSourceMicroform] failed to load clientLibrary:", clientLibrary);
+                };
+                document.head.appendChild(script);
+              } catch(e) {
+                console.error("[CyberSourceMicroform] JWT decode error", e);
               }
-              tryInit();
             }
           };
 

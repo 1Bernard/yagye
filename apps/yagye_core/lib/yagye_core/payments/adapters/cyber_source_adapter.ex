@@ -35,10 +35,12 @@ defmodule YagyeCore.Payments.Adapters.CyberSourceAdapter do
 
   @behaviour YagyeCore.Payments.Providers.ProviderAdapter
 
+  require Logger
+
   alias YagyeCore.Payments.Adapters.PspHttp
   alias YagyeCore.Payments.Schemas.{Payment, PaymentAttempt}
 
-  @flex_path "/flex/v2/sessions"
+  @microform_path "/microform/v2/sessions"
   @payments_path "/pts/v2/payments"
   @default_base_url "https://apitest.cybersource.com"
 
@@ -65,12 +67,12 @@ defmodule YagyeCore.Payments.Adapters.CyberSourceAdapter do
     body_json = Jason.encode!(body)
 
     PspHttp.post(
-      base_url(credential) <> @flex_path,
+      base_url(credential) <> @microform_path,
       [
         body: body_json,
         headers:
-          post_auth_headers(@flex_path, body_json, credential) ++
-            [{"Content-Type", "application/json"}, {"Accept", "application/jwt"}],
+          post_auth_headers(@microform_path, body_json, credential) ++
+            [{"Content-Type", "application/json"}],
         receive_timeout: 10_000
       ] ++ extra_req_opts()
     )
@@ -78,13 +80,18 @@ defmodule YagyeCore.Payments.Adapters.CyberSourceAdapter do
       {:ok, %Req.Response{status: 200, body: capture_context}} when is_binary(capture_context) ->
         {:ok, capture_context}
 
-      {:ok, %Req.Response{status: status}} ->
+      {:ok, %Req.Response{status: 200, body: %{"captureContext" => ctx}}} when is_binary(ctx) ->
+        {:ok, ctx}
+
+      {:ok, %Req.Response{status: status, body: body}} ->
+        Logger.warning("[cybersource] flex_session failed status=#{status} body=#{inspect(body)}")
         {:error, %{error_class: :retryable_error, response_code: "http_#{status}"}}
 
       {:error, %{reason: :timeout}} ->
         {:error, %{error_class: :indeterminate, response_code: "timeout"}}
 
-      {:error, _} ->
+      {:error, err} ->
+        Logger.warning("[cybersource] flex_session network_error #{inspect(err)}")
         {:error, %{error_class: :indeterminate, response_code: "network_error"}}
     end
   end
@@ -323,7 +330,7 @@ defmodule YagyeCore.Payments.Adapters.CyberSourceAdapter do
       Base.encode64(:crypto.mac(:hmac, :sha256, decoded_secret, signature_string))
 
     authorization =
-      ~s(keyid="#{key_id}", algorithm="HmacSHA256", headers="host date request-target digest v-c-merchant-id", signature="#{signature}")
+      ~s(Signature keyid="#{key_id}", algorithm="HmacSHA256", headers="host date request-target digest v-c-merchant-id", signature="#{signature}")
 
     [
       {"v-c-merchant-id", org_id},
@@ -351,7 +358,7 @@ defmodule YagyeCore.Payments.Adapters.CyberSourceAdapter do
       Base.encode64(:crypto.mac(:hmac, :sha256, decoded_secret, signature_string))
 
     authorization =
-      ~s(keyid="#{key_id}", algorithm="HmacSHA256", headers="host date request-target v-c-merchant-id", signature="#{signature}")
+      ~s(Signature keyid="#{key_id}", algorithm="HmacSHA256", headers="host date request-target v-c-merchant-id", signature="#{signature}")
 
     [
       {"v-c-merchant-id", org_id},

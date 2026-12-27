@@ -317,7 +317,12 @@ defmodule YagyeCore.Payments.Adapters.CyberSourceAdapterTest do
         headers = Map.new(conn.req_headers)
         assert headers["v-c-merchant-id"] == "test_org_id"
         assert headers["date"] != nil
-        assert String.starts_with?(headers["authorization"], ~s(keyid="test-key-id-1234"))
+
+        assert String.starts_with?(
+                 headers["authorization"],
+                 ~s(Signature keyid="test-key-id-1234")
+               )
+
         assert String.contains?(headers["authorization"], ~s(algorithm="HmacSHA256"))
         assert String.contains?(headers["digest"] || "", "SHA-256=")
 
@@ -461,7 +466,12 @@ defmodule YagyeCore.Payments.Adapters.CyberSourceAdapterTest do
       Req.Test.stub(:cybersource_http, fn conn ->
         headers = Map.new(conn.req_headers)
         assert headers["v-c-merchant-id"] == "test_org_id"
-        assert String.starts_with?(headers["authorization"], ~s(keyid="test-key-id-1234"))
+
+        assert String.starts_with?(
+                 headers["authorization"],
+                 ~s(Signature keyid="test-key-id-1234")
+               )
+
         # GET requests must NOT include a Digest header
         refute Map.has_key?(headers, "digest")
 
