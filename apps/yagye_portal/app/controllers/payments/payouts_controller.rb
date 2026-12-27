@@ -25,16 +25,6 @@ module Payments
       )
     end
 
-    def filter
-      authorize PortalSettlement, :index?
-      render Payments::Payouts::FilterView.new(
-        state: params[:state],
-        query: params[:q],
-        from:  params[:from],
-        to:    params[:to]
-      )
-    end
-
     def show
       payout = find_owned!(PortalSettlement)
       authorize payout

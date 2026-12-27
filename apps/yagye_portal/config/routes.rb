@@ -225,10 +225,12 @@ Rails.application.routes.draw do
 
   # ── Payments — refund ────────────────────────────────────────────────────
   scope module: "payments" do
-    get  "payouts",                          to: "payouts#index",                   as: :payouts
-    get  "payouts/filter",                   to: "payouts#filter",                  as: :filter_payouts
-get "payouts/:id/statement",            to: "payouts#statement",               as: :payout_statement
-    get  "payouts/:id",                     to: "payouts#show",                    as: :payout
+    get  "payouts",                           to: "payouts#index",                   as: :payouts
+    get  "payouts/exports/new",              to: "payouts/exports#new",             as: :new_payouts_export
+    post "payouts/exports",                  to: "payouts/exports#create",          as: :payouts_exports_create
+    get  "payouts/exports/:id/download",     to: "payouts/exports#download",        as: :download_payouts_export
+    get  "payouts/:id/statement",            to: "payouts#statement",               as: :payout_statement
+    get  "payouts/:id",                      to: "payouts#show",                    as: :payout
     get  "payout-requests",                 to: "payout_requests#index",           as: :payout_requests
     get  "payout-requests/new",             to: "payout_requests#new",             as: :new_payout_request
     post "payout-requests",                 to: "payout_requests#create"

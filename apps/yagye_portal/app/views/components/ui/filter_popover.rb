@@ -67,7 +67,7 @@ module UI
                    currency: nil, risk: nil, amount_min: nil, amount_max: nil,
                    query: nil, mode: nil, vqb_conditions: [], show_advanced: false,
                    merchant: false, saved_filters: [], namespace: "Payments",
-                   reason: nil, visible_keys: nil, tab: nil)
+                   reason: nil, visible_keys: nil, tab: nil, state: nil)
       @action          = action
       @status          = status
       @method          = method
@@ -91,6 +91,7 @@ module UI
       @reason          = reason
       @visible_keys    = visible_keys
       @tab             = tab
+      @state           = state
     end
 
     def view_template
@@ -553,6 +554,7 @@ module UI
     def base_hidden_params(except:)
       input(type: "hidden", name: "q",          value: @query)      if @query.present?
       input(type: "hidden", name: "tab",         value: @tab)        if @tab.present?
+      input(type: "hidden", name: "state",       value: @state)      if @state.present?
       input(type: "hidden", name: "mode",        value: @mode)       if @mode.present?
       input(type: "hidden", name: "status",      value: @status)     if @status.present?    && except != "status"
       input(type: "hidden", name: "method",      value: @method)     if @method.present?    && except != "method"
