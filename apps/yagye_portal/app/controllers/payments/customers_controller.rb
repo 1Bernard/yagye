@@ -15,6 +15,7 @@ module Payments
       customers = result.success? ? (result.body["data"] || []) : []
       customers = filter_customers(customers)
       customers = filter_by_via(customers)
+      customers = filter_by_kyc_tier(customers)
 
       # merchant_customer_ref is the MoMo MSISDN for mobile-money customers —
       # the same value stored as payment.customer_msisdn. c["msisdn"] is the
@@ -28,6 +29,7 @@ module Payments
         customers: customers,
         query:     params[:q],
         via:       params[:via],
+        kyc_tier:  params[:kyc_tier],
         stats:     stats,
         networks:  networks
       )
@@ -143,6 +145,13 @@ module Payments
       return customers unless %w[payment_link api invoice].include?(via)
 
       customers.select { |c| (c["first_seen_via"] || "api") == via }
+    end
+
+    def filter_by_kyc_tier(customers)
+      tier = params[:kyc_tier].presence
+      return customers unless %w[tier_1 tier_2 tier_3].include?(tier)
+
+      customers.select { |c| c["kyc_tier"] == tier }
     end
 
     def core

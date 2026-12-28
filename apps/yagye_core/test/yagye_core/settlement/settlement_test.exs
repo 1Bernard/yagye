@@ -251,14 +251,15 @@ defmodule YagyeCore.Settlement.SettlementTest do
                Settlement.create_batch(merchant.id, provider.id, "GHS", "simulation")
     end
 
-    test "delay_days=1 includes a payment inserted 3 days ago",
+    test "delay_days=1 includes a payment inserted 10 days ago",
          %{merchant: merchant, provider: provider} do
       payment = succeeded_payment_with_attempt(merchant, provider)
 
-      # Back-date the payment 3 days — well past any T+1 cutoff.
-      three_days_ago = DateTime.add(DateTime.utc_now(), -3 * 24 * 3600, :second)
+      # Back-date the payment 10 days — safely clears any T+1 business-day cutoff
+      # even during a holiday stretch (Christmas week, Easter, etc.).
+      ten_days_ago = DateTime.add(DateTime.utc_now(), -10 * 24 * 3600, :second)
 
-      Ecto.Changeset.change(payment, inserted_at: three_days_ago)
+      Ecto.Changeset.change(payment, inserted_at: ten_days_ago)
       |> Repo.update!()
 
       Settlement.upsert_settlement_controls(merchant.id, %{

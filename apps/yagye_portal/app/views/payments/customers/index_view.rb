@@ -32,10 +32,11 @@ module Payments
         { key: "invoice",      label: "Invoice" }
       ].freeze
 
-      def initialize(customers:, query: nil, via: nil, stats: {}, networks: {}, back_path: nil, merchant: nil)
+      def initialize(customers:, query: nil, via: nil, kyc_tier: nil, stats: {}, networks: {}, back_path: nil, merchant: nil)
         @customers = customers
         @query     = query
         @via       = via
+        @kyc_tier  = kyc_tier
         @stats     = stats
         @networks  = networks
         @back_path = back_path
@@ -91,6 +92,7 @@ module Payments
           empty_message: empty_msg
         ) do |t|
           t.header { toolbar }
+          t.sub_header { active_filter_chips }
 
           t.column("Customer", class: "min-w-[180px]") do |c|
             ref    = c["merchant_customer_ref"] || c["id"]&.first(12) || "—"
@@ -241,17 +243,62 @@ module Payments
       end
 
       def toolbar
-        form(action: customers_path, method: "get") do
-          input(type: "hidden", name: "via", value: @via) if @via.present?
-          div(class: FILTER_SEARCH_WRAP) do
-            span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
-              render UI::Icon.new(:search, class: "w-full h-full")
+        div(class: "flex items-center gap-3 w-full") do
+          form(action: customers_path, method: "get",
+               data: { controller: "filter-form", filter_form_target: "form" }) do
+            input(type: "hidden", name: "via",      value: @via)      if @via.present?
+            input(type: "hidden", name: "kyc_tier", value: @kyc_tier) if @kyc_tier.present?
+            div(class: FILTER_SEARCH_WRAP) do
+              span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
+                render UI::Icon.new(:search, class: "w-full h-full")
+              end
+              input(type: "search", name: "q", value: @query,
+                    placeholder: "Search by name, phone, email or ref…",
+                    class: FILTER_SEARCH_INPUT)
             end
-            input(type: "search", name: "q", value: @query,
-                  placeholder: "Search by name, phone, email or ref…",
-                  class: FILTER_SEARCH_INPUT)
+          end
+
+          div(class: "flex items-center gap-2 ml-auto flex-shrink-0") do
+            render UI::FilterPopover.new(
+              action:            customers_path,
+              query:             @query,
+              visible_keys:      [],
+              custom_attributes: [
+                {
+                  key:     "kyc_tier",
+                  label:   "KYC Tier",
+                  icon:    :shield,
+                  value:   @kyc_tier,
+                  options: [
+                    ["All tiers", ""],
+                    ["Tier 1",    "tier_1"],
+                    ["Tier 2",    "tier_2"],
+                    ["Tier 3",    "tier_3"]
+                  ]
+                }
+              ]
+            )
+
+            a(href: new_customers_export_path(via: @via, kyc_tier: @kyc_tier, q: @query),
+              class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
+                     "text-[12.5px] font-medium text-gray-600 bg-white hover:border-gray-400 no-underline transition-colors",
+              data: { turbo_frame: "modal-frame" }) do
+              render UI::Icon.new(:download, class: "w-3 h-3")
+              plain "Export"
+            end
           end
         end
+      end
+
+      def active_filter_chips
+        chips = []
+        base = { q: @query, via: @via }.compact_blank
+        if @kyc_tier.present?
+          tier_label = { "tier_1" => "Tier 1", "tier_2" => "Tier 2", "tier_3" => "Tier 3" }[@kyc_tier] || @kyc_tier
+          chips << { label: "KYC Tier", value: tier_label, remove_path: customers_path(base) }
+        end
+        return if chips.empty?
+        render UI::FilterActiveChips.new(chips: chips, clear_path: customers_path(base))
       end
 
       def empty_msg
