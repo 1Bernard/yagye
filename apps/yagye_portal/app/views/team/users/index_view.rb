@@ -270,14 +270,15 @@ module Team
           end
         end
       end
-    end
 
-    def show_toolbar_controls?
-      filters_active? || @users.any?
-    end
+      def show_toolbar_controls?
+        filters_active? || @users.any?
+      end
 
-    def filters_active?
-      [@query, @role].any?(&:present?)
+      def filters_active?
+        [@query, @role].any?(&:present?)
+      end
     end
   end
 end
+

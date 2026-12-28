@@ -317,13 +317,13 @@ module Compliance
       end
     end
 
-    def show_toolbar_controls?
-      filters_active? || (@pagy && @pagy.count > 0)
-    end
+      def show_toolbar_controls?
+        filters_active? || (@pagy && @pagy.count > 0)
+      end
 
-    def filters_active?
-      [@query, @reviewer, @from, @to].any?(&:present?)
+      def filters_active?
+        [@query, @reviewer, @from, @to].any?(&:present?)
+      end
     end
-  end
   end
 end

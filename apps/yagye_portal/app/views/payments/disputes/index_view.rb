@@ -191,14 +191,14 @@ module Payments
       end
     end
 
-    def show_toolbar_controls?
-      filters_active? || (@pagy && @pagy.count > 0)
-    end
+      def show_toolbar_controls?
+        filters_active? || (@pagy && @pagy.count > 0)
+      end
 
-    def filters_active?
-      [@query, @reason, @date_from, @date_to, @mode_filter,
-       (@tab.present? && @tab != "all") ? @tab : nil].any?(&:present?)
+      def filters_active?
+        [@query, @reason, @date_from, @date_to, @mode_filter,
+         (@tab.present? && @tab != "all") ? @tab : nil].any?(&:present?)
+      end
     end
-  end
   end
 end

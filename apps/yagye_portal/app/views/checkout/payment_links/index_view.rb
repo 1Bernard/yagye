@@ -239,13 +239,13 @@ module Checkout
       end
     end
 
-    def show_toolbar_controls?
-      filters_active? || @links.any?
-    end
+      def show_toolbar_controls?
+        filters_active? || @links.any?
+      end
 
-    def filters_active?
-      [@query, @active_filter].any?(&:present?)
-    end
+      def filters_active?
+        [@query, @active_filter].any?(&:present?)
+      end
     end
   end
 end
