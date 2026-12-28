@@ -9,15 +9,34 @@ module Payments
         "Ref / ID", "Name", "Email", "KYC Tier", "First seen via", "Registered"
       ].freeze
 
-      def initialize(via: nil, kyc_tier: nil, query: nil)
+      PRESETS = [
+        { value: "today",          label: "Today",
+          range: -> { d = Date.current; "#{d.strftime('%b %-d')} only" } },
+        { value: "current_month",  label: "Current month",
+          range: -> { "#{Date.current.beginning_of_month.strftime('%b %-d')} – today" } },
+        { value: "last_7_days",    label: "Last 7 days",
+          range: -> { "#{(Date.current - 7).strftime('%b %-d')} – today" } },
+        { value: "last_4_weeks",   label: "Last 4 weeks",
+          range: -> { "#{(Date.current - 28).strftime('%b %-d')} – today" } },
+        { value: "last_month",     label: "Last month",
+          range: -> { last = Date.current - 1.month; "#{last.beginning_of_month.strftime('%b %-d')} – #{last.end_of_month.strftime('%b %-d')}" } },
+        { value: "current_filter", label: "Use current filter",
+          range: -> { nil } },
+        { value: "custom",         label: "Custom range",
+          range: -> { nil } }
+      ].freeze
+
+      def initialize(via: nil, kyc_tier: nil, query: nil, from: nil, to: nil)
         @via      = via
         @kyc_tier = kyc_tier
         @query    = query
+        @from     = from
+        @to       = to
       end
 
       def view_template
         turbo_frame(id: "modal-frame") do
-          div(data: { controller: "export-columns" }) do
+          div(data: { controller: "export-modal" }) do
             modal_head
             modal_body
             modal_foot
@@ -31,7 +50,7 @@ module Payments
         div(class: MODAL_HEAD) do
           div do
             h2(class: TEXT_H2) { plain "Export customers" }
-            p(class: "#{TYPE_CAPTION} mt-0.5") { plain "Download a CSV of your filtered customer list." }
+            p(class: "#{TYPE_CAPTION} mt-0.5") { plain "Choose a date range and format. We'll notify you when the file is ready." }
           end
           button(type: "button", class: XBTN, data: { action: "click->modal#close" }) do
             render UI::Icon.new(:x, class: ICON_SM)
@@ -43,9 +62,12 @@ module Payments
         form(id: "export-form",
              action: customers_exports_create_path,
              method: "post",
-             data: { turbo_frame: "modal-frame" }) do
+             data: { export_modal_target: "form", turbo_frame: "modal-frame" }) do
           div(class: MODAL_BODY) do
-            columns_section
+            div(class: "flex flex-col gap-6") do
+              date_range_section
+              columns_section
+            end
           end
           authenticity_token_field
           filter_hidden_fields
@@ -64,9 +86,61 @@ module Payments
         end
       end
 
+      def date_range_section
+        div do
+          p(class: "#{TEXT_LABEL} mb-3") { plain "Date range (registered)" }
+          div(class: "flex flex-col gap-0 rounded-xl border border-gray-200 overflow-hidden divide-y divide-gray-100") do
+            PRESETS.each { |preset| preset_row(preset) }
+          end
+          custom_date_inputs
+        end
+      end
+
+      def preset_row(preset)
+        default_preset = has_active_filter? ? "current_filter" : "last_7_days"
+        checked = default_preset == preset[:value]
+
+        label(class: "flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors",
+              data: { action: "change->export-modal#presetChanged",
+                      export_modal_target: preset[:value] == "custom" ? "customLabel" : nil }.compact) do
+          div(class: "flex items-center gap-3") do
+            input(type: "radio", name: "export[date_preset]", value: preset[:value],
+                  id: "preset_#{preset[:value]}",
+                  checked: checked || nil,
+                  class: "h-4 w-4 border-gray-300 text-[#3D47F5] focus:ring-[#3D47F5]",
+                  data: { action: "change->export-modal#presetChanged" })
+            span(class: "text-[13px] font-medium text-gray-800") { plain preset[:label] }
+          end
+          range_text = preset[:range].call
+          span(class: "text-[12px] text-gray-400 tabular-nums") { plain range_text } if range_text
+        end
+      end
+
+      def custom_date_inputs
+        div(class: "mt-3 hidden",
+            data: { export_modal_target: "customFields" }) do
+          div(class: "grid grid-cols-2 gap-3") do
+            div do
+              label(class: "#{TEXT_LABEL} block mb-1.5", for: "export_from") { plain "From" }
+              input(id: "export_from", type: "date", name: "export[from]",
+                    value: @from || "",
+                    disabled: true, class: INPUT_FIELD,
+                    data: { export_modal_target: "customFromInput" })
+            end
+            div do
+              label(class: "#{TEXT_LABEL} block mb-1.5", for: "export_to") { plain "To" }
+              input(id: "export_to", type: "date", name: "export[to]",
+                    value: @to || "",
+                    disabled: true, class: INPUT_FIELD,
+                    data: { export_modal_target: "customToInput" })
+            end
+          end
+        end
+      end
+
       def columns_section
         count = ALL_COLUMNS.size
-        div do
+        div(data: { controller: "export-columns" }) do
           p(class: "#{TEXT_LABEL} mb-3") { plain "Columns" }
           details(open: true, class: "group border border-gray-100 rounded-xl overflow-hidden") do
             summary(class: "flex items-center justify-between gap-3 px-4 py-3 cursor-pointer " \
@@ -108,6 +182,10 @@ module Payments
         end
       end
 
+      def has_active_filter?
+        @via.present? || @kyc_tier.present? || @query.present? || @from.present? || @to.present?
+      end
+
       def authenticity_token_field
         input(type: "hidden", name: "authenticity_token", value: form_authenticity_token)
       end
@@ -116,6 +194,8 @@ module Payments
         input(type: "hidden", name: "via",      value: @via)      if @via.present?
         input(type: "hidden", name: "kyc_tier", value: @kyc_tier) if @kyc_tier.present?
         input(type: "hidden", name: "q",        value: @query)    if @query.present?
+        input(type: "hidden", name: "from",     value: @from)     if @from.present?
+        input(type: "hidden", name: "to",       value: @to)       if @to.present?
       end
     end
   end

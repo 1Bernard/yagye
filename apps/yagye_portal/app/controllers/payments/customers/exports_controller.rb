@@ -8,17 +8,24 @@ module Payments
         render Payments::Customers::ExportModalView.new(
           via:      params[:via],
           kyc_tier: params[:kyc_tier],
-          query:    params[:q]
+          query:    params[:q],
+          from:     params[:from],
+          to:       params[:to]
         )
       end
 
       def create
         authorize :customer, :index?, policy_class: CustomerPolicy
 
+        preset = params.dig(:export, :date_preset)
+        from, to = resolve_date_range(preset, params.dig(:export, :from), params.dig(:export, :to))
+
         filters = {
           q:        params[:q].presence,
           via:      params[:via].presence,
           kyc_tier: params[:kyc_tier].presence,
+          from:     from,
+          to:       to,
           columns:  Array(params.dig(:export, :columns)).reject(&:empty?).presence
         }.compact
 
@@ -44,6 +51,23 @@ module Payments
                   filename:    export.filename,
                   type:        export.file.content_type,
                   disposition: "attachment"
+      end
+
+      private
+
+      def resolve_date_range(preset, custom_from, custom_to)
+        today = Date.current
+        case preset
+        when "today"          then [ today.iso8601, today.iso8601 ]
+        when "last_7_days"    then [ (today - 7).iso8601, today.iso8601 ]
+        when "last_4_weeks"   then [ (today - 28).iso8601, today.iso8601 ]
+        when "current_month"  then [ today.beginning_of_month.iso8601, today.iso8601 ]
+        when "last_month"
+          last = today - 1.month
+          [ last.beginning_of_month.iso8601, last.end_of_month.iso8601 ]
+        when "current_filter" then [ params[:from].presence, params[:to].presence ]
+        else                       [ custom_from.presence, custom_to.presence ]
+        end
       end
     end
   end

@@ -56,7 +56,21 @@ module Payments
         if filters[:kyc_tier].present?
           customers = customers.select { |c| c["kyc_tier"] == filters[:kyc_tier] }
         end
+        if filters[:from].present?
+          from_date = Date.parse(filters[:from].to_s) rescue nil
+          customers = customers.select { |c| parse_date(c["inserted_at"]) >= from_date } if from_date
+        end
+        if filters[:to].present?
+          to_date = Date.parse(filters[:to].to_s) rescue nil
+          customers = customers.select { |c| parse_date(c["inserted_at"]) <= to_date } if to_date
+        end
         customers
+      end
+
+      def parse_date(value)
+        Date.parse(value.to_s.first(10))
+      rescue ArgumentError
+        Date.new(1970, 1, 1)
       end
 
       def build_columns(export)
