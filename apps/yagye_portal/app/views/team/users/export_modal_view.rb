@@ -138,7 +138,7 @@ module Team
         count = ALL_COLUMNS.size
         div(data: { controller: "export-columns" }) do
           p(class: "#{TEXT_LABEL} mb-3") { plain "Columns" }
-          details(class: "group border border-gray-100 rounded-xl overflow-hidden") do
+          details(open: true, class: "group border border-gray-100 rounded-xl overflow-hidden") do
             summary(class: "flex items-center justify-between gap-3 px-4 py-3 cursor-pointer " \
                            "hover:bg-gray-50 transition-colors list-none [&::-webkit-details-marker]:hidden") do
               div(class: "flex items-center gap-2") do
