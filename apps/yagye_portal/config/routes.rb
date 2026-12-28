@@ -264,6 +264,9 @@ Rails.application.routes.draw do
     post "settlements/:id/reject-dispatch",                  to: "settlement_dispatches#reject",               as: :reject_dispatch_settlement
 
     # Disbursements — third-party payouts initiated by marketplace merchants
+    get  "disbursements/exports/new",             to: "disbursements/exports#new",      as: :new_disbursements_export
+    post "disbursements/exports",                 to: "disbursements/exports#create",   as: :disbursements_exports_create
+    get  "disbursements/exports/:id/download",    to: "disbursements/exports#download", as: :download_disbursements_export
     get  "disbursements",        to: "disbursements#index",  as: :disbursements
     get  "disbursements/new",    to: "disbursements#new",    as: :new_disbursement
     post "disbursements",        to: "disbursements#create"

@@ -12,6 +12,11 @@ module Payments
       scope = scope.where(state: params[:state]) if params[:state].present?
       scope = scope.where(mode: Current.mode) if Current.mode.present?
 
+      if params[:q].present?
+        q = "%#{ActiveRecord::Base.sanitize_sql_like(params[:q].strip)}%"
+        scope = scope.where("payout_code ILIKE :q OR recipient_name ILIKE :q", q: q)
+      end
+
       pagy, disbursements = pagy(scope.order(last_applied_at: :desc), limit: 25)
 
       result     = CoreApiClient.new.list_payout_recipients(current_user.merchant_code)
@@ -20,6 +25,7 @@ module Payments
       render Payments::Disbursements::IndexView.new(
         disbursements: disbursements,
         pagy:          pagy,
+        query:         params[:q],
         state_filter:  params[:state],
         stats:         compute_stats(scope),
         recipients:    recipients

@@ -5,9 +5,18 @@ module Payments
     class IndexView < ApplicationComponent
       include UI::Theme
 
-      def initialize(disbursements:, pagy:, state_filter: nil, stats: {}, recipients: [])
+      STATUS_OPTIONS = [
+        ["All statuses", ""],
+        ["Paid",         "paid"],
+        ["Scheduled",    "scheduled"],
+        ["Failed",       "failed"],
+        ["Returned",     "returned"]
+      ].freeze
+
+      def initialize(disbursements:, pagy:, query: nil, state_filter: nil, stats: {}, recipients: [])
         @disbursements = disbursements
         @pagy          = pagy
+        @query         = query
         @state_filter  = state_filter
         @stats         = stats
         @recipients    = recipients
@@ -56,19 +65,14 @@ module Payments
       end
 
       def disbursements_table
-        if @state_filter.present?
-          div(class: "flex items-center gap-2 mb-3") do
-            span(class: TYPE_CAPTION) { plain "Filtered: #{@state_filter}" }
-            a(href: disbursements_path, class: "text-xs text-gray-400 hover:text-gray-600 underline") do
-              plain "clear"
-            end
-          end
-        end
-
         render UI::Datatable.new(
           records:       @disbursements,
+          pagy:          @pagy,
           empty_message: "No disbursements found."
         ) do |t|
+          t.header     { toolbar_content }
+          t.sub_header { active_filter_chips }
+
           t.column("Ref") { |d| span(class: "font-mono text-xs text-gray-700") { plain d.payout_code.first(16) } }
           t.column("Recipient") { |d| plain d.recipient_name.to_s.presence || "—" }
           t.column("Amount") { |d| plain d.formatted_amount }
@@ -90,6 +94,74 @@ module Payments
         end
       end
 
+      def toolbar_content
+        return unless show_toolbar_controls?
+
+        div(class: "flex items-center gap-3 w-full") do
+          form(action: disbursements_path, method: "get",
+               data: { controller: "filter-form", filter_form_target: "form" }) do
+            input(type: "hidden", name: "state", value: @state_filter) if @state_filter.present?
+            div(class: FILTER_SEARCH_WRAP) do
+              span(class: "flex w-[13px] h-[13px] text-gray-400 flex-shrink-0") do
+                render UI::Icon.new(:search, class: "w-full h-full")
+              end
+              input(type: "search", name: "q", value: @query,
+                    placeholder: "Search by ref or recipient…",
+                    class: FILTER_SEARCH_INPUT)
+            end
+          end
+
+          div(class: "flex items-center gap-2 ml-auto flex-shrink-0") do
+            render UI::FilterPopover.new(
+              action:            disbursements_path,
+              query:             @query,
+              visible_keys:      [],
+              custom_attributes: [
+                {
+                  key:     "state",
+                  label:   "Status",
+                  icon:    :activity,
+                  value:   @state_filter,
+                  options: STATUS_OPTIONS
+                }
+              ]
+            )
+
+            a(href: new_disbursements_export_path(state: @state_filter, q: @query),
+              class: "inline-flex items-center gap-[5px] px-3 h-8 border border-gray-200 rounded-[9px] " \
+                     "text-[12.5px] font-medium text-gray-600 bg-white hover:border-gray-400 no-underline transition-colors",
+              data: { turbo_frame: "modal-frame" }) do
+              render UI::Icon.new(:download, class: "w-3 h-3")
+              plain "Export"
+            end
+          end
+        end
+      end
+
+      def active_filter_chips
+        chips = []
+        base  = { q: @query }.compact_blank
+
+        if @state_filter.present?
+          label = STATUS_OPTIONS.find { |_, v| v == @state_filter }&.first || @state_filter.humanize
+          chips << { label: "Status", value: label, remove_path: disbursements_path(base) }
+        end
+
+        return if chips.empty?
+        render UI::FilterActiveChips.new(chips: chips, clear_path: disbursements_path(base))
+      end
+
+      def show_toolbar_controls?
+        filters_active? || records_exist?
+      end
+
+      def filters_active?
+        [@query, @state_filter].any?(&:present?)
+      end
+
+      def records_exist?
+        @pagy.count > 0
+      end
     end
   end
 end
