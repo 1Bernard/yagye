@@ -79,6 +79,8 @@ module Merchants
     # ── Toolbar (shared) ─────────────────────────────────────────────────────────
 
     def toolbar_content
+      return unless show_toolbar_controls?
+
       form(action: merchants_path, method: "get",
            data: { controller: "filter-form", filter_form_target: "form" }) do
         input(type: "hidden", name: "view",    value: @view)
@@ -302,6 +304,14 @@ module Merchants
           end
         end
       end
+    end
+
+    def show_toolbar_controls?
+      filters_active? || (@pagy && @pagy.count > 0)
+    end
+
+    def filters_active?
+      [@status, @query, @country, @mode, @from, @to].any?(&:present?)
     end
   end
 end

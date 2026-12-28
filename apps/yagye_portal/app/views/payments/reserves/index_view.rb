@@ -330,6 +330,8 @@ module Payments
       end
 
       def holds_toolbar
+        return unless show_toolbar_controls?
+
         div(class: "px-4 py-2.5 border-b border-gray-100 flex flex-col gap-2") do
           div(class: "flex items-center gap-2") do
             # Search form
@@ -485,6 +487,14 @@ module Payments
 
       def page_params(page)
         { state: @state_filter, q: @q, from: @from, to: @to, page: page }.compact
+      end
+
+      def show_toolbar_controls?
+        filters_active? || @total > 0
+      end
+
+      def filters_active?
+        [@q, @from, @to, @state_filter].any?(&:present?)
       end
     end
   end

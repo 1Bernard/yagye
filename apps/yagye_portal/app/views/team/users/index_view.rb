@@ -64,6 +64,8 @@ module Team
       ].freeze
 
       def toolbar_content
+        return unless show_toolbar_controls?
+
         form(action: team_users_path, method: "get",
              data: { controller: "filter-form", filter_form_target: "form" }) do
           div(class: FILTER_SEARCH_WRAP) do
@@ -268,6 +270,14 @@ module Team
           end
         end
       end
+    end
+
+    def show_toolbar_controls?
+      filters_active? || @users.any?
+    end
+
+    def filters_active?
+      [@query, @role].any?(&:present?)
     end
   end
 end

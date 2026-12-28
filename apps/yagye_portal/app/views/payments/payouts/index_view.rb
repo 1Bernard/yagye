@@ -109,6 +109,8 @@ module Payments
       # ── Toolbar (shared) ─────────────────────────────────────────────────────
 
       def toolbar_content
+        return unless show_toolbar_controls?
+
         export_params = { state: @state_filter, q: @query, from: @from, to: @to }.reject { |_, v| v.blank? }
 
         form(action: payouts_path, method: "get",
@@ -270,6 +272,14 @@ module Payments
         when "dispatch_rejected" then "No failed payouts."
         else                          "Payouts will appear here once disbursements are scheduled."
         end
+      end
+
+      def show_toolbar_controls?
+        filters_active? || (@pagy && @pagy.count > 0)
+      end
+
+      def filters_active?
+        [@state_filter, @query, @from, @to].any?(&:present?)
       end
     end
   end

@@ -127,6 +127,8 @@ module Payments
     # ── Toolbar ───────────────────────────────────────────────────────────────
 
     def toolbar_content
+      return unless show_toolbar_controls?
+
       export_params = { tab: @tab, reason: @reason, from: @date_from,
                         to: @date_to, mode: @mode_filter }.reject { |_, v| v.blank? }
 
@@ -187,6 +189,15 @@ module Payments
       when "lost" then "No lost disputes."
       else             "No disputes have been raised yet."
       end
+    end
+
+    def show_toolbar_controls?
+      filters_active? || (@pagy && @pagy.count > 0)
+    end
+
+    def filters_active?
+      [@query, @reason, @date_from, @date_to, @mode_filter,
+       (@tab.present? && @tab != "all") ? @tab : nil].any?(&:present?)
     end
   end
   end

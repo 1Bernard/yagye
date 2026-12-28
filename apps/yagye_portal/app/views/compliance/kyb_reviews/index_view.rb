@@ -64,6 +64,8 @@ module Compliance
     # ── Toolbar (shared) ─────────────────────────────────────────────────────
 
     def toolbar_content
+      return unless show_toolbar_controls?
+
       form(action: kyb_reviews_path, method: "get",
            data: { controller: "filter-form", filter_form_target: "form" }) do
         input(type: "hidden", name: "tab",      value: @tab)
@@ -313,6 +315,14 @@ module Compliance
       when "rejected"  then "No rejected applications in this window."
       else "No applications found."
       end
+    end
+
+    def show_toolbar_controls?
+      filters_active? || (@pagy && @pagy.count > 0)
+    end
+
+    def filters_active?
+      [@query, @reviewer, @from, @to].any?(&:present?)
     end
   end
   end

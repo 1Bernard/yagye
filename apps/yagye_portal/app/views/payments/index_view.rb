@@ -207,6 +207,8 @@ module Payments
     # ── Toolbar ───────────────────────────────────────────────────────────────
 
     def toolbar_content
+      return unless show_toolbar_controls?
+
       div(class: "flex items-center gap-2 flex-1 min-w-0") do
         form(action: payments_path, method: "get",
              class: "flex-shrink-0",
@@ -370,6 +372,16 @@ module Payments
       else
         "Payments will appear here once transactions are processed."
       end
+    end
+
+    def show_toolbar_controls?
+      filters_active? || @pagy.count > 0
+    end
+
+    def filters_active?
+      [@status_filter, @method_filter, @provider_filter, @mode_filter, @from, @to,
+       @currency_filter, @risk_filter, @amount_min, @amount_max, @query,
+       @date_op, @date_last_n].any?(&:present?) || @filters_conditions.any?
     end
   end
 end

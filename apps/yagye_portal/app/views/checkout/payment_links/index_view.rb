@@ -57,6 +57,8 @@ module Checkout
     # ── Toolbar ───────────────────────────────────────────────────────────────
 
     def toolbar_content
+      return unless show_toolbar_controls?
+
       form(action: payment_links_path, method: "get",
            data: { controller: "filter-form", filter_form_target: "form" }) do
         input(type: "hidden", name: "view",   value: @view)
@@ -235,6 +237,14 @@ module Checkout
           plain "Create payment link"
         end
       end
+    end
+
+    def show_toolbar_controls?
+      filters_active? || @links.any?
+    end
+
+    def filters_active?
+      [@query, @active_filter].any?(&:present?)
     end
     end
   end

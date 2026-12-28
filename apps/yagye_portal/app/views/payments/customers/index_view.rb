@@ -243,6 +243,8 @@ module Payments
       end
 
       def toolbar
+        return unless show_toolbar_controls?
+
         div(class: "flex items-center gap-3 w-full") do
           form(action: customers_path, method: "get",
                data: { controller: "filter-form", filter_form_target: "form" }) do
@@ -303,6 +305,14 @@ module Payments
 
       def empty_msg
         @query.present? ? "No customers match your search." : "No customers yet."
+      end
+
+      def show_toolbar_controls?
+        filters_active? || @customers.any?
+      end
+
+      def filters_active?
+        [@query, @via, @kyc_tier].any?(&:present?)
       end
     end
   end

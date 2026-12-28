@@ -194,6 +194,8 @@ module Payments
       # ── Toolbar ───────────────────────────────────────────────────────────────
 
       def toolbar_content
+        return unless show_toolbar_controls?
+
         form(action: settlements_path, method: "get",
              data: { controller: "filter-form", filter_form_target: "form" }) do
           input(type: "hidden", name: "mode", value: @mode_filter) if @mode_filter
@@ -264,6 +266,14 @@ module Payments
 
       def empty_message
         @state_filter.present? ? "No settlements match that state." : "Settlements will appear here once periods close."
+      end
+
+      def show_toolbar_controls?
+        filters_active? || (@pagy && @pagy.count > 0)
+      end
+
+      def filters_active?
+        [@state_filter, @mode_filter, @query, @from, @to].any?(&:present?)
       end
     end
   end

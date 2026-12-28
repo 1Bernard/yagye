@@ -221,6 +221,8 @@ module Payments
                      "hover:border-gray-400 focus:outline-none focus:border-gray-400"
 
       def toolbar_content
+        return unless show_toolbar_controls?
+
         form(action: reconciliation_path, method: "get",
              data: { controller: "filter-form", filter_form_target: "form" }) do
           div(class: FILTER_SEARCH_WRAP) do
@@ -329,6 +331,14 @@ module Payments
         Time.parse(b["sla_due_at"]) < Time.current
       rescue ArgumentError, TypeError
         false
+      end
+
+      def show_toolbar_controls?
+        filters_active? || (@pagy && @pagy.count > 0)
+      end
+
+      def filters_active?
+        [@provider_filter, @state_filter, @severity_filter, @query, @from, @to].any?(&:present?)
       end
     end
   end
