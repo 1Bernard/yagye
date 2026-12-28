@@ -20,6 +20,8 @@ module Payments
         preset = params.dig(:export, :date_preset)
         from, to = resolve_date_range(preset, params.dig(:export, :from), params.dig(:export, :to))
 
+        format = %w[csv xlsx].include?(params.dig(:export, :format)) ? params.dig(:export, :format) : "csv"
+
         filters = {
           q:        params[:q].presence,
           via:      params[:via].presence,
@@ -33,7 +35,7 @@ module Payments
           user:          current_user,
           merchant_code: current_user.merchant_code,
           namespace:     "customers",
-          format:        "csv",
+          format:        format,
           filters:       filters
         )
 

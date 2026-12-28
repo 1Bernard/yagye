@@ -67,6 +67,7 @@ module Payments
             div(class: "flex flex-col gap-6") do
               date_range_section
               columns_section
+              format_section
             end
           end
           authenticity_token_field
@@ -81,7 +82,7 @@ module Payments
           button(type: "submit", form: "export-form",
                  class: "#{BTN_PRIMARY} inline-flex items-center gap-2 px-5 py-2.5 text-sm") do
             render UI::Icon.new(:download, class: ICON_SM)
-            plain "Export CSV"
+            plain "Export"
           end
         end
       end
@@ -178,6 +179,30 @@ module Payments
                 end
               end
             end
+          end
+        end
+      end
+
+      def format_section
+        div do
+          p(class: "#{TEXT_LABEL} mb-3") { plain "Format" }
+          div(class: "grid grid-cols-2 gap-2") do
+            format_option("csv",  "CSV",   "Best for large datasets and accounting software imports.")
+            format_option("xlsx", "Excel", "Formatted spreadsheet, up to 50,000 rows.")
+          end
+        end
+      end
+
+      def format_option(value, label, description)
+        div do
+          input(type: "radio", name: "export[format]", value: value, id: "format_#{value}",
+                checked: (value == "csv") || nil, class: "peer sr-only")
+          label(for: "format_#{value}",
+                class: "block cursor-pointer border border-gray-100 rounded-xl px-4 py-3.5 h-full " \
+                       "hover:border-gray-200 peer-checked:border-[#3D47F5] peer-checked:bg-[#3D47F5]/[0.03] " \
+                       "transition-colors") do
+            p(class: "text-[13px] font-semibold text-gray-800 leading-tight") { plain label }
+            p(class: "text-[11.5px] text-gray-400 mt-1 leading-snug") { plain description }
           end
         end
       end

@@ -23,9 +23,9 @@ module Payments
         customers = apply_filters(customers, filters)
         columns   = build_columns(export)
 
-        io = StringIO.new(Exports::CsvExport.new(records: customers, columns: columns).call)
+        io = generate_file(export.format, customers, columns)
         export.mark_ready!(
-          { io: io, filename: export.filename, content_type: "text/csv" },
+          { io: io, filename: export.filename, content_type: content_type_for(export.format) },
           row_count: customers.size
         )
 
@@ -65,6 +65,19 @@ module Payments
           customers = customers.select { |c| parse_date(c["inserted_at"]) <= to_date } if to_date
         end
         customers
+      end
+
+      def generate_file(format, records, columns)
+        case format
+        when "xlsx"
+          StringIO.new(Exports::ExcelExport.new(records: records, columns: columns, sheet_name: "Customers").call)
+        else
+          StringIO.new(Exports::CsvExport.new(records: records, columns: columns).call)
+        end
+      end
+
+      def content_type_for(format)
+        format == "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "text/csv"
       end
 
       def parse_date(value)
