@@ -120,7 +120,7 @@ module Payments
                 {
                   key:     "state",
                   label:   "Status",
-                  icon:    :activity,
+                  icon:    :tag,
                   value:   @state_filter,
                   options: STATUS_OPTIONS
                 }
