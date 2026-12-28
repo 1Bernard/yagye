@@ -1,6 +1,6 @@
 # Engineering Concepts
 
-**Last updated:** 2026-10-18
+**Last updated:** 2026-12-28
 
 This document is for engineers who need to understand _why_ Yagye is built
 the way it is. Every section covers a specific decision — the problem it
@@ -45,6 +45,7 @@ Start with `docs/architecture/system-overview.md` first.
 29. [Message Brokers — Redpanda and RabbitMQ](#29-message-brokers--redpanda-and-rabbitmq)
 30. [Event-Driven Architecture: Problems and How Yagye Resolves Them](#30-event-driven-architecture-problems-and-how-yagye-resolves-them)
 31. [Database Architecture Decisions](#31-database-architecture-decisions)
+32. [Concurrency Control — MVCC, Optimistic Locks, and Pessimistic Locks](#32-concurrency-control--mvcc-optimistic-locks-and-pessimistic-locks)
 
 ---
 
@@ -3489,6 +3490,301 @@ remove them only after all code references are removed and deployed.
 Yagye uses `strong_migrations` (Rails gem) and custom Ecto migration checks
 to enforce backwards compatibility — adding `NOT NULL` columns without defaults,
 renaming columns, and dropping in-use indexes are all flagged before deployment.
+
+---
+
+## 32. Concurrency Control — MVCC, Optimistic Locks, and Pessimistic Locks
+
+**Last updated:** 2026-12-28
+
+Payments are concurrent by nature. At any moment, dozens of Oban workers are
+processing events, webhooks are arriving from providers, the API is accepting
+new payment requests, and the ledger is being updated — all simultaneously,
+all touching the same rows. Getting concurrency wrong means lost updates,
+double-charges, or corrupted balances. This section explains the three tools
+Yagye uses, what each one protects, and why all three are needed.
+
+---
+
+### The core problem: the Lost Update
+
+Before talking about solutions, understand the problem.
+
+```
+Time  Worker A                            Worker B
+────  ──────────────────────────────────  ──────────────────────────────────
+ 1    SELECT amount FROM payments         SELECT amount FROM payments
+      WHERE id = X  → 10000              WHERE id = X  → 10000
+
+ 2    -- compute refund: 10000 - 5000     -- compute capture: 10000 + 2000
+
+ 3    UPDATE payments SET amount = 5000   UPDATE payments SET amount = 12000
+      WHERE id = X                        WHERE id = X
+
+ 4    COMMIT                              COMMIT  ← silently wins
+```
+
+Worker A's refund is gone. Worker B never knew about it. The database accepted
+both writes because nothing said they conflicted. This is the **lost update
+problem** — the second writer overwrites the first writer's result as if it
+never happened. In a payment system, a lost update can mean:
+
+- A refund that disappears, charging the customer twice
+- A balance that skips a deduction, creating a fictitious float
+- A state machine that moves backwards (failed → succeeded) after a retry
+
+Three separate mechanisms prevent this in Yagye.
+
+---
+
+### Tool 1: PostgreSQL MVCC
+
+**What it is**
+
+PostgreSQL uses **Multi-Version Concurrency Control (MVCC)** as its default
+concurrency model. Rather than locking rows on every read, it maintains
+multiple versions of each row simultaneously. Each transaction sees a snapshot
+of the database as it existed at the start of that transaction, regardless of
+what other transactions are doing concurrently.
+
+**What it solves**
+
+MVCC means reads never block writes, and writes never block reads. A long
+settlement reconciliation report scanning 100,000 payment rows does not hold
+locks that delay incoming API requests. The report and the API requests
+operate on their own consistent snapshots simultaneously.
+
+**What it does NOT solve**
+
+MVCC's snapshot is per-transaction. The moment a transaction commits and
+releases its snapshot, any protection it offered is gone. If Worker A reads
+a row in Transaction 1, commits, then Worker B modifies the same row in
+Transaction 2, Worker A has no awareness of Worker B's change when it starts
+Transaction 3. MVCC cannot protect a workflow that spans multiple transactions
+with real work happening in between.
+
+**Analogy**
+
+Think of MVCC like a library that photocopies every book before lending it.
+You get a frozen copy to read at your own pace. Meanwhile the original can
+be updated. But once you return your copy, you have no ongoing claim to the
+original — the next time you check it out, you get whatever version exists now.
+
+---
+
+### Tool 2: Pessimistic Locking — `SELECT FOR UPDATE`
+
+**What it is**
+
+`SELECT FOR UPDATE` is a SQL statement that reads a row AND acquires an
+exclusive lock on it within the current transaction. Any other transaction
+that tries to read or write that same row is blocked until the lock holder
+commits or rolls back.
+
+```sql
+-- Within a single transaction:
+SELECT * FROM payments WHERE id = $1 FOR UPDATE;
+-- Nobody else can touch this row until we COMMIT or ROLLBACK
+UPDATE payments SET state = 'succeeded' WHERE id = $1;
+COMMIT;
+```
+
+**What it solves**
+
+Short, synchronous, single-transaction operations where you must prevent
+concurrent modification for the duration of that one transaction. The lock
+is held for milliseconds.
+
+**Where Yagye uses it**
+
+```elixir
+# ledger/ledger.ex — posting a ledger entry
+# The balance row is locked for the entire transaction.
+# No other process can read or write it until this posts.
+from(b in LedgerBalance, where: b.account_id == ^account_id, lock: "FOR UPDATE")
+
+# disputes/disputes.ex — opening a dispute against a payment
+# Lock the payment row so its state cannot be changed
+# while we validate and transition it.
+repo.one(from p in Payment, where: p.id == ^payment.id, lock: "FOR UPDATE")
+
+# outbox/workers/outbox_relay_worker.ex — claiming outbox rows
+# SKIP LOCKED means workers skip rows already claimed by another worker.
+# No blocking, no double-dispatch.
+lock: "FOR UPDATE SKIP LOCKED"
+```
+
+**Why `SKIP LOCKED` on the outbox**
+
+Without `SKIP LOCKED`, multiple relay workers would queue up behind the
+first worker holding the lock on row 1, defeating the point of having
+multiple workers. `SKIP LOCKED` tells each worker: "take only unlocked rows,
+skip the rest." Each worker gets its own disjoint set of rows with no
+contention.
+
+**What it does NOT solve**
+
+If the work inside the transaction requires an external call — an HTTP
+request to a PSP, for example — you are holding a database lock for the
+entire duration of that network call. If the PSP takes three seconds to
+respond, that lock is held for three seconds, blocking every other writer
+on that row. Under load, this creates a queue of blocked transactions,
+consumes database connection pool slots, and can cascade into timeouts.
+
+Pessimistic locking is the right tool when the critical section is fast
+and contained within one transaction. It is the wrong tool when the work
+spans network calls, queues, or multiple separate transactions.
+
+---
+
+### Tool 3: Optimistic Concurrency Control — the `version` column
+
+**What it is**
+
+Optimistic Concurrency Control (OCC) assumes conflicts are rare. Rather than
+preventing concurrent access with a lock, it allows multiple processes to
+proceed freely and detects conflicts only at write time. The `version` column
+is an integer that is incremented on every update. A writer reads the current
+version, does its work (potentially across multiple transactions or over the
+network), and then writes `WHERE id = $1 AND version = $expected`. If another
+writer already incremented the version, the `WHERE` clause matches zero rows —
+the write is rejected, and the caller decides what to do.
+
+```sql
+-- Reader (Transaction 1):
+SELECT state, version FROM payments WHERE id = $1;
+-- → state=processing, version=5
+
+-- ... Oban job runs, PSP call returns, etc. (Transaction 1 is long gone) ...
+
+-- Writer (Transaction 2):
+UPDATE payments
+SET state = 'succeeded', version = 6
+WHERE id = $1 AND version = 5;
+-- rows_affected = 0 → conflict detected, retry or discard
+-- rows_affected = 1 → we won, our write landed
+```
+
+**The problem it solves: the cross-transaction gap**
+
+```
+Oban Worker A                          Oban Worker B
+─────────────────                      ─────────────────
+BEGIN (Txn 1)                          BEGIN (Txn 1)
+SELECT payment → version=5             SELECT payment → version=5
+COMMIT (lock released)                 COMMIT (lock released)
+
+[HTTP call to PSP — 2 seconds]         [separate event arrives]
+
+BEGIN (Txn 2)                          BEGIN (Txn 2)
+UPDATE ... WHERE version=5             UPDATE ... WHERE version=5
+SET state='succeeded', version=6       SET state='failed',   version=6
+rows_affected = 1 ✓                    rows_affected = 0 → discard
+COMMIT                                 ROLLBACK
+```
+
+Worker B's stale event is silently discarded. Worker A's write landed.
+No data corruption. No lock held across the PSP network call.
+
+**The `version` column serves a second role: event ordering fence**
+
+In an event-driven system, events can arrive out of order — a network
+partition, a retry storm, or Oban's priority queues can deliver a later
+event before an earlier one. The `version` column gives each event a
+sequence number that the domain can compare:
+
+```elixir
+# payment_state_projections table
+aggregate_version integer [not null, note: 'THE VERSION FENCE: apply only if incoming version > stored']
+
+# Apply only if this event is newer than what we already have
+if incoming_event.version > projection.aggregate_version do
+  apply_event(projection, incoming_event)
+else
+  :stale_event  # discard silently
+end
+```
+
+A stale event that arrives late is detected and dropped rather than
+applied incorrectly.
+
+**What it does NOT solve**
+
+If conflicts are genuinely frequent, optimistic locking generates a lot of
+discards and retries. It is the wrong tool for high-contention resources
+(like a shared counter that hundreds of requests hit per second). Pessimistic
+locking is better in that case because the waiters queue up and each one
+succeeds in turn. For payments — where two workers racing on the same payment
+row is unusual — OCC is the right fit.
+
+---
+
+### Choosing the right tool
+
+| Situation | Tool | Reason |
+|---|---|---|
+| Short DB-only operation, conflict must not happen | `SELECT FOR UPDATE` | Lock prevents concurrent access entirely; no gap exists |
+| Financial ledger entry | `SELECT FOR UPDATE` | Correctness is non-negotiable; the section is fast |
+| Queue workers claiming work items | `FOR UPDATE SKIP LOCKED` | Workers get disjoint rows, no blocking |
+| Multi-transaction workflow with async work between reads and writes | `version` column (OCC) | No lock held across the gap; conflict detected at write time |
+| Event ordering in an event-driven projection | `version` as sequence fence | Stale events are detected and discarded by version comparison |
+| Long-running reports that must not block writers | MVCC (automatic) | Snapshot isolation; no locks needed |
+
+---
+
+### Named patterns in the literature
+
+The patterns used here have formal names you will encounter in engineering
+writing:
+
+- **Optimistic Offline Lock** — Martin Fowler, *Patterns of Enterprise
+  Application Architecture* (2002). The "offline" refers to the gap between
+  the read and the write where no database lock is held. This is exactly what
+  Yagye's `version` column implements.
+
+- **Lost Update** — the problem all three tools are designed to prevent.
+  Named in the transaction isolation literature; also one of the anomalies
+  defined in the ANSI SQL isolation level specifications.
+
+- **Read-Modify-Write race** — another name for the same problem, used more
+  commonly in systems programming literature.
+
+- **Optimistic Concurrency Control (OCC)** — the general class of algorithms
+  that allow concurrent access and check for conflicts at commit time, as
+  opposed to Pessimistic Concurrency Control (PCC) which blocks concurrent
+  access from the start.
+
+- **Version fence / sequence fence** — informal term used in event-sourced
+  systems for the version comparison that rejects out-of-order or replayed
+  events.
+
+---
+
+### How they coexist in a single payment flow
+
+A succeeded payment touches all three mechanisms in one lifecycle:
+
+1. **API accepts the payment** — MVCC snapshot isolation lets the API read
+   clean data while Oban workers are writing concurrently. No explicit lock.
+
+2. **Oban dispatches to the PSP** — the worker reads the payment row
+   (`version=1`), makes the HTTP call to the PSP (outside any transaction),
+   then writes `WHERE version=1`. OCC detects if another worker raced.
+
+3. **Webhook arrives: payment succeeded** — the event handler reads
+   `version=2`, applies the state transition, writes `WHERE version=2 AND
+   state=processing`. If the row is already `succeeded` (a duplicate webhook),
+   the write is rejected.
+
+4. **Ledger entry is posted** — `SELECT FOR UPDATE` locks the balance row for
+   the duration of the insert. No other ledger writer can touch it. The lock
+   is released in milliseconds when the transaction commits.
+
+5. **Settlement report runs** — MVCC snapshot means the report sees a
+   consistent view of the ledger as of its start time, regardless of new
+   payments being inserted while it runs.
+
+Three tools. One payment. Each doing the job it is suited for.
 
 ---
 
